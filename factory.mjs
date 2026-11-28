@@ -11,7 +11,7 @@
 //   node factory.mjs ui [--port 4600]             interfaz para elegir qué parte de cada canción usar
 
 import { sfxStatus } from "./sfx.mjs";
-import { aiStatus, loadConfig, saveConfig, parseSpec, specToString, testAi } from "./ai.mjs";
+import { aiStatus, loadConfig, saveConfig, parseSpec, specToString, testAi, askJson } from "./ai.mjs";
 import { STYLES as SONG_STYLES } from "./synth.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import http from "node:http";
@@ -26,6 +26,7 @@ import { captureSite, normalizeUrl } from "./site.mjs";
 import { createMotion } from "./motion.mjs";
 import { filmStyles, filmStatus } from "./film.mjs";
 import { songScript } from "./song.mjs";
+import { findOfficial } from "./lyricsource.mjs";
 import { createTikTok } from "./tiktok.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -34,6 +35,13 @@ const OUTPUT = path.join(ROOT, "output");
 const HF_VERSION = "0.9.79"; // fijado para que cada plantilla renderice igual con el tiempo
 const MUSIC = path.join(ROOT, "music");
 const MEDIA = path.join(ROOT, "media");
+const DOWNLOADS = path.join(ROOT, "downloads"); // descargas sueltas (sin cliente)
+// Plan de arranque de TikTok (editable por cliente). Los horarios son una prueba, no una regla: cada cuenta debe medir los suyos.
+const DEFAULT_MARKETING = {
+  channel: "", timezone: "", slots: ["08:00", "21:00", "sáb 12:00"],
+  hashtags: { formato: ["#letras", "#lyrics", "#lyricvideo", "#letrasdecanciones"], traduccion: ["#traduccion", "#subtitulado", "#spanishlyrics"], cancion: [], marca: [] },
+  notes: "",
+};
 const RUNS = path.join(ROOT, "runs"); // estado de cada generación con Claude
 const BOOT = Date.now().toString(36); // cambia en cada arranque: la página avisa para recargar // media/<cliente>/<carpeta>/<archivo>
 const MEDIA_EXT = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".svg", ".mp4", ".mov", ".webm"];
@@ -238,17 +246,18 @@ function ui() {
     "POST /api/media/ingest": async (req, res) => {
       const b = await body(req);
       const { client, url, folder, preview } = b;
+      const audio = !!b.audio && !preview, standalone = !preview && !client;
       const start = Number(b.start), end = Number(b.end);
       const section = Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start ? [start, end] : null;
-      const project = preview ? "" : safeName(client);
-      if (!preview && !fs.existsSync(path.join(MEDIA, project))) return json(res, { error: "ese cliente no existe" }, 400);
+      const project = preview || standalone ? "" : safeName(client);
+      if (!preview && !standalone && !fs.existsSync(path.join(MEDIA, project))) return json(res, { error: "ese cliente no existe" }, 400);
       let u; try { u = new URL(String(url).trim()); } catch { return json(res, { error: "pega un enlace completo (https://…)" }, 400); }
       if (!/^https?:$/.test(u.protocol)) return json(res, { error: "solo enlaces http(s)" }, 400);
       const id = `dl-${Date.now().toString(36)}`;
       const job = { status: "descargando", pct: 1, phase: "Conectando con el sitio", file: null, error: null, startedAt: Date.now(), updatedAt: Date.now() };
       INGEST.set(id, job);
       // La vista previa va a runs/previews (ligera, 480p, se borra sola); la descarga final, a la carpeta del cliente.
-      const dir = preview ? path.join(RUNS, "previews") : path.join(MEDIA, project, safeName(folder || "clips"));
+      const dir = preview ? path.join(RUNS, "previews") : standalone ? DOWNLOADS : path.join(MEDIA, project, safeName(folder || "clips"));
       fs.mkdirSync(dir, { recursive: true });
       if (preview) for (const f of fs.readdirSync(dir)) { const fp = path.join(dir, f); if (Date.now() - fs.statSync(fp).mtimeMs > 3600e3) fs.rmSync(fp, { recursive: true, force: true }); }
       const tmp = path.join(dir, `.incoming-${id}`);
@@ -256,9 +265,10 @@ function ui() {
       const bin = ytdlpBin();
       const fmtArgs = preview
         ? ["-f", "b[height<=480][ext=mp4]/bv*[height<=480][vcodec^=avc]+ba[acodec^=mp4a]/b[height<=480]/w", "--max-filesize", "400M"]
+        : audio ? ["-f", "bestaudio[ext=m4a]/bestaudio", "-x", "--audio-format", "m4a", "--max-filesize", "200M"]
         : ["-S", "res:1080,vcodec:h264,acodec:aac", "--max-filesize", "700M"];
       const args = ["--no-warnings", "--no-quiet", "--no-playlist", "--newline", "--js-runtimes", `node:${process.execPath}`, ...fmtArgs,
-        ...(section && !preview ? ["--download-sections", `*${section[0]}-${section[1]}`, "--force-keyframes-at-cuts"] : []),
+        ...(section && !preview ? ["--download-sections", `*${section[0]}-${section[1]}`, ...(audio ? [] : ["--force-keyframes-at-cuts"])] : []),
         "--progress-template", "download:PCT %(progress._percent_str)s", "--print", "after_move:INFO %(title)s\t%(uploader)s\t%(webpage_url)s\t%(duration)s",
         "--merge-output-format", "mp4", "-o", path.join(tmp, "%(title).80B.%(ext)s"), u.href];
       let info = "", err = "";
@@ -288,7 +298,8 @@ function ui() {
         clearTimeout(timer); INGEST_CHILD.delete(id);
         if (job.status === "falló") { setTimeout(() => fs.rmSync(tmp, { recursive: true, force: true }), 1500); return; }
         try {
-          const got = fs.readdirSync(tmp).find((f) => /\.mp4$/i.test(f));
+          const ext = audio ? "m4a" : "mp4";
+          const got = fs.readdirSync(tmp).find((f) => new RegExp(`\\.${ext}$`, "i").test(f));
           if (!got) throw new Error(err.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?/, "") || "no se pudo descargar ese enlace (¿es privado o necesita iniciar sesión?)");
           const [title, uploader, page, dur] = info.split("\t");
           if (preview) {
@@ -296,8 +307,8 @@ function ui() {
             Object.assign(job, { preview: id, title, uploader, duration: Number(dur) || null, pct: 100, status: "listo" });
           } else {
             const mmss = (x) => `${Math.floor(x / 60)}m${String(Math.round(x % 60)).padStart(2, "0")}s`;
-            let name = `${slug(title || path.basename(got, ".mp4")).slice(0, 60) || id}${section ? `-${mmss(section[0])}-${mmss(section[1])}` : ""}.mp4`;
-            if (fs.existsSync(path.join(dir, name))) name = name.replace(/\.mp4$/, `-${id.slice(3)}.mp4`);
+            let name = `${slug(title || path.basename(got, `.${ext}`)).slice(0, 60) || id}${section ? `-${mmss(section[0])}-${mmss(section[1])}` : ""}.${ext}`;
+            if (fs.existsSync(path.join(dir, name))) name = name.replace(new RegExp(`\\.${ext}$`), `-${id.slice(3)}.${ext}`);
             fs.renameSync(path.join(tmp, got), path.join(dir, name));
             const srcFile = path.join(dir, ".sources.json");
             const srcs = fs.existsSync(srcFile) ? JSON.parse(fs.readFileSync(srcFile, "utf8")) : {};
@@ -309,6 +320,49 @@ function ui() {
         fs.rmSync(tmp, { recursive: true, force: true });
       });
       json(res, { id });
+    },
+    // ---- Descargas sueltas (sin cliente): lista, reproducir, bajar, borrar y reutilizar ----
+    "GET /api/downloads": (req, res) => {
+      const srcs = (() => { try { return JSON.parse(fs.readFileSync(path.join(DOWNLOADS, ".sources.json"), "utf8")); } catch { return {}; } })();
+      const files = fs.existsSync(DOWNLOADS) ? fs.readdirSync(DOWNLOADS).filter((f) => /\.(mp4|m4a)$/i.test(f)) : [];
+      json(res, { files: files.map((f) => { const st = fs.statSync(path.join(DOWNLOADS, f)); return { name: f, kind: f.endsWith(".m4a") ? "audio" : "video", size: st.size, mtime: st.mtimeMs, ...srcs[f] }; }).sort((a, b) => b.mtime - a.mtime) });
+    },
+    "GET /api/downloads/file": (req, res, q) => {
+      const file = path.join(DOWNLOADS, safeName(q.get("name")));
+      if (!fs.existsSync(file)) notFound();
+      if (q.get("dl")) res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(file))}`);
+      streamFile(req, res, file, file.endsWith(".m4a") ? "audio/mp4" : "video/mp4");
+    },
+    "POST /api/downloads/delete": async (req, res) => {
+      const name = safeName((await body(req)).name);
+      fs.rmSync(path.join(DOWNLOADS, name), { force: true });
+      const sf = path.join(DOWNLOADS, ".sources.json");
+      if (fs.existsSync(sf)) { const o = JSON.parse(fs.readFileSync(sf, "utf8")); delete o[name]; fs.writeFileSync(sf, JSON.stringify(o, null, 2)); }
+      json(res, { ok: true });
+    },
+    // Convierte la descarga en una canción de la biblioteca (si es video, extrae el audio).
+    "POST /api/downloads/to-music": async (req, res) => {
+      const name = safeName((await body(req)).name), file = path.join(DOWNLOADS, name);
+      if (!fs.existsSync(file)) return json(res, { error: "no encuentro esa descarga" }, 404);
+      let info = {}; try { info = JSON.parse(fs.readFileSync(path.join(DOWNLOADS, ".sources.json"), "utf8"))[name] ?? {}; } catch {}
+      const id = slug(path.basename(name, path.extname(name))).slice(0, 60) || `descarga-${Date.now().toString(36)}`;
+      const dest = path.join(MUSIC, `${id}.m4a`);
+      if (!fs.existsSync(dest)) {
+        const r = file.endsWith(".m4a") ? (fs.copyFileSync(file, dest), { ok: true }) : await run("ffmpeg", ["-y", "-v", "error", "-i", file, "-vn", "-c:a", "aac", "-b:a", "192k", dest], 120000);
+        if (!r.ok) return json(res, { error: "no pude extraer el audio" }, 500);
+      }
+      const lib = musicLibrary();
+      lib[id] = { ...lib[id], artist: info.uploader ?? "", title: info.title ?? id, hook: lib[id]?.hook ?? 0, source: "descarga", license: "ninguna — solo experimental", experimental: true };
+      saveLibrary(lib);
+      json(res, { ok: true, id });
+    },
+    "POST /api/downloads/to-client": async (req, res) => {
+      const b = await body(req), name = safeName(b.name), client = safeName(b.client), file = path.join(DOWNLOADS, name);
+      if (!fs.existsSync(file) || !name.endsWith(".mp4")) return json(res, { error: "solo se pueden enviar videos que existan" }, 400);
+      if (!fs.existsSync(path.join(MEDIA, client))) return json(res, { error: "ese cliente no existe" }, 400);
+      const dir = path.join(MEDIA, client, "clips"); fs.mkdirSync(dir, { recursive: true });
+      fs.copyFileSync(file, path.join(dir, name));
+      json(res, { ok: true });
     },
     "GET /api/media/preview": (req, res, q) => {
       const file = path.join(RUNS, "previews", `${safeName(q.get("id"))}.mp4`);
@@ -470,7 +524,7 @@ function ui() {
         const made = fs.existsSync(out) && fs.statSync(out).mtimeMs > g.createdAt;
         const newer = all.some((x) => x.id !== g.id && x.req.client === g.req.client && x.req.name === g.req.name && x.createdAt > g.createdAt);
         const stalled = status === "trabajando" && g.updatedAt && Date.now() - g.updatedAt > 15 * 60000;
-        return { id: g.id, kind: g.kind, status, phase: g.phase, pct: g.pct, error: error ?? g.error, limit: g.limit, createdAt: g.createdAt, name: g.req.name, finishedAt: g.finishedAt, updatedAt: g.updatedAt, startedAt: g.startedAt, pid: g.pid, alive: !!g.pid && alive(g.pid), last: (g.activity ?? []).at(-1) ?? null, cancelled: !!g.cancelled, canResume: g.kind === "film",
+        return { id: g.id, kind: g.kind, status, phase: g.phase, pct: g.pct, error: error ?? g.error, limit: g.limit, createdAt: g.createdAt, name: g.req.name, finishedAt: g.finishedAt, updatedAt: g.updatedAt, startedAt: g.startedAt, pid: g.pid, alive: !!g.pid && alive(g.pid), last: (g.activity ?? []).at(-1) ?? null, cancelled: !!g.cancelled, canResume: g.kind === "film" || (g.kind === "clip" && g.req?.engine === "lemo"),
                  client: g.req.client, format: g.req.format, outputs: g.outputs ?? [], project: g.project, experimental: g.experimental, stalled,
                  hidden: !!g.dismissed || (status === "falló" && (made || newer)) };
       }).filter((g) => !g.hidden).slice(0, 12);
@@ -497,9 +551,9 @@ function ui() {
       const file = path.join(RUNS, `${safeName(id)}.json`);
       if (!fs.existsSync(file)) notFound();
       const old = JSON.parse(fs.readFileSync(file, "utf8"));
-      if (old.kind !== "film") return json(res, { error: "solo las películas se continúan desde aquí" }, 400);
+      if (!(old.kind === "film" || (old.kind === "clip" && old.req?.engine === "lemo"))) return json(res, { error: "solo las películas y los videoclips con Lemo se continúan desde aquí" }, 400);
       if (["trabajando", "en cola"].includes(old.status) && old.pid && (() => { try { process.kill(old.pid, 0); return true; } catch { return false; } })()) return json(res, { error: "esa película sigue en marcha" }, 400);
-      const g = { id: `${Date.now().toString(36)}-${old.req.name}`, kind: "film", status: "en cola", phase: "En cola", pct: Math.min(old.pct ?? 0, 60), activity: [], createdAt: Date.now(),
+      const g = { id: `${Date.now().toString(36)}-${old.req.name}`, kind: old.kind, status: "en cola", phase: "En cola", pct: Math.min(old.pct ?? 0, 60), activity: [], createdAt: Date.now(),
         req: { ...old.req, resume: old.claudeSession ?? null }, continuedFrom: old.id };
       old.dismissed = true; fs.writeFileSync(file, JSON.stringify(old, null, 1));
       startRun(g);
@@ -658,6 +712,54 @@ function ui() {
       json(res, await testAi(spec));
     },
     // ----- Google Drive (vía rclone: tú autorizas una vez en el navegador; la contraseña nunca pasa por aquí) -----
+    // ----- Marketing: horarios, bancos de hashtags y pies con IA (media/<cliente>/marketing.json) -----
+    "GET /api/marketing": (req, res, q) => {
+      const client = safeName(q.get("client") ?? "");
+      let m = {}; try { m = JSON.parse(fs.readFileSync(path.join(MEDIA, client, "marketing.json"), "utf8")); } catch {}
+      json(res, { client, ...DEFAULT_MARKETING, ...m });
+    },
+    "POST /api/marketing": async (req, res) => {
+      const b = await body(req), client = safeName(b.client ?? "");
+      const dir = path.join(MEDIA, client);
+      if (!fs.existsSync(dir)) return json(res, { error: "ese cliente no existe" }, 400);
+      const list = (v, n) => (Array.isArray(v) ? v : []).map((x) => String(x).trim().slice(0, 40)).filter(Boolean).slice(0, n);
+      const tag = (x) => "#" + String(x).replace(/^#+/, "").replace(/[^\p{L}\p{N}_]/gu, "");
+      const m = {
+        channel: String(b.channel ?? "").slice(0, 60), timezone: String(b.timezone ?? "").slice(0, 60), slots: list(b.slots, 6),
+        hashtags: Object.fromEntries(Object.keys(DEFAULT_MARKETING.hashtags).map((k) => [k, list(b.hashtags?.[k], 12).map(tag).filter((t) => t.length > 1)])),
+        notes: String(b.notes ?? "").slice(0, 2000),
+      };
+      fs.writeFileSync(path.join(dir, "marketing.json"), JSON.stringify(m, null, 1));
+      json(res, { ok: true });
+    },
+    // Pie y hashtags para un video: la IA escribe varias opciones, cada una con 3–5 etiquetas de tu banco.
+    "POST /api/marketing/caption": async (req, res) => {
+      const b = await body(req), client = safeName(b.client ?? "");
+      let m = {}; try { m = JSON.parse(fs.readFileSync(path.join(MEDIA, client, "marketing.json"), "utf8")); } catch {}
+      const bank = { ...DEFAULT_MARKETING.hashtags, ...(m.hashtags ?? {}) };
+      const lang = b.language === "en" ? "inglés" : "español";
+      const count = Math.max(1, Math.min(4, Number(b.count) || 3));
+      const TONES = { pregunta: "una pregunta que invite a comentar", emocional: "una frase emocional, íntima, que haga sentir la canción", directo: "una frase directa y corta con la idea central", curioso: "un dato o curiosidad que despierte ganas de ver el video" };
+      const tone = TONES[b.tone] ?? TONES.pregunta;
+      const prompt = [
+        `Escribe ${count} opciones DISTINTAS de pie para un video corto de TikTok en ${lang}.`,
+        `Cliente o canal: ${client}${m.channel ? ` (canal: ${m.channel})` : ""}. Video: «${String(b.title ?? "").slice(0, 120)}»${b.detail ? ` — ${String(b.detail).slice(0, 300)}` : ""}.`,
+        `Enfoque: empieza con ${tone}. Máximo 110 caracteres por pie; sin inventar datos; máximo 2 emojis.`,
+        `Para cada opción elige entre 3 y 5 hashtags SOLO de este banco, mezclando tipos (formato, traducción, canción o artista, marca) y sin repetir: ${JSON.stringify(bank)}.`,
+        "Evita #fyp y #viral.",
+      ].join("\n");
+      const schema = { type: "object", properties: { options: { type: "array", items: { type: "object", properties: { caption: { type: "string" }, hashtags: { type: "array", items: { type: "string" } } }, required: ["caption", "hashtags"] } } }, required: ["options"] };
+      try {
+        const r = await askJson(prompt, schema, b.model);
+        const all = new Set(Object.values(bank).flat().map((x) => x.toLowerCase()));
+        const options = (r.options ?? []).slice(0, count).map((o) => {
+          const tags = [...new Set((o.hashtags ?? []).map((t) => "#" + String(t).replace(/^#+/, "")))].filter((t) => all.has(t.toLowerCase())).slice(0, 5);
+          return { caption: String(o.caption ?? "").trim().slice(0, 200), hashtags: tags };
+        }).filter((o) => o.caption);
+        if (!options.length) throw new Error("La IA no devolvió opciones");
+        json(res, { options, bank });
+      } catch (e) { json(res, { error: e.message }, 500); }
+    },
     // ----- Películas por guion (Lemo-Opuscar) -----
     "GET /api/film/styles": (req, res) => json(res, { styles: filmStyles(ROOT), status: filmStatus(ROOT) }),
     "GET /api/film/poster": (req, res, q) => {
@@ -666,6 +768,54 @@ function ui() {
       if (!/^[a-z0-9-]+$/.test(slug) || !fs.existsSync(file)) notFound();
       res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "max-age=86400" });
       fs.createReadStream(file).pipe(res);
+    },
+    // Letra oficial (LRCLIB) de una canción y las líneas que caen en el fragmento elegido.
+    "GET /api/track/lyrics": async (req, res, q) => {
+      const id = String(q.get("id") ?? ""), file = findTrack(id);
+      if (!file) return json(res, { error: "esa canción no existe" }, 404);
+      const meta = musicLibrary()[id] ?? {}, start = Number(q.get("start")) || 0, len = Number(q.get("len")) || 30;
+      const off = await findOfficial({ artist: meta.artist ?? "", title: meta.title ?? id, duration: probeDuration(file) });
+      if (!off) return json(res, { found: false });
+      const lines = off.lines.filter((l) => l.t >= start - 1.2 && l.t < start + len).map((l) => ({ t: Math.round((l.t - start) * 10) / 10, text: l.text }));
+      json(res, { found: true, artist: off.artist, title: off.title, drift: off.drift, total: off.lines.length, lines });
+    },
+    // Videoclip con letra: fondo animado con los beats + canción + letra dinámica (oficial si existe).
+    "POST /api/clip": async (req, res) => {
+      const b = await body(req);
+      const client = safeName(b.client ?? ""), file = findTrack(String(b.track ?? ""));
+      if (!file) return json(res, { error: "elige una canción de tu biblioteca" }, 400);
+      const lemo = b.engine === "lemo";
+      let fstyle = null;
+      if (lemo) {
+        const fs0 = filmStatus(ROOT);
+        if (!fs0.ready) return json(res, { error: fs0.hint }, 400);
+        if (parseSpec(b.model).provider !== "claude") return json(res, { error: "Lemo-Opuscar necesita a Claude como director" }, 400);
+        fstyle = filmStyles(ROOT).find((x) => x.slug === b.filmStyle && !x.needsImages);
+        if (!fstyle) return json(res, { error: "elige un estilo de Lemo-Opuscar de la lista" }, 400);
+      } else {
+        const st = motion.status();
+        if (!st.ready) return json(res, { error: st.hint ?? "faltan herramientas de motion graphics" }, 400);
+      }
+      const total = probeDuration(file), start = Math.max(0, Math.min(Number(b.start) || 0, Math.max(0, total - 8)));
+      const duration = Math.max(8, Math.min(Number(b.duration) || 30, 120, total - start));
+      const meta = musicLibrary()[b.track] ?? {};
+      const beatTimes = (await trackBeats(b.track).catch(() => ({ beatTimes: [] }))).beatTimes ?? [];
+      const beats = beatTimes.filter((t) => t >= start && t <= start + duration).map((t) => t - start);
+      let official = null;
+      const lyricsText = String(b.lyricsText ?? "").trim().slice(0, 8000);
+      if (b.official !== false && lyricsText.length < 10) { const o = await findOfficial({ artist: meta.artist ?? "", title: meta.title ?? b.track, duration: total }).catch(() => null); if (o) official = { start, lines: o.lines.filter((l) => l.t >= start - 5 && l.t < start + duration + 5), fullText: o.lines.map((l) => l.text).join("\n").slice(0, 6000) }; }
+      const name = slug(b.name || `clip-${b.track}`).slice(0, 50) || "videoclip";
+      const g = {
+        id: `${Date.now().toString(36)}-${name}`, kind: "clip", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
+        req: { client, name, audioFile: file, start, duration, beats, official, ...(lyricsText.length >= 10 ? { customLyrics: lyricsText } : {}), title: meta.title ?? name, format: FORMAT_IDS.includes(b.format) ? b.format : "instagram-reels",
+               font: LYRIC_FONTS.includes(b.font) ? b.font : null, position: LYRIC_POSITIONS[b.position] ? b.position : "center", language: ["auto", "es", "en"].includes(b.language) ? b.language : "auto",
+               style: LYRIC_STYLES[b.style] ? b.style : "karaoke", accent: /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : null, show: ["es", "en", "both"].includes(b.show) ? b.show : "both",
+               offset: Math.max(-2, Math.min(2, Number(b.offset) || 0)),
+               ...(lemo ? { engine: "lemo", filmStyle: fstyle.slug, filmStyleName: fstyle.name, effort: b.effort === "high" ? "high" : "medium", theme: String(b.theme ?? "").slice(0, 300) } : {}),
+               model: specToString(parseSpec(b.model)), quality: ["draft", "looks", "delivery"].includes(b.quality) ? b.quality : "looks" },
+      };
+      startRun(g);
+      json(res, { id: g.id, official: !!official, custom: lyricsText.length >= 10, beats: beats.length });
     },
     // Paso previo de «video de una canción»: recorta el fragmento, lo transcribe y la IA escribe el guion por escenas.
     "POST /api/film/song-script": async (req, res) => {
@@ -752,6 +902,28 @@ function ui() {
       const file = path.resolve(OUTPUT, q.get("path") ?? "");
       if (!file.startsWith(OUTPUT + path.sep) || !fs.existsSync(file)) notFound();
       streamFile(req, res, file, "video/mp4");
+    },
+    // Recortar: crea una COPIA del video entre `from` y `to` (segundos); el original no se toca.
+    "POST /api/output/trim": async (req, res) => {
+      const b = await body(req);
+      const file = path.resolve(OUTPUT, String(b.path ?? ""));
+      if (!file.startsWith(OUTPUT + path.sep) || !file.endsWith(".mp4") || !fs.existsSync(file)) return json(res, { error: "no encuentro ese video" }, 404);
+      const total = videoInfo(file).duration || 0, from = Math.max(0, Number(b.from) || 0), to = Math.min(total, Number(b.to) || total);
+      if (!(to - from >= 0.5)) return json(res, { error: "el recorte debe dejar al menos medio segundo de video" }, 400);
+      const base = file.replace(/\.mp4$/, "").replace(/-recorte(-\d+)?$/, "");
+      let out = `${base}-recorte.mp4`;
+      for (let n = 2; fs.existsSync(out); n++) out = `${base}-recorte-${n}.mp4`;
+      const r = await run("ffmpeg", ["-y", "-v", "error", "-i", file, "-ss", String(from), "-t", String(to - from), "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], 300000);
+      if (!r.ok || !fs.existsSync(out)) { fs.rmSync(out, { force: true }); return json(res, { error: "no se pudo recortar: " + (r.log.trim().split("\n").pop() || "ffmpeg falló") }, 500); }
+      // misma ficha que el original, con el inicio de la música corrido lo recortado
+      try {
+        const side = JSON.parse(fs.readFileSync(file.replace(/\.mp4$/, ".json"), "utf8"));
+        if (typeof side.start === "number") side.start = Math.round((side.start + from) * 100) / 100;
+        if (typeof side.duration === "number") side.duration = Math.round((to - from) * 100) / 100;
+        fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify(side, null, 2));
+      } catch {}
+      json(res, { ok: true, path: path.relative(OUTPUT, out).split(path.sep).join("/"), duration: to - from });
     },
     // Galería: todos los MP4 de output/ con sus datos (de su .json, o deducidos de la ruta).
     "GET /api/videos": (req, res) => json(res, { videos: listVideos() }),
@@ -844,6 +1016,31 @@ print(json.dumps(out))`, query], { encoding: "utf8", timeout: 30000 });
       lib[id] = { ...lib[id], artist, title, hook: lib[id]?.hook ?? 0, source: "spotdl (yt-dlp)", youtube: videoId, license: "ninguna — solo experimental", experimental: true };
       saveLibrary(lib);
       json(res, { ok: true, id });
+    },
+    // Descargar el audio de un enlace de YouTube / YouTube Music y añadirlo a la biblioteca (m4a).
+    "POST /api/music/youtube": async (req, res) => {
+      const b = await body(req);
+      let u; try { u = new URL(String(b.url ?? "").trim()); } catch { return json(res, { error: "pega un enlace completo de YouTube (https://…)" }, 400); }
+      if (!/(^|\.)(youtube\.com|youtu\.be)$/i.test(u.hostname)) return json(res, { error: "solo enlaces de youtube.com, music.youtube.com o youtu.be" }, 400);
+      const tmp = path.join(MUSIC, "_incoming");
+      fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
+      const r = await run(ytdlpBin(), ["--no-warnings", "--no-playlist", "--newline", "--js-runtimes", `node:${process.execPath}`, "-f", "bestaudio[ext=m4a]/bestaudio", "-x", "--audio-format", "m4a",
+        "--max-filesize", "200M", "--print", "after_move:INFO %(track,title)s\t%(artist,creator,uploader,channel)s\t%(id)s\t%(duration)s", "-o", path.join(tmp, "audio.%(ext)s"), u.href], 300000);
+      const file = path.join(tmp, "audio.m4a"), info = (r.log.split("\n").find((l) => l.startsWith("INFO ")) ?? "").slice(5).split("\t");
+      if (!r.ok || !fs.existsSync(file)) { fs.rmSync(tmp, { recursive: true, force: true }); return json(res, { error: r.log.trim().split("\n").filter((l) => /ERROR/.test(l)).pop()?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?/, "") || "no se pudo descargar ese enlace (¿es privado o tiene restricción de edad?)" }, 500); }
+      const clean = (s) => String(s ?? "").replace(/\s*[\(\[](official|lyrics?|lyric video|video oficial|audio|hd|hq|4k|visualizer|music video)[^\)\]]*[\)\]]/gi, "").replace(/\s+-\s+Topic$/i, "").trim();
+      let title = clean(info[0]) || "youtube", artist = clean(info[1]);
+      const dash = title.match(/^(.{2,60}?)\s+[-–]\s+(.{2,100})$/);
+      if (dash && (!artist || title.toLowerCase().includes(artist.toLowerCase()))) { artist = clean(dash[1]); title = clean(dash[2]); }
+      const id = slug(`${artist}-${title}`).slice(0, 70) || `youtube-${Date.now().toString(36)}`;
+      const dest = path.join(MUSIC, `${id}.m4a`);
+      const existed = fs.existsSync(dest);
+      if (!existed) fs.renameSync(file, dest);
+      fs.rmSync(tmp, { recursive: true, force: true });
+      const lib = musicLibrary();
+      lib[id] = { ...lib[id], artist, title, hook: lib[id]?.hook ?? 0, source: "youtube (yt-dlp)", youtube: info[2] || undefined, license: "ninguna — solo experimental", experimental: true };
+      saveLibrary(lib);
+      json(res, { ok: true, id, title, artist, existed });
     },
     "POST /api/fetch": async (req, res) => {
       const { query } = await body(req);

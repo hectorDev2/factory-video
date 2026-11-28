@@ -720,6 +720,40 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
 .spot { display: grid; text-align: left; gap: 2px; padding: 8px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); cursor: pointer; font: inherit; }
 .spot:hover, .spot.on { border-color: var(--accent); } .spot b { font-size: 14px; } .spot small { color: var(--dim); font-size: 11px; }
 .spot.yt { border-color: #4285f4; }
+
+.mk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin: 14px 0; }
+.mk-hero { margin-top: 14px; } .mk-n { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; }
+.mk-lbl { display: block; margin: 12px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); } .mk-lbl code { text-transform: none; letter-spacing: 0; color: var(--ink); }
+.mk-vids { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x proximity; }
+.mk-vid { flex: 0 0 104px; scroll-snap-align: start; background: var(--bg); border: 2px solid var(--line); border-radius: 12px; padding: 0; overflow: hidden; cursor: pointer; color: var(--ink); text-align: left; transition: border-color .15s, transform .15s; }
+.mk-vid:hover { transform: translateY(-2px); } .mk-vid.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.mk-vid img { display: block; width: 100%; aspect-ratio: 9/16; object-fit: cover; background: #0b0b0e; } .mk-vid span { display: block; padding: 6px 8px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-opts #mkGen { width: auto; flex: 0 0 auto; } .mk-opts { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; margin-top: 6px; } .mk-opts > div .mk-lbl { margin-top: 0; }
+.mk-seg { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.mk-seg button { background: none; border: 0; border-radius: 8px; padding: 7px 12px; color: var(--dim); cursor: pointer; font-size: 13px; } .mk-seg button.on { background: var(--accent-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); }
+.mk-opts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 16px; }
+.mk-opt { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 14px; } .mk-opt-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.mk-opt textarea { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); padding: 10px 12px; font: inherit; font-size: 15px; line-height: 1.45; resize: vertical; }
+.mk-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 96px; overflow: auto; } .mk-tags button { border: 1px solid var(--line); background: none; color: var(--dim); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; } .mk-tags button.on { color: var(--ink); border-color: var(--accent); background: var(--accent-soft); }
+.mk-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.mk-day { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 4px; text-align: center; display: grid; gap: 3px; align-content: start; min-height: 86px; } .mk-day.today { border-color: #4a4a55; }
+.mk-day b { font-size: 12px; color: var(--dim); } .mk-day small { color: var(--dim); font-size: 11px; } .mk-day em { color: #3b3b46; font-style: normal; }
+.mk-day span { font-size: 11px; border-radius: 6px; padding: 2px 0; background: var(--panel); font-variant-numeric: tabular-nums; } .mk-day span.nx { background: var(--accent); color: #fff; font-weight: 600; }
+.mk-chips { display: flex; flex-wrap: wrap; gap: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 6px; min-height: 42px; align-items: center; } .mk-chips:focus-within { border-color: var(--accent); }
+.mk-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 13px; } .mk-chip button { border: 0; background: none; color: var(--dim); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; border-radius: 50%; } .mk-chip button:hover { color: var(--accent); }
+.mk-add { flex: 1; min-width: 110px; background: none; border: 0; outline: 0; color: var(--ink); font: inherit; font-size: 13px; padding: 4px 6px; }
+.mk-presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; } .mk-presets button { border: 1px dashed var(--line); background: none; color: var(--dim); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; } .mk-presets button:hover { color: var(--ink); border-color: var(--accent); }
+.mk-more { margin-top: 14px; } .mk-more summary { cursor: pointer; font-weight: 600; } .mk-more[open] summary { margin-bottom: 12px; }
+.mk-list { margin: 10px 0 0; padding-left: 18px; color: var(--dim); font-size: 13px; line-height: 1.55; } .mk-list b { color: var(--ink); }
+.mk-pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.mk-pillars div { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 4px; } .mk-pillars b { font-size: 22px; color: var(--accent); } .mk-pillars span { color: var(--dim); font-size: 12px; }
+@media (max-width: 640px) { .mk-week { gap: 3px; } .mk-day { min-height: 72px; } }
+
+.cl-lines { margin: 0; padding: 0; list-style: none; max-height: 240px; overflow: auto; display: grid; gap: 4px; }
+.cl-lines li { display: flex; gap: 10px; font-size: 14px; } .cl-lines small { color: var(--dim); min-width: 38px; font-variant-numeric: tabular-nums; }
+.cl-pick{margin-top:14px}.cl-wave{position:relative;height:110px;border-radius:10px;background:#0b0b10;border:1px solid var(--line,#2a2a2a);overflow:hidden}
+.cl-wave canvas{width:100%;height:100%;display:block;touch-action:none}.cl-wave-msg{position:absolute;inset:0;display:grid;place-items:center;margin:0}
+.cl-ticks{position:relative;height:16px;margin-top:4px;font-size:11px;opacity:.6;font-variant-numeric:tabular-nums}.cl-ticks span{position:absolute;transform:translateX(-30%)}
 </style>
 </head>
 <body>
@@ -736,6 +770,9 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
       <button data-tab="videos"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg>Videos</button>
       <button data-tab="motion"><svg viewBox="0 0 24 24"><path d="M4 18c3-9 6-9 8-3s5 6 8-9"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/></svg>Motion</button>
       <button data-tab="guion"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 15.5h7M9 19h4"/></svg>Guion</button>
+      <button data-tab="clip"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 15.5l2.2-5 2.3 3.5 1.7-2.5 2.8 4"/></svg>Videoclip</button>
+      <button data-tab="descargas"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>Descargas</button>
+      <button data-tab="marketing"><svg viewBox="0 0 24 24"><path d="M3 11v3a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>Marketing</button>
       <button data-tab="musica"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>Música</button>
       <button data-tab="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</button>
     </nav>
@@ -915,6 +952,9 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
       <!-- MÚSICA -->
       <section class="view" id="v-motion" hidden></section>
       <section class="view" id="v-guion" hidden></section>
+      <section class="view" id="v-clip" hidden></section>
+      <section class="view" id="v-descargas" hidden></section>
+      <section class="view" id="v-marketing" hidden></section>
       <section class="view" id="v-musica" hidden></section>
       <!-- AJUSTES -->
       <section class="view" id="v-ajustes" hidden></section>
@@ -1497,6 +1537,7 @@ function renderVideoDetail(box, v, opts = {}) {
   const a = document.createElement("a"); a.className = "btn primary"; a.href = videoUrl(v); a.download = `${v.name}.mp4`; a.textContent = "Descargar MP4"; acts.append(a);
   const mk = (label, fn) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = label; b.onclick = fn; acts.append(b); return b; };
   if (v.client) mk("♪ Subtitular", () => lyricsDialog(v.client, v.path, { fromOutput: true, url: videoUrl(v), label: v.name }));
+  mk("✂ Recortar", () => trimPanel(box, v, video)).title = "Quita segundos del inicio o del final; se guarda como una copia";
   mk("📤 Enviar a TikTok", () => tiktokDialog(v)).title = "Lo sube como borrador a la bandeja de tu app de TikTok, ahora o a la hora que elijas";
   mk("🗑 Eliminar", () => confirmDelete([v], afterDelete)).classList.add("danger");
   mk("Mostrar en Finder", () => api("/api/reveal", { path: v.path }).catch((e) => toast(e.message, true)));
@@ -1511,6 +1552,102 @@ function renderVideoDetail(box, v, opts = {}) {
   }
   setupSync(box, v, video);
   bindTexts(box, v, opts);
+}
+
+// Recortar un video: línea de tiempo con miniaturas y dos manijas que se arrastran; se guarda como copia.
+function trimPanel(box, v, video) {
+  let p = $(".vd-trim", box); if (p) { p.remove(); return; }
+  const dur = v.duration || video.duration || 1, MIN = 0.5, f1 = (x) => x.toFixed(1);
+  const clock = (x) => `${Math.floor(x / 60)}:${(x % 60).toFixed(1).padStart(4, "0")}`;
+  const st = { a: 0, b: dur, loop: false };
+  p = document.createElement("div"); p.className = "vd-trim";
+  p.innerHTML = `<style>
+    .vd-trim{margin:12px 0;padding:14px;border:1px solid var(--line,#2a2a2a);border-radius:12px;display:grid;gap:12px}
+    .tr-track{position:relative;height:72px;border-radius:8px;background:#0b0b10;touch-action:none;user-select:none;cursor:pointer;margin:0 8px}
+    .tr-strip{position:absolute;inset:0;display:flex;border-radius:8px;overflow:hidden;opacity:.9}.tr-strip canvas{flex:1;min-width:0;height:100%;object-fit:cover}
+    .tr-dim{position:absolute;top:0;bottom:0;background:rgba(0,0,0,.68);pointer-events:none}
+    .tr-sel{position:absolute;top:-2px;bottom:-2px;border-top:3px solid var(--accent,#ff5e3a);border-bottom:3px solid var(--accent,#ff5e3a);pointer-events:none}
+    .tr-h{position:absolute;top:-6px;bottom:-6px;width:16px;margin-left:-8px;border-radius:6px;background:var(--accent,#ff5e3a);cursor:ew-resize;display:grid;place-items:center;outline:none;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+    .tr-h::after{content:"";width:3px;height:22px;border-radius:2px;background:rgba(255,255,255,.85)}
+    .tr-h:focus-visible{box-shadow:0 0 0 3px rgba(255,255,255,.7)}
+    .tr-play{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff;pointer-events:none;box-shadow:0 0 6px #fff}
+    .tr-row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.tr-row .field{margin:0}.tr-row input{width:92px}
+    .tr-ticks{display:flex;justify-content:space-between;margin:-6px 8px 0;font-size:11px;opacity:.6;font-variant-numeric:tabular-nums}
+  
+</style>
+  <div class="row" style="justify-content:space-between"><b>Recortar el video</b><span class="hint">Arrastra las dos manijas de color; el video de arriba te muestra ese punto.</span></div>
+  <div class="tr-track" id="trTrack"><div class="tr-strip"></div><div class="tr-dim" id="trDimA" style="left:0"></div><div class="tr-dim" id="trDimB" style="right:0"></div><div class="tr-sel" id="trSel"></div>
+    <div class="tr-play" id="trPlay"></div><div class="tr-h" id="trHA" tabindex="0" role="slider" aria-label="Inicio"></div><div class="tr-h" id="trHB" tabindex="0" role="slider" aria-label="Fin"></div></div>
+  <div class="tr-ticks"><span>0:00</span><span>${clock(dur / 2)}</span><span>${clock(dur)}</span></div>
+  <div class="tr-row"><label class="field">Empieza en (s)<input id="trA" type="number" min="0" step="0.1" /></label><label class="field">Termina en (s)<input id="trB" type="number" min="0" step="0.1" /></label>
+    <button class="btn" id="trSetA" type="button" title="Usa el punto donde está el video">⇤ Empezar aquí</button><button class="btn" id="trSetB" type="button" title="Usa el punto donde está el video">Terminar aquí ⇥</button>
+    <button class="btn" id="trAll" type="button">Restablecer</button></div>
+  <div class="tr-row"><button class="btn" id="trWatch" type="button">▶ Ver el tramo</button><b class="tnum" id="trInfo" style="flex:1;min-width:160px"></b><button class="btn" id="trCancel" type="button">Cancelar</button><button class="btn primary" id="trGo" type="button">✂ Crear copia recortada</button></div>`;
+  $(".vd-actions", box).after(p);
+  const track = $("#trTrack", p), q = (id) => $(id, p);
+  const pct = (t) => `${(t / dur) * 100}%`;
+  const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  const draw = () => {
+    q("#trHA").style.left = pct(st.a); q("#trHB").style.left = pct(st.b);
+    q("#trDimA").style.width = pct(st.a); q("#trDimB").style.width = pct(dur - st.b);
+    q("#trSel").style.left = pct(st.a); q("#trSel").style.width = pct(st.b - st.a);
+    q("#trA").value = f1(st.a); q("#trB").value = f1(st.b);
+    const keep = st.b - st.a, cut = dur - keep;
+    q("#trInfo").textContent = `Queda ${f1(keep)} s de ${f1(dur)} s${cut > 0.05 ? ` (quitas ${f1(cut)} s)` : ""}`;
+    q("#trGo").disabled = keep < MIN || (st.a < 0.05 && st.b > dur - 0.05);
+  };
+  const setA = (t) => { st.a = clamp(t, 0, st.b - MIN); draw(); };
+  const setB = (t) => { st.b = clamp(t, st.a + MIN, dur); draw(); };
+  // arrastrar manijas (y tocar la pista para ir a ese punto)
+  const at = (e) => clamp(((e.clientX - track.getBoundingClientRect().left) / track.getBoundingClientRect().width) * dur, 0, dur);
+  for (const [id, set, get] of [["#trHA", setA, () => st.a], ["#trHB", setB, () => st.b]]) {
+    const h = q(id);
+    h.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId); h._drag = true; video.pause(); };
+    h.onpointermove = (e) => { if (!h._drag) return; set(at(e)); video.currentTime = get(); };
+    h.onpointerup = h.onpointercancel = () => { h._drag = false; };
+    h.onkeydown = (e) => { const d = e.key === "ArrowLeft" ? -0.1 : e.key === "ArrowRight" ? 0.1 : 0; if (!d) return; e.preventDefault(); set(get() + d * (e.shiftKey ? 10 : 1)); video.currentTime = get(); };
+  }
+  track.onpointerdown = (e) => { video.currentTime = at(e); };
+  q("#trA").onchange = () => { setA(Number(q("#trA").value) || 0); video.currentTime = st.a; };
+  q("#trB").onchange = () => { setB(Number(q("#trB").value) || dur); video.currentTime = Math.max(st.a, st.b - 0.5); };
+  q("#trSetA").onclick = () => setA(video.currentTime); q("#trSetB").onclick = () => setB(video.currentTime);
+  q("#trAll").onclick = () => { st.a = 0; st.b = dur; draw(); };
+  // ver solo el tramo elegido, en bucle
+  const watch = q("#trWatch");
+  watch.onclick = () => { st.loop = !st.loop; if (st.loop) { video.currentTime = st.a; video.play(); } else video.pause(); watch.textContent = st.loop ? "⏸ Parar" : "▶ Ver el tramo"; };
+  const tick = () => {
+    if (!p.isConnected) return;
+    q("#trPlay").style.left = pct(video.currentTime);
+    if (st.loop && !video.paused && video.currentTime >= st.b) video.currentTime = st.a;
+    if (st.loop && video.paused && !track.querySelector(".tr-h:active")) { st.loop = false; watch.textContent = "▶ Ver el tramo"; }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  q("#trCancel").onclick = () => { st.loop = false; video.pause(); p.remove(); };
+  q("#trGo").onclick = async () => {
+    const btn = q("#trGo"); btn.disabled = true; btn.textContent = "Recortando…"; video.pause();
+    try {
+      const r = await api("/api/output/trim", { path: v.path, from: st.a, to: st.b });
+      toast(`Copia creada (${f1(r.duration)} s)`); await loadVideos(); refreshVideosView(); closeModal();
+    } catch (e) { toast(e.message, true); btn.disabled = false; btn.textContent = "✂ Crear copia recortada"; }
+  };
+  draw();
+  // miniaturas: se sacan del propio video con un reproductor oculto (sin trabajo extra en el servidor)
+  (async () => {
+    const hid = document.createElement("video"); hid.muted = true; hid.preload = "auto"; hid.src = video.currentSrc || video.src;
+    const strip = $(".tr-strip", p), N = Math.max(6, Math.min(16, Math.round(track.clientWidth / 56)));
+    try {
+      await new Promise((ok, no) => { hid.onloadeddata = ok; hid.onerror = no; });
+      const ar = (hid.videoWidth || 9) / (hid.videoHeight || 16);
+      for (let i = 0; i < N && p.isConnected; i++) {
+        const cv = document.createElement("canvas"); cv.height = 72; cv.width = Math.max(8, Math.round(72 * ar)); strip.append(cv);
+        hid.currentTime = Math.min(dur - 0.05, ((i + 0.5) / N) * dur);
+        await new Promise((ok) => { hid.onseeked = ok; });
+        cv.getContext("2d").drawImage(hid, 0, 0, cv.width, cv.height);
+      }
+    } catch {}
+    hid.removeAttribute("src"); hid.load();
+  })();
 }
 
 // Forma de onda del fragmento con sus beats, siguiendo el video: se ve que la música y los cortes van juntos.
@@ -1682,6 +1819,18 @@ async function fetchSubmit(e) {
     done(); btn.textContent = "Buscar"; btn.disabled = false;
     return;
   }
+  if (/^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//i.test(q)) {
+    // Enlace de YouTube / YouTube Music: se baja el audio directo (m4a) y se añade a la biblioteca.
+    const done = ticking(btn, "Bajando…");
+    try {
+      const r = await api("/api/music/youtube", { url: q });
+      $("#fetchQuery").value = "";
+      await load(r.id);
+      toast(r.existed ? `Ya la tenías: ${r.title}` : `Añadida: ${r.artist ? r.artist + " — " : ""}${r.title}`);
+    } catch (err) { toast(err.message, true); }
+    done(); btn.textContent = "Buscar"; btn.disabled = false;
+    return;
+  }
   const done = ticking(btn, "Buscando…");
   try { showResults(q, (await api("/api/search?q=" + encodeURIComponent(q))).results); }
   catch (err) { toast(err.message, true); }
@@ -1837,12 +1986,12 @@ function bindDownload(name, opts = {}) {
   const start = async (url, range) => {
     busy(true, "Empezando…");
     try {
-      await api("/api/clients", { name }); // por si el cliente solo existía en esta página
-      const { id } = await api("/api/media/ingest", { client: name, url, folder: "clips", ...(range ?? {}) });
+      if (name) await api("/api/clients", { name }); // por si el cliente solo existía en esta página
+      const { id } = await api("/api/media/ingest", { client: name || undefined, url, folder: "clips", audio: !!$("#dlAudio")?.checked, ...(range ?? {}) });
       const r = await progress(id);
       toast(`Descargado: ${r.title || r.file}${range ? ` (${Math.round(range.end - range.start)} s)` : ""}`);
       if (opts.onDone) { busy(false); return opts.onDone(r, range); }
-      return openClient(name);
+      return name ? openClient(name) : busy(false);
     } catch (err) { toast(err.message, true); busy(false); }
   };
 
@@ -1973,8 +2122,8 @@ async function upload(items, slotId) {
 // ===================== Navegación y estructura (diseño de Stitch) =====================
 const enc = encodeURIComponent;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const VIEWS = ["inicio", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "musica", "ajustes"];
-const NAVMAP = { inicio: "inicio", reel: "reel", clientes: "clientes", cliente: "clientes", crear: "crear", videos: "videos", motion: "motion", guion: "guion", musica: "musica", ajustes: "ajustes" };
+const VIEWS = ["inicio", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "clip", "descargas", "marketing", "musica", "ajustes"];
+const NAVMAP = { inicio: "inicio", reel: "reel", clientes: "clientes", cliente: "clientes", crear: "crear", videos: "videos", motion: "motion", guion: "guion", clip: "clip", descargas: "descargas", marketing: "marketing", musica: "musica", ajustes: "ajustes" };
 const initials = (s) => String(s ?? "?").split(/[\s-_]+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 
 function closeMenus() { $("#clientMenu").hidden = true; $("#gRes").hidden = true; $$(".dropmenu .menu").forEach((m) => (m.hidden = true)); }
@@ -1991,7 +2140,7 @@ function go(view, arg) {
   const hash = view === "cliente" && state.client ? `#/cliente/${enc(state.client)}` : `#/${view}`;
   if (location.hash !== hash) history.replaceState(null, "", hash);
   $("#main").scrollTop = 0;
-  ({ inicio: renderHome, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, musica: renderMusica, ajustes: renderAjustes })[view](arg);
+  ({ inicio: renderHome, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, clip: renderClip, descargas: renderDescargas, marketing: renderMarketing, musica: renderMusica, ajustes: renderAjustes })[view](arg);
 }
 $$(".nav2 button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go); });
@@ -2370,7 +2519,8 @@ function showDl(name, url, opts = {}) {
   const box = opts.box ?? $("#dlCard"); box.hidden = false;
   $$("#v-cliente #dlCard, #v-reel #rDl").forEach((b) => { if (b !== box) b.innerHTML = ""; });
   box.innerHTML = `<section class="card2 webcard"><div class="wz-card-h"><h3>Descargar un video por enlace</h3>${opts.noClose ? "" : '<button class="linkbtn" id="dlClose">Cerrar</button>'}</div>
-    <p class="hint">Pega el enlace de un video de YouTube, Instagram, TikTok, Facebook o X, o búscalo. Se guarda en <code>clips/</code> de este cliente (máx. 1080p) y puedes elegir solo un tramo. Descarga solo lo que sea tuyo, del cliente o tenga permiso.</p>
+    <p class="hint">Pega el enlace de un video de YouTube, Instagram, TikTok, Facebook o X, o búscalo. ${opts.standalone ? "Se guarda en <code>downloads/</code>, sin cliente" : "Se guarda en <code>clips/</code> de este cliente"} (máx. 1080p) y puedes elegir solo un tramo. Descarga solo lo que sea tuyo, del cliente o tenga permiso.</p>
+    ${opts.standalone ? '<label class="hint" style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><input type="checkbox" id="dlAudio" style="width:auto" /> Solo el audio (m4a), para usarlo como música</label>' : ""}
     <form class="row" id="dlForm" style="margin:0"><input id="dlUrl" placeholder="https://www.youtube.com/watch?v=…" style="flex:1;min-width:220px"><button class="btn primary" id="dlBtn">Descargar todo</button><button class="btn" id="dlPick" type="button">✂ Elegir fragmento</button></form>
     <form class="row" id="dlSearch" style="margin:8px 0 0"><input id="dlQ" placeholder="…o busca un video: p. ej. «bad bunny tití me preguntó»" style="flex:1;min-width:220px"><button class="btn">Buscar</button></form>
     <div id="dlPicker" class="picker" hidden>
@@ -2660,6 +2810,334 @@ async function showHotspots(box, btn, trackId, len, onPick) {
   finally { btn.disabled = false; btn.textContent = old; }
 }
 
+
+// ===================== Marketing (TikTok): publicar un video, cuándo subir y banco de hashtags =====================
+const mk = { client: null, data: null, vids: [], sel: 0, tone: "pregunta", lang: "es", timer: 0 };
+const MK_DAYS = { dom: 0, lun: 1, mar: 2, mie: 3, mié: 3, jue: 4, vie: 5, sab: 6, sáb: 6 };
+const MK_DAYN = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const MK_CATS = [["formato", "Del formato", "letras, lyrics…"], ["traduccion", "De traducción", "traduccion…"], ["cancion", "Canción o artista", "nombre del artista…"], ["marca", "De tu marca", "TuCanal…"]];
+// «21:00», «sáb 12:00» → { day: null | 0-6, h, m }
+function mkParseSlot(t) {
+  const m = String(t).trim().toLowerCase().match(/^(?:([a-záéí]{3})[a-z]*\.?\s+)?(\d{1,2})(?::(\d{2}))?$/);
+  if (!m) return null;
+  const day = m[1] ? MK_DAYS[m[1].normalize("NFC")] ?? MK_DAYS[m[1].normalize("NFD").replace(/[̀-ͯ]/g, "")] : null;
+  if (m[1] && day == null) return null;
+  const h = Number(m[2]), mi = Number(m[3] ?? 0); if (h > 23 || mi > 59) return null;
+  return { day: day ?? null, h, m: mi };
+}
+const mkFmt = (s) => `${s.day != null ? ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][s.day] + " " : ""}${String(s.h).padStart(2, "0")}:${String(s.m).padStart(2, "0")}`;
+// Los próximos 7 días con sus franjas; la primera futura es «el próximo hueco».
+function mkWeek(slots) {
+  const now = new Date(), parsed = slots.map(mkParseSlot).filter(Boolean), days = []; let next = null;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(now); d.setDate(now.getDate() + i);
+    const times = parsed.filter((s) => s.day == null || s.day === d.getDay()).map((s) => ({ ...s, at: new Date(d.getFullYear(), d.getMonth(), d.getDate(), s.h, s.m) })).sort((a, b) => a.at - b.at);
+    for (const t of times) if (!next && t.at > now) next = { ...t, i };
+    days.push({ d, times });
+  }
+  return { days, next };
+}
+function mkChipEditor(box, list, ph, onChange, fmt = (x) => x, norm = (x) => x) {
+  const draw = () => {
+    box.innerHTML = "";
+    list.forEach((t, i) => { const c = document.createElement("span"); c.className = "mk-chip"; c.innerHTML = '<span></span><button type="button" aria-label="Quitar">×</button>'; $("span", c).textContent = fmt(t); $("button", c).onclick = () => { list.splice(i, 1); draw(); onChange(); }; box.append(c); });
+    const inp = document.createElement("input"); inp.className = "mk-add"; inp.placeholder = ph; inp.autocomplete = "off";
+    const add = () => { const vs = inp.value.split(/[,\n]/).map((x) => x.trim()).filter(Boolean).map(norm).filter(Boolean); if (!vs.length) return; for (const v of vs) if (!list.includes(v)) list.push(v); inp.value = ""; draw(); onChange(); box.querySelector("input").focus(); };
+    inp.onkeydown = (e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } else if (e.key === "Backspace" && !inp.value && list.length) { list.pop(); draw(); onChange(); box.querySelector("input").focus(); } };
+    inp.onblur = add; box.append(inp);
+  };
+  draw();
+}
+async function renderMarketing() {
+  const v = $("#v-marketing");
+  if (!state.clients.length) { v.innerHTML = '<div class="page-h"><div><span class="eyebrow">TikTok</span><h1>Marketing</h1></div></div><p class="hint">Primero crea un cliente en la pestaña Clientes.</p>'; return; }
+  if (!state.videos.length) await loadVideos().catch(() => {});
+  mk.client = state.clients.includes(mk.client) ? mk.client : (state.clients.includes(state.client) ? state.client : state.clients[0]);
+  v.innerHTML = `<div class="page-h"><div><span class="eyebrow">TikTok</span><h1>Marketing</h1><p class="hint" style="margin:6px 0 0;max-width:620px">Elige un video, escribe su pie con hashtags y súbelo en tu mejor franja. Tus horarios y hashtags se guardan solos.</p></div>
+      <div class="row" style="gap:12px;align-items:flex-end"><span class="hint" id="mkSaved"></span><label class="field" style="min-width:190px">Cliente o canal<select id="mkClient">${state.clients.map((c) => `<option${c === mk.client ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label></div></div>
+    <section class="card2 mk-hero"><div class="wz-card-h"><h3><span class="mk-n">1</span> Publicar un video</h3><span class="hint" id="mkNext"></span></div>
+      <div class="mk-vids" id="mkVids"></div>
+      <div class="mk-opts"><div><span class="mk-lbl">Idioma del pie</span><div class="mk-seg" id="mkLang"><button data-v="es">Español</button><button data-v="en">Inglés</button></div></div>
+        <div><span class="mk-lbl">Enfoque</span><div class="mk-seg" id="mkTone"><button data-v="pregunta">❓ Pregunta</button><button data-v="emocional">💜 Emocional</button><button data-v="directo">⚡ Directo</button><button data-v="curioso">🔎 Curioso</button></div></div>
+        <button class="btn primary big" id="mkGen" type="button">✨ Escribir 3 opciones</button></div>
+      <div id="mkOut"></div></section>
+    <div class="mk-grid">
+      <section class="card2"><div class="wz-card-h"><h3><span class="mk-n">2</span> Cuándo subir</h3></div>
+        <div class="mk-week" id="mkWeek"></div>
+        <span class="mk-lbl" style="margin-top:14px">Tus franjas · escribe <code>21:00</code> o <code>sáb 12:00</code> y pulsa Enter</span><div class="mk-chips" id="mkSlots"></div>
+        <div class="mk-presets"><span class="hint">Probar:</span><button type="button" data-p="08:00">Mañana 08:00</button><button type="button" data-p="13:00">Mediodía 13:00</button><button type="button" data-p="21:00">Noche 21:00</button><button type="button" data-p="sáb 12:00">Sáb 12:00</button></div>
+        <label class="field" style="margin-top:12px">Zona horaria de tu audiencia<input id="mkTz" placeholder="Ej.: Lima (UTC−5)" /></label>
+        <p class="hint" style="margin:10px 0 0">Los estudios se contradicen (Buffer: sáb, lun, dom · Sprout: mar–jue por la tarde). Prueba 2–3 franjas 3 semanas y quédate con las 2 que más retención den.</p></section>
+      <section class="card2"><div class="wz-card-h"><h3><span class="mk-n">3</span> Banco de hashtags</h3></div>
+        <p class="hint" style="margin:0 0 6px">Usa <b>3 a 5</b> por video, mezclados. Evita #fyp y #viral.</p>
+        ${MK_CATS.map(([k, label]) => `<span class="mk-lbl">${label}</span><div class="mk-chips" id="mkH-${k}"></div>`).join("")}</section>
+    </div>
+    <details class="card2 mk-more"><summary>🧱 Qué publicar y cómo medirlo</summary>
+      <div class="mk-pillars"><div><b>60 %</b><span>Estribillo traducido, 15–25 s. Usa «🔥 Sugerir los mejores segundos».</span></div><div><b>20 %</b><span>Frase clave sola, 8–12 s. Se comparte mucho.</span></div><div><b>10 %</b><span>Antes y después: sin subtítulos contra con efectos.</span></div><div><b>10 %</b><span>Serie semanal, ej. «Letra del lunes».</span></div></div>
+      <ul class="mk-list"><li><b>Ritmo:</b> 1 video al día durante 30 días (mínimo 5 por semana).</li><li><b>Mide:</b> retención a 3 s (&gt; 60 %), visto completo (&gt; 30 %), compartidos y guardados.</li><li><b>Gancho:</b> la primera palabra clave, grande, desde el primer segundo. <b>Final en bucle:</b> que vuelva al inicio.</li><li><b>Música:</b> si publicas audio comercial, pueden silenciarlo. Sube como borrador y añade el sonido desde la biblioteca de TikTok.</li></ul></details>
+    <details class="card2 mk-more"><summary>🏷 Canal y tendencias de la semana</summary>
+      <label class="field">Nombre del canal<input id="mkChannel" placeholder="LetraViva" /></label>
+      <p class="hint" style="margin:0 0 10px">Ideas: <b>letras.club · LetraViva · VersoFlash · LyricaLab · TuLetra</b>. Corto, sin marcas ni artistas, y libre en TikTok, Instagram y YouTube.</p>
+      <p class="hint" style="margin:0 0 10px">Cada lunes, 5 minutos: abre <a href="https://ads.tiktok.com/business/creativecenter" target="_blank" rel="noopener">TikTok Creative Center</a>, mira lo que sube en tu país y anota 2 o 3 cosas.</p>
+      <label class="field">Notas de esta semana<textarea id="mkNotes" rows="3" placeholder="Canciones y hashtags que suben…"></textarea></label></details>`;
+  const D = () => mk.data;
+  const save = () => { clearTimeout(mk.timer); $("#mkSaved").textContent = "Guardando…"; mk.timer = setTimeout(async () => {
+    try { await api("/api/marketing", { client: mk.client, slots: D().slots, timezone: $("#mkTz").value, channel: $("#mkChannel").value, notes: $("#mkNotes").value, hashtags: D().hashtags });
+      if ($("#mkSaved")) { $("#mkSaved").textContent = "Guardado ✓"; setTimeout(() => $("#mkSaved") && ($("#mkSaved").textContent = ""), 2000); } } catch (e) { toast(e.message, true); } }, 500); };
+  const drawWeek = () => {
+    const { days, next } = mkWeek(D().slots);
+    $("#mkNext").innerHTML = next ? `Próximo hueco: <b>${next.i === 0 ? "hoy" : next.i === 1 ? "mañana" : MK_DAYN[next.at.getDay()]} ${mkFmt({ h: next.h, m: next.m })}</b>` : "";
+    $("#mkWeek").innerHTML = days.map(({ d, times }, i) => `<div class="mk-day${i === 0 ? " today" : ""}"><b>${["D", "L", "M", "X", "J", "V", "S"][d.getDay()]}</b><small>${d.getDate()}</small>${times.length ? times.map((t) => `<span class="${next && t.at.getTime() === next.at.getTime() ? "nx" : ""}">${String(t.h).padStart(2, "0")}:${String(t.m).padStart(2, "0")}</span>`).join("") : "<em>—</em>"}</div>`).join("");
+  };
+  const normSlot = (x) => { const s = mkParseSlot(x); if (!s) { toast(`«${x}» no es una franja válida. Usa 21:00 o sáb 12:00.`, true); return ""; } return mkFmt(s); };
+  const normTag = (x) => x.replace(/^#+/, "").replace(/[^\p{L}\p{N}_]/gu, "");
+  const drawVids = () => {
+    const box = $("#mkVids"); box.innerHTML = "";
+    if (!mk.vids.length) { box.innerHTML = '<p class="hint" style="margin:0">Este cliente aún no tiene videos. Crea uno en Videoclip o en Reel y vuelve aquí.</p>'; return; }
+    mk.sel = Math.min(mk.sel, mk.vids.length - 1);
+    mk.vids.forEach((x, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "mk-vid" + (i === mk.sel ? " on" : "");
+      b.innerHTML = '<img loading="lazy" alt=""><span></span>'; $("img", b).src = posterUrl(x); $("span", b).textContent = x.name; b.onclick = () => { mk.sel = i; $$(".mk-vid", box).forEach((y, j) => y.classList.toggle("on", j === i)); $("#mkOut").innerHTML = ""; }; box.append(b); });
+  };
+  const load = async () => {
+    const d = await api("/api/marketing?client=" + enc(mk.client)); mk.data = d;
+    d.slots = d.slots ?? []; d.hashtags = Object.fromEntries(MK_CATS.map(([k]) => [k, (d.hashtags?.[k] ?? []).map((t) => t.replace(/^#/, ""))]));
+    $("#mkTz").value = d.timezone ?? ""; $("#mkChannel").value = d.channel ?? ""; $("#mkNotes").value = d.notes ?? "";
+    mkChipEditor($("#mkSlots"), d.slots, "+ franja", () => { drawWeek(); save(); }, (x) => x, normSlot);
+    for (const [k, , ph] of MK_CATS) mkChipEditor($("#mkH-" + k), d.hashtags[k], "+ " + ph, save, (x) => "#" + x, normTag);
+    mk.vids = state.videos.filter((x) => x.client === mk.client); mk.sel = 0; drawVids(); drawWeek(); $("#mkOut").innerHTML = "";
+  };
+  $("#mkClient").onchange = () => { mk.client = $("#mkClient").value; load().catch((e) => toast(e.message, true)); };
+  for (const id of ["mkTz", "mkChannel", "mkNotes"]) $("#" + id).oninput = () => save();
+  $$(".mk-presets button").forEach((b) => (b.onclick = () => { const s = b.dataset.p; if (!D().slots.includes(s)) { D().slots.push(s); mkChipEditor($("#mkSlots"), D().slots, "+ franja", () => { drawWeek(); save(); }, (x) => x, normSlot); drawWeek(); save(); } }));
+  const seg = (id, key) => { const box = $("#" + id); const sync = () => $$("button", box).forEach((b) => b.classList.toggle("on", b.dataset.v === mk[key])); $$("button", box).forEach((b) => (b.onclick = () => { mk[key] = b.dataset.v; sync(); })); sync(); };
+  seg("mkLang", "lang"); seg("mkTone", "tone");
+  const card = (o, i) => {
+    const el = document.createElement("div"); el.className = "mk-opt";
+    const on = new Set(o.hashtags);
+    el.innerHTML = `<div class="mk-opt-h"><b>Opción ${i + 1}</b><span class="hint" data-k="n"></span></div><textarea rows="2" spellcheck="false"></textarea><div class="mk-tags"></div><div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" data-k="all" type="button">Copiar todo</button><button class="btn" data-k="cap" type="button">Solo el pie</button><button class="btn" data-k="tags" type="button">Solo hashtags</button></div>`;
+    const ta = $("textarea", el); ta.value = o.caption;
+    const full = () => `${ta.value.trim()} ${[...on].join(" ")}`.trim();
+    const upd = () => { $('[data-k="n"]', el).textContent = `${ta.value.trim().length} caracteres del pie · ${on.size} hashtags`; };
+    const tags = $(".mk-tags", el);
+    const all = [...new Set([...o.hashtags, ...Object.values(mk.bank ?? {}).flat()])];
+    for (const t of all) { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.className = on.has(t) ? "on" : ""; b.onclick = () => { on.has(t) ? on.delete(t) : on.add(t); b.classList.toggle("on", on.has(t)); upd(); }; tags.append(b); }
+    const copy = async (txt) => { try { await navigator.clipboard.writeText(txt); toast("Copiado"); } catch { toast("No pude copiar: selecciónalo a mano.", true); } };
+    $('[data-k="all"]', el).onclick = () => copy(full()); $('[data-k="cap"]', el).onclick = () => copy(ta.value.trim()); $('[data-k="tags"]', el).onclick = () => copy([...on].join(" "));
+    ta.oninput = upd; upd(); return el;
+  };
+  $("#mkGen").onclick = async () => {
+    const vid = mk.vids[mk.sel]; if (!vid) return toast("Este cliente aún no tiene videos.", true);
+    const btn = $("#mkGen"); btn.disabled = true; btn.textContent = "Escribiendo…"; $("#mkOut").innerHTML = '<p class="hint">Pensando en 3 opciones…</p>';
+    try {
+      await api("/api/marketing", { client: mk.client, slots: D().slots, timezone: $("#mkTz").value, channel: $("#mkChannel").value, notes: $("#mkNotes").value, hashtags: D().hashtags });
+      const r = await api("/api/marketing/caption", { client: mk.client, title: vid.name, detail: vid.track?.title ? `${vid.track.artist ?? ""} ${vid.track.title}` : vid.styleName ?? "", language: mk.lang, tone: mk.tone, count: 3, model: state.ai?.text });
+      mk.bank = r.bank; const out = $("#mkOut"); out.innerHTML = '<div class="mk-opts-grid"></div>';
+      r.options.forEach((o, i) => $(".mk-opts-grid", out).append(card(o, i)));
+    } catch (e) { $("#mkOut").innerHTML = ""; toast(e.message, true); }
+    btn.disabled = false; btn.textContent = "✨ Escribir 3 opciones";
+  };
+  await load().catch((e) => toast(e.message, true));
+}
+
+
+
+// ===================== Descargas: video o música desde un enlace, sin cliente ni reel =====================
+async function renderDescargas() {
+  const v = $("#v-descargas");
+  v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Biblioteca</span><h1>Descargas</h1><p class="hint" style="margin:6px 0 0;max-width:660px">Baja un video o solo el audio de YouTube, TikTok, Instagram, Facebook o X, entero o un fragmento. No necesita cliente: luego lo usas como música o lo mandas a un cliente.</p></div></div>
+    <div id="dlStand"></div><section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>Tus descargas</h3><span class="hint" id="dlCount"></span></div><div id="dlList"></div></section>`;
+  const list = async () => {
+    const { files } = await api("/api/downloads");
+    $("#dlCount").textContent = files.length ? `${files.length} archivo${files.length > 1 ? "s" : ""}` : "";
+    const box = $("#dlList"); box.innerHTML = "";
+    if (!files.length) { box.innerHTML = '<p class="hint" style="margin:0">Aún no hay descargas. Pega un enlace arriba.</p>'; return; }
+    for (const f of files) {
+      const row = document.createElement("div"); row.className = "dl-item"; row.style.alignItems = "start";
+      const mb = (f.size / 1048576).toFixed(1) + " MB";
+      row.innerHTML = `<div style="font-size:26px;width:44px;text-align:center">${f.kind === "audio" ? "🎵" : "🎬"}</div><div style="min-width:0"><b></b><span class="hint"></span><div class="dl-play"></div></div><div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-k="play">▶</button><a class="btn" data-k="save">Bajar</a><button class="btn" data-k="music">Usar como música</button>${f.kind === "video" ? '<button class="btn" data-k="client">Enviar a cliente</button>' : ""}<button class="btn danger" data-k="del">Borrar</button></div>`;
+      $("b", row).textContent = f.title || f.name;
+      $("span", row).textContent = [f.uploader, f.duration ? mmss(f.duration) : "", mb, f.from != null ? `fragmento ${mmss(f.from)}–${mmss(f.to)}` : ""].filter(Boolean).join(" · ");
+      const src = "/api/downloads/file?name=" + enc(f.name);
+      $('[data-k="save"]', row).href = src + "&dl=1"; $('[data-k="save"]', row).download = f.name;
+      $('[data-k="play"]', row).onclick = () => { const p = $(".dl-play", row); if (p.firstChild) { p.firstChild.pause?.(); p.innerHTML = ""; return; } p.innerHTML = `<${f.kind === "audio" ? "audio" : "video"} controls autoplay playsinline src="${src}" style="width:100%;max-width:420px;margin-top:8px"></${f.kind === "audio" ? "audio" : "video"}>`; };
+      $('[data-k="music"]', row).onclick = async () => { try { await api("/api/downloads/to-music", { name: f.name }); toast("Añadida a Música"); Object.assign(state, await api("/api/state")); } catch (e) { toast(e.message, true); } };
+      const cb = $('[data-k="client"]', row);
+      if (cb) cb.onclick = async () => { const c = prompt("¿A qué cliente? (" + state.clients.join(", ") + ")", state.client || state.clients[0] || ""); if (!c) return; try { await api("/api/downloads/to-client", { name: f.name, client: c }); toast(`Enviado a ${c} (carpeta clips)`); } catch (e) { toast(e.message, true); } };
+      $('[data-k="del"]', row).onclick = async () => { if (!confirm("¿Borrar esta descarga?")) return; await api("/api/downloads/delete", { name: f.name }); list(); };
+      box.append(row);
+    }
+  };
+  showDl(null, "", { box: $("#dlStand"), noClose: true, standalone: true, onDone: () => list() });
+  await list();
+}
+
+// Elegir el fragmento sobre la forma de onda: bloque que se arrastra, bordes que se estiran y escucha de la selección.
+let clHear = null;
+function clipPicker() {
+  const cv = $("#clWave"), box = $("#clWaveBox"), ctx = cv.getContext("2d"), inS = $("#clStart"), inD = $("#clDur"), sel = $("#clSel"), trk = $("#clTrack"), btn = $("#clHear");
+  clHear?.pause(); const hear = (clHear = new Audio());
+  const S = { start: 0, dur: 30 }, P = { peaks: null, per: 50, total: 1 }, MIN = 8, MAX = 120;
+  let play = false, raf = 0, hover = null;
+  const r1 = (x) => Math.round(x * 10) / 10, clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  const total = () => P.total;
+  const readInputs = () => { S.dur = clamp(Number(inD.value) || 30, MIN, Math.min(MAX, total())); S.start = clamp(Number(inS.value) || 0, 0, Math.max(0, total() - S.dur)); };
+  const writeInputs = () => { inS.value = r1(S.start); inD.value = r1(S.dur); };
+  const draw = () => {
+    const dpr = devicePixelRatio || 1, w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+    if (!w) return;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    ctx.clearRect(0, 0, w, h);
+    const x0 = (S.start / total()) * w, x1 = ((S.start + S.dur) / total()) * w;
+    ctx.fillStyle = "rgba(255,94,98,.14)"; ctx.fillRect(x0, 0, x1 - x0, h);
+    const bar = Math.max(1, Math.round(2 * dpr));
+    if (P.peaks) for (let x = 0; x < w; x += bar) {
+      const t0 = (x / w) * total(), t1 = ((x + bar) / w) * total();
+      let m = 0; for (let i = Math.floor(t0 * P.per); i <= Math.min(P.peaks.length - 1, Math.ceil(t1 * P.per)); i++) m = Math.max(m, P.peaks[i]);
+      const hh = Math.max(1, m * h * 0.46); ctx.fillStyle = x >= x0 && x <= x1 ? "#ff9a8f" : "#4a4a58"; ctx.fillRect(x, h / 2 - hh, bar - 1, hh * 2);
+    }
+    ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(0, 0, x0, h); ctx.fillRect(x1, 0, w - x1, h);
+    ctx.fillStyle = "#ff5e62"; const hw = Math.round(6 * dpr);
+    for (const [x, on] of [[x0, hover === "l"], [x1, hover === "r"]]) { ctx.fillRect(x - hw / 2, 0, hw, h); ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fillRect(x - dpr, h * .36, 2 * dpr, h * .28); ctx.fillStyle = "#ff5e62"; }
+    ctx.fillRect(x0, 0, x1 - x0, 3 * dpr); ctx.fillRect(x0, h - 3 * dpr, x1 - x0, 3 * dpr);
+    if (play) { const px = (hear.currentTime / total()) * w; ctx.fillStyle = "#fff"; ctx.fillRect(px - dpr, 0, 2 * dpr, h); }
+    sel.textContent = `${mmss(S.start)} → ${mmss(S.start + S.dur)}  ·  ${Math.round(S.dur)} s`;
+    const ticks = $("#clTicks"); if (!ticks.childElementCount) { const step = total() > 150 ? 30 : 15; for (let t = 0; t <= total(); t += step) { const sp = document.createElement("span"); sp.textContent = mmss(t); sp.style.left = `${(t / total()) * 100}%`; ticks.append(sp); } }
+  };
+  const tAt = (e) => clamp(((e.clientX - cv.getBoundingClientRect().left) / cv.getBoundingClientRect().width) * total(), 0, total());
+  const zone = (e) => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, a = (S.start / total()) * r.width, b = ((S.start + S.dur) / total()) * r.width; return Math.abs(x - a) <= 10 ? "l" : Math.abs(x - b) <= 10 ? "r" : x > a && x < b ? "m" : "out"; };
+  let drag = null;
+  cv.onpointerdown = (e) => {
+    const z = zone(e); cv.setPointerCapture(e.pointerId);
+    if (z === "out") { S.start = clamp(r1(tAt(e) - S.dur / 2), 0, total() - S.dur); writeInputs(); drag = { z: "m", off: S.dur / 2 }; }
+    else drag = { z, off: tAt(e) - S.start };
+    draw();
+  };
+  cv.onpointermove = (e) => {
+    if (!drag) { const z = zone(e); hover = z === "l" || z === "r" ? z : null; cv.style.cursor = z === "l" || z === "r" ? "ew-resize" : z === "m" ? "grab" : "pointer"; draw(); return; }
+    const t = tAt(e), end = S.start + S.dur;
+    if (drag.z === "l") { const ns = clamp(r1(t), Math.max(0, end - MAX), end - MIN); S.start = ns; S.dur = r1(end - ns); }
+    else if (drag.z === "r") S.dur = clamp(r1(t - S.start), MIN, Math.min(MAX, total() - S.start));
+    else S.start = clamp(r1(t - drag.off), 0, total() - S.dur);
+    writeInputs(); draw();
+  };
+  cv.onpointerup = cv.onpointercancel = () => { if (drag && play) { hear.currentTime = S.start; } drag = null; };
+  inS.oninput = inD.oninput = () => { readInputs(); draw(); };
+  inS.onchange = inD.onchange = () => { readInputs(); writeInputs(); draw(); };
+  // escuchar solo la selección; la línea blanca avanza por la onda
+  const stop = () => { play = false; hear.pause(); cancelAnimationFrame(raf); btn.textContent = "▶ Escuchar la selección"; draw(); };
+  const loop = () => { if (!play) return; if (hear.currentTime >= S.start + S.dur) return stop(); draw(); raf = requestAnimationFrame(loop); };
+  btn.onclick = () => {
+    if (play) return stop();
+    hear.src = "/api/audio?id=" + enc(trk.value); hear.currentTime = S.start; play = true; btn.textContent = "⏸ Parar";
+    hear.play().then(() => loop()).catch(() => stop());
+    hear.onloadedmetadata = () => { hear.currentTime = S.start; };
+  };
+  // cargar la onda de la canción elegida
+  const load = async () => {
+    stop(); $("#clWaveMsg").hidden = false; $("#clWaveMsg").textContent = "Cargando la forma de onda…"; $("#clTicks").innerHTML = "";
+    const t = state.tracks.find((x) => x.id === trk.value);
+    try {
+      const d = await api("/api/peaks?id=" + enc(trk.value));
+      P.peaks = d.peaks; P.per = d.perSecond || 50; P.total = Math.max(MIN, t?.duration || d.peaks.length / P.per);
+      $("#clWaveMsg").hidden = true;
+    } catch (e) { P.peaks = null; P.total = Math.max(MIN, t?.duration || 60); $("#clWaveMsg").textContent = "No pude dibujar la onda, pero puedes escribir los segundos."; }
+    S.dur = clamp(S.dur, MIN, Math.min(MAX, P.total)); S.start = clamp(S.start, 0, Math.max(0, P.total - S.dur)); writeInputs(); draw();
+  };
+  trk.onchange = load;
+  addEventListener("resize", draw);
+  load();
+}
+
+// ===================== Videoclip con letra: fondo que late + canción + letra dinámica oficial =====================
+const cl = { runId: null };
+async function renderClip() {
+  const v = $("#v-clip");
+  if (!state.clients.length) { v.innerHTML = '<div class="page-h"><div><span class="eyebrow">Música</span><h1>Videoclip con letra</h1></div></div><p class="hint">Primero crea un cliente en la pestaña Clientes.</p>'; return; }
+  const fx = (state.lyricStyles ?? []).map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join("");
+  v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Música</span><h1>Videoclip con letra</h1><p class="hint" style="margin:6px 0 0;max-width:660px">Un fondo animado que late con los beats de la canción, la canción y la letra dinámica encima. Usa la letra <b>oficial</b> de la canción cuando existe, así que dice exactamente lo que dice el artista. Sin fotos ni videos: solo fondos, letra y efectos.</p></div></div>
+    <section class="card2"><div class="wz-card-h"><h3>1 · La canción y el fragmento</h3><button class="linkbtn" data-go="musica">Buscar o descargar en Spotify / YouTube →</button></div>
+      <div class="row"><label class="field" style="flex:2;min-width:220px">Canción<select id="clTrack">${state.tracks.map((t) => `<option value="${esc(t.id)}">${esc(t.artist ? t.artist + " — " : "")}${esc(t.title ?? t.id)} (${mmss(t.duration)})</option>`).join("")}</select></label>
+        <button class="btn" id="clSpots" type="button" style="align-self:end">🔥 Sugerir los mejores segundos</button></div>
+      <div class="cl-pick"><div class="cl-wave" id="clWaveBox"><canvas id="clWave"></canvas><div class="hint cl-wave-msg" id="clWaveMsg">Cargando la forma de onda…</div></div>
+        <div class="cl-ticks" id="clTicks"></div>
+        <div class="row" style="margin:10px 0 0;align-items:end;gap:10px;flex-wrap:wrap"><button class="btn primary" id="clHear" type="button">▶ Escuchar la selección</button>
+          <label class="field">Desde (s)<input id="clStart" type="number" min="0" step="0.1" value="0" style="width:90px" /></label>
+          <label class="field">Duración (s)<input id="clDur" type="number" min="8" max="120" step="0.5" value="30" style="width:90px" /></label>
+          <b class="tnum" id="clSel" style="flex:1;min-width:180px"></b></div>
+        <p class="hint" style="margin:8px 0 0">Arrastra el bloque para moverlo, o sus bordes para cambiar dónde empieza y termina. Haz clic en la onda para llevar el bloque a ese punto.</p></div>
+      <div class="spots" id="clSpotsBox" hidden></div></section>
+    <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>2 · La letra</h3><button class="btn" id="clLyr" type="button">Buscar la letra oficial</button></div>
+      <div id="clLyrOut"><p class="hint" style="margin:0">Pulsa «Buscar la letra oficial» para ver qué líneas caen en tu fragmento. Si no existe, se usa la transcripción de la voz, marcada como «sin verificar».</p></div>
+      <label class="field" style="margin-top:12px">Tu propia letra <span class="hint">(opcional; pega la letra COMPLETA: sirve para ubicar el fragmento y, sobre todo, para traducir mejor con el contexto de toda la canción)</span>
+        <textarea id="clLyrText" rows="7" style="width:100%;resize:vertical" placeholder="Pega aquí la letra, un verso por línea.&#10;Puede ser la canción entera: la fábrica busca qué versos se oyen en el fragmento que elegiste."></textarea></label>
+      <p class="hint" id="clLyrNote" style="margin:6px 0 0"></p>
+    </section>
+    <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>3 · Estilo y resultado</h3></div>
+      <div class="row" style="margin-bottom:12px"><label class="field" style="flex:1;min-width:260px">Motor visual<select id="clEng"><option value="motion">Motion graphics: neón, formas y efectos (rápido, ~minutos)</option><option value="lemo">Lemo-Opuscar: escenarios de cine hechos por la IA (lento)</option></select></label></div>
+      <div id="clLemo" hidden class="card2" style="margin:0 0 12px;padding:12px">
+        <p class="hint" style="margin:0 0 10px">La IA dirige <b>escenarios</b> que cuentan la letra (un lugar o mundo por tramo), con los cortes en los beats y <b>sin texto</b>; después se pone encima la letra oficial sincronizada. Tarda <b>de 30 a 90 minutos</b> y gasta bastante de tu plan de Claude (menos con Sonnet y esfuerzo medio). Prueba antes con un fragmento corto (20–30 s).</p>
+        <div class="row"><label class="field" style="flex:2;min-width:240px">Estilo de Lemo<select id="clFStyle"></select></label>
+          <label class="field">Esfuerzo de la IA<select id="clEffort"><option value="medium">Medio (recomendado)</option><option value="high">Alto (más lento y caro)</option></select></label></div>
+        <p class="hint" id="clFLine" style="margin:8px 0 0"></p>
+        <label class="field" style="margin-top:8px">Idea o ambiente <span class="hint">(opcional)</span><input id="clTheme" placeholder="Ej.: un viaje nocturno por la ciudad, colores cálidos" /></label></div>
+      <div class="row"><label class="field">Cliente<select id="clClient">${state.clients.map((c) => `<option${c === state.client ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
+        <label class="field">Nombre<input id="clName" placeholder="mi-videoclip" /></label>
+        <label class="field">Efecto de la letra<select id="clFx">${fx}</select></label><label class="field">Color<input id="clAccent" type="color" value="#ff5e62" /></label>
+        <label class="field">Idioma de la canción<select id="clLang"><option value="auto">Detectar</option><option value="es">Español</option><option value="en">Inglés</option></select></label>
+        <label class="field">Ajuste de sincronía (s)<input id="clOff" type="number" min="-2" max="2" step="0.1" value="0" title="Positivo = la letra sale más tarde; negativo = más temprano" /></label>
+        <label class="field">Mostrar<select id="clShow"><option value="both">Original + traducción</option><option value="es">Solo español</option><option value="en">Solo inglés</option></select></label></div>
+      <div class="row" style="margin-top:12px"><button class="btn primary big" id="clGo" type="button">🎬 Crear el videoclip</button><button class="btn danger" id="clStop" type="button" hidden>✕ Cancelar</button><span class="hint" id="clMsg">Tarda unos minutos; usa una llamada corta de IA para traducir.</span></div>
+      <div id="clRun" hidden><div class="progress"><div id="clBar"></div></div><div class="row" style="margin:8px 0 0"><b id="clSt"></b><span class="hint" id="clTm"></span></div><div id="clRes"></div></div></section>`;
+  clipPicker();
+  $("#clLyrText").oninput = () => {
+    const v = $("#clLyrText").value.trim(), n = v ? v.split(/\n/).filter((x) => x.trim()).length : 0;
+    $("#clLyrNote").textContent = v.length >= 10 ? `Se usará tu letra (${n} línea${n === 1 ? "" : "s"}) en lugar de la oficial. Se buscan los versos de tu fragmento y la IA usa la letra completa como contexto para traducir con sentido.` : "";
+  };
+  let fstyles = null;
+  $("#clEng").onchange = async () => {
+    const lemo = $("#clEng").value === "lemo"; $("#clLemo").hidden = !lemo;
+    $("#clMsg").textContent = lemo ? "Con Lemo tarda de 30 a 90 minutos; puedes seguir usando la fábrica." : "Tarda unos minutos; usa una llamada corta de IA para traducir.";
+    if (!lemo || fstyles) return;
+    try {
+      const d = await api("/api/film/styles"); fstyles = d.styles.filter((x) => !x.needsImages);
+      if (!d.status.ready) { $("#clFLine").textContent = "⚠ " + (d.status.hint ?? "Lemo-Opuscar no está listo"); }
+      const cats = [...new Set(fstyles.map((x) => x.category))];
+      $("#clFStyle").innerHTML = cats.map((c) => `<optgroup label="${esc(c)}">${fstyles.filter((x) => x.category === c).map((x) => `<option value="${esc(x.slug)}">${esc(x.name)}${x.film ? " · " + esc(x.film) : ""}</option>`).join("")}</optgroup>`).join("");
+      const show = () => { const x = fstyles.find((y) => y.slug === $("#clFStyle").value); $("#clFLine").textContent = x?.line ?? ""; };
+      $("#clFStyle").onchange = show; show();
+    } catch (e) { $("#clFLine").textContent = "⚠ " + e.message; }
+  };
+  $("#clSpots").onclick = () => showHotspots($("#clSpotsBox"), $("#clSpots"), $("#clTrack").value, Number($("#clDur").value) || 30, (t) => { $("#clStart").value = Math.round(t); $("#clStart").dispatchEvent(new Event("input")); });
+  $("#clLyr").onclick = async () => {
+    const out = $("#clLyrOut"), btn = $("#clLyr"); btn.disabled = true; out.innerHTML = '<p class="hint" style="margin:0">Buscando…</p>';
+    try {
+      const r = await api(`/api/track/lyrics?id=${enc($("#clTrack").value)}&start=${Number($("#clStart").value) || 0}&len=${Number($("#clDur").value) || 30}`);
+      if (!r.found) { out.innerHTML = '<p class="hint" style="margin:0">⚠ No hay letra oficial con tiempos para esta canción. Pega la letra en el cuadro de abajo (<b>recomendado</b>) o se usará la transcripción de la voz (<b>sin verificar</b>).</p>'; return; }
+      out.innerHTML = `<p class="hint" style="margin:0 0 8px">✅ Letra oficial encontrada: <b>${esc(r.artist)} — ${esc(r.title)}</b> · ${r.lines.length} líneas en tu fragmento${r.drift > 6 ? ` · ⚠ la duración difiere ${Math.round(r.drift)} s: puede ser otra versión` : ""}</p><ol class="cl-lines"></ol>`;
+      for (const l of r.lines) { const li = document.createElement("li"); li.innerHTML = `<small>${mmss(Math.max(0, l.t))}</small><span></span>`; $("span", li).textContent = l.text || "♪"; $(".cl-lines", out).append(li); }
+      if (!r.lines.length) $(".cl-lines", out).insertAdjacentHTML("beforebegin", '<p class="hint">Este tramo no tiene letra (instrumental).</p>');
+    } catch (e) { out.innerHTML = `<p class="hint" style="margin:0">${esc(e.message)}</p>`; }
+    btn.disabled = false;
+  };
+  $("#clGo").onclick = async () => {
+    const track = $("#clTrack").value; if (!track) return toast("No hay canciones: añade una desde Música.", true);
+    const name = $("#clName").value.trim() || slug(track).slice(0, 40);
+    $("#clGo").disabled = true; $("#clMsg").textContent = "";
+    try {
+      const r = await api("/api/clip", { client: $("#clClient").value, name, track, start: Number($("#clStart").value) || 0, duration: Number($("#clDur").value) || 30, style: $("#clFx").value, accent: $("#clAccent").value, language: $("#clLang").value, show: $("#clShow").value, lyricsText: $("#clLyrText").value.trim(), model: $("#clEng").value === "lemo" && !/^claude/.test(state.ai?.text ?? "") ? "claude:sonnet" : state.ai?.text, offset: Number($("#clOff").value) || 0, engine: $("#clEng").value, ...($("#clEng").value === "lemo" ? { filmStyle: $("#clFStyle").value, effort: $("#clEffort").value, theme: $("#clTheme").value.trim() } : {}) });
+      cl.runId = r.id; $("#clMsg").textContent = r.custom ? "Con tu letra." : r.official ? "Con la letra oficial." : "Sin letra oficial: se usará la transcripción.";
+      const box = $("#clRun"); box.hidden = false; $("#clRes").innerHTML = ""; $("#clBar").style.width = "0"; $("#clStop").hidden = false;
+      $("#clStop").onclick = async () => { try { await api("/api/runs/cancel", { id: r.id }); } catch (e) { toast(e.message, true); } };
+      const run = await pollRun(r.id, { bar: $("#clBar"), status: $("#clSt"), time: $("#clTm") });
+      $("#clSt").textContent = "¡Videoclip listo!"; await loadVideos().catch(() => {});
+      const fid = typeof run.fidelity === "number" ? `<p class="hint">Fidelidad de la letra: <b>${run.fidelity} %</b> de lo que se oye coincide con la letra oficial${run.officialLyrics ? "" : " (no se pudo usar la oficial)"}.</p>` : "";
+      const plan = (run.visualPlan ?? []).length ? `<p class="hint" style="margin:10px 0 4px"><b>Guion visual</b> que diseñó la IA:</p><ol class="cl-lines">${run.visualPlan.map((e) => `<li><small>${mmss(e.inicio)}</small><span><b>${esc(e.animo ?? "")}</b> · ${esc(e.motivo)}${e.motivo2 ? " + " + esc(e.motivo2) : ""}${(e.efectos ?? []).length ? " · " + esc(e.efectos.join(", ")) : ""} — ${esc(e.idea ?? "")}</span></li>`).join("")}</ol>` : "";
+      $("#clRes").innerHTML = `<video class="mo-vid" controls playsinline src="/api/output?path=${enc(run.outputs[0])}&m=${Date.now()}"></video>${fid}${plan}<p class="hint"><button class="linkbtn" data-go="videos">Ver en Videos →</button></p>`;
+    } catch (e) { if ($("#clSt")) { $("#clSt").textContent = "No se pudo terminar"; $("#clRes").innerHTML = '<pre class="log"></pre>'; $("#clRes pre").textContent = e.message; } else toast(e.message, true); }
+    if ($("#clGo")) { $("#clGo").disabled = false; $("#clStop").hidden = true; }
+  };
+}
+
 // ===================== Guion → película (Lemo-Opuscar: 99 estilos hechos en código) =====================
 const gu = { data: null, cat: "", style: null };
 async function renderGuion() {
@@ -2868,7 +3346,7 @@ async function renderMusica() {
   const styles = (state.songStyles ?? []).map((x) => `<option value="${x.id}">${esc(x.label)}</option>`).join("");
   v.innerHTML = `
     <div class="page-h"><div><span class="eyebrow">Biblioteca</span><h1>Música</h1><p class="hint" style="margin:6px 0 0;max-width:620px">Busca una canción que ya tengas, descarga una nueva o crea una tuya. Las que creas aquí no llevan derechos de terceros.</p></div></div>
-    <form class="row" id="fetchForm" style="margin:0 0 6px"><input id="fetchQuery" placeholder="Busca en tu biblioteca o descarga una nueva (título, artista o enlace de Spotify)" style="flex:1;min-width:260px" autocomplete="off" /><button class="btn" id="fetchBtn">Buscar en internet</button></form>
+    <form class="row" id="fetchForm" style="margin:0 0 6px"><input id="fetchQuery" placeholder="Busca en tu biblioteca o descarga una nueva (título, artista, enlace de YouTube o de Spotify)" style="flex:1;min-width:260px" autocomplete="off" /><button class="btn" id="fetchBtn">Buscar en internet</button></form>
     <div class="results local" id="localRes" hidden></div>
     <div class="results" id="results" hidden></div>
     <div class="mus-grid"><div>
