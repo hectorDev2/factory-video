@@ -691,15 +691,15 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
   }
   Object.assign(state, { status: "trabajando", pid: process.pid, startedAt: Date.now() }); flush();
   try {
-    const job = state.kind === "film" ? (a) => import("./film.mjs").then((m) => m.makeFilm({ ...a, deps: { runClaude } })) : state.kind === "rerender" ? rerender : state.kind === "lyrics" ? (a) => import("./lyrics.mjs").then((m) => m.makeLyrics({ ...a, deps: { HF, PLATFORMS, run } })) : generate;
+    const job = state.kind === "clip" ? (a) => Promise.all([import("./clip.mjs"), import("./lyrics.mjs")]).then(([c, l]) => c.makeClip({ ...a, deps: { HF, PLATFORMS, run, makeLyrics: l.makeLyrics, runClaude } })) : state.kind === "film" ? (a) => import("./film.mjs").then((m) => m.makeFilm({ ...a, deps: { runClaude } })) : state.kind === "rerender" ? rerender : state.kind === "lyrics" ? (a) => import("./lyrics.mjs").then((m) => m.makeLyrics({ ...a, deps: { HF, PLATFORMS, run } })) : generate;
     const { output, project } = await job({ root, req: state.req, update });
     Object.assign(state, { status: "listo", outputs: [path.relative(path.join(root, "output"), output)], project: path.relative(root, project), finishedAt: Date.now() });
     if (state.kind === "film") {
       const r = state.req;
       fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, kind: "pelicula", style: r.style, styleName: r.styleName, language: r.language, model: r.model, project: path.relative(root, project), createdAt: Date.now() }, null, 1));
-    } else if (state.kind === "lyrics") {
+    } else if (state.kind === "lyrics" || state.kind === "clip") {
       const r = state.req;
-      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, format: r.format, kind: "letra", track: { title: r.title ?? r.name }, duration: r.duration, project: path.relative(root, project), createdAt: Date.now() }, null, 1));
+      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, format: r.format, kind: state.kind === "clip" ? "videoclip" : "letra", fidelity: state.fidelity ?? null, officialLyrics: !!state.officialLyrics, track: { title: r.title ?? r.name }, duration: r.duration, project: path.relative(root, project), createdAt: Date.now() }, null, 1));
     } else if (state.kind !== "rerender") {
       // Datos junto al MP4: con qué canción, qué fragmento y para qué red se hizo (la galería los usa).
       const r = state.req;

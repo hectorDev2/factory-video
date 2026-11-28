@@ -12,7 +12,7 @@ const SIZES = { "9x16": [1080, 1920], "4x5": [1080, 1350], "1x1": [1080, 1080], 
 const QUALITY = { previa: "previa", hd: "hd" };
 
 // Sin Google Chrome se reutiliza el navegador sin ventana que ya dejó HyperFrames (no se descarga otro).
-function chromeEnv() {
+export function chromeEnv() {
   if (process.env.CHROME_PATH || fs.existsSync("/Applications/Google Chrome.app")) return {};
   const base = path.join(os.homedir(), ".cache", "hyperframes", "chrome", "chrome-headless-shell");
   try {

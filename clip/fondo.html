@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<!-- Fondo de videoclip por escenas: cada tramo de la canción tiene su propio motivo (lluvia, estrellas, ondas, sol, ciudad…),
+     sus colores y su energía. Los cambios caen en los beats y todo late con ellos. Sin texto: la letra va encima después.
+     Parámetros en «params»: duracion, beats[], escenas[{inicio, fin, motivo, a, b, energia}]. Todo determinista (depende solo de t). -->
+<link rel="stylesheet" href="../motor/estilo.css">
+<script src="../motor/motor.js"></script>
+</head><body>
+<script id="params" type="application/json">
+{ "formato": "9x16", "duracion": 20, "beats": [], "escenas": [{ "inicio": 0, "fin": 20, "motivo": "orbes", "a": "#0e7490", "b": "#a21caf", "energia": 2 }] }
+</script>
+<script src="../motor/estilos.js"></script>
+<script>
+const { P, W, H } = EST;
+const U = Math.min(W, H) / 1080, DUR = P.duracion;
+const beats = (P.beats || []).filter((b) => b >= 0 && b <= DUR);
+
+// ---------- ayudas deterministas ----------
+const rng = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const hex = (h) => { const n = parseInt(String(h).replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a))})`;
+const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+const lastBeat = (t) => { let b = -1; for (const x of beats) { if (x <= t) b = x; else break; } return b; };
+const pulso = (t, k = 6) => { const b = lastBeat(t); return b < 0 ? 0 : Math.exp(-(t - b) * k); };
+
+// ---------- escenas: los cambios se pegan al beat más cercano (±0,45 s) ----------
+const snap = (x) => { let best = x, d = .45; for (const b of beats) { if (Math.abs(b - x) < d) { d = Math.abs(b - x); best = b; } } return best; };
+// Estados de ánimo: velocidad, color (saturación/brillo), tinte, viñeta y efectos por defecto.
+const MOODS = {
+  neutro:     { v: 1,    sat: 1,    br: 1,    tint: null,                 vig: .55, fx: [] },
+  alegre:     { v: 1.2,  sat: 1.15, br: 1.1,  tint: [255, 210, 120, .06], vig: .4,  fx: ['confeti', 'bokeh', 'destellos'] },
+  triste:     { v: .7,   sat: .6,   br: .85,  tint: [40, 70, 120, .14],   vig: .7,  fx: ['humo', 'grano', 'bokeh'] },
+  romantico:  { v: .85,  sat: 1,    br: 1,    tint: [255, 90, 140, .08],  vig: .55, fx: ['bokeh', 'destellos', 'marco'] },
+  energico:   { v: 1.45, sat: 1.2,  br: 1.05, tint: null,                 vig: .5,  fx: ['glitch', 'marco', 'destellos'] },
+  oscuro:     { v: .9,   sat: .8,   br: .8,   tint: [10, 0, 30, .18],     vig: .75, fx: ['humo', 'scanlines', 'grano', 'glitch'] },
+  nostalgico: { v: .8,   sat: .65,  br: .95,  tint: [150, 100, 50, .14],  vig: .65, fx: ['grano', 'scanlines', 'bokeh'] },
+  fiesta:     { v: 1.3,  sat: 1.25, br: 1.1,  tint: null,                 vig: .45, fx: ['haces', 'confeti', 'marco'] },
+  epico:      { v: 1,    sat: 1.1,  br: 1,    tint: [255, 180, 80, .05],  vig: .65, fx: ['haces', 'destellos', 'humo'] },
+  misterioso: { v: .75,  sat: .8,   br: .85,  tint: [20, 40, 60, .14],    vig: .7,  fx: ['humo', 'marco', 'scanlines'] },
+};
+const grade = (c, m) => { const l = Math.round(.3 * c[0] + .59 * c[1] + .11 * c[2]); return mix(c, [l, l, l], 1 - m.sat).map((v) => Math.max(0, Math.min(255, Math.round(v * m.br)))); };
+const FXLIST = ['marco', 'bokeh', 'glitch', 'grano', 'scanlines', 'destellos', 'confeti', 'humo', 'haces'];
+const raw = (P.escenas && P.escenas.length ? P.escenas : [{ inicio: 0, fin: DUR, motivo: 'orbes', a: '#0e7490', b: '#a21caf', energia: 2 }]);
+const escenas = raw.map((e, i) => ({ ...e, ini: i === 0 ? 0 : snap(e.inicio), mood: MOODS[e.animo] || MOODS.neutro, en: Math.max(1, Math.min(3, e.energia || 2)), seed: 977 + i * 131 }));
+escenas.forEach((e) => { e.A = grade(hex(e.a || '#0e7490'), e.mood); e.B = grade(hex(e.b || '#a21caf'), e.mood); e.fx = (Array.isArray(e.efectos) && e.efectos.length ? e.efectos : e.mood.fx).filter((f) => FXLIST.includes(f)).slice(0, 4); });
+escenas.forEach((e, i) => { e.fin2 = i < escenas.length - 1 ? escenas[i + 1].ini : DUR; });
+
+// ---------- motivos: cada uno dibuja en el lienzo (x) con alpha ya aplicado ----------
+const M = {
+  orbes(x, t, tt, p, e) {
+    const r = rng(e.seed);
+    for (let i = 0; i < 4; i++) {
+      const bx = r() * W, by = r() * H, d = (700 + r() * 500) * U, ph = r() * 6;
+      const cx = bx + Math.sin(t * .35 + ph) * 160 * U, cy = by + Math.cos(t * .28 + ph) * 190 * U, rad = d / 2 * (1 + p * .14 * e.en);
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad); const c = i % 2 ? e.A : e.B;
+      g.addColorStop(0, rgba(c, .75)); g.addColorStop(1, rgba(c, 0)); x.fillStyle = g; x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+    }
+  },
+  anillos(x, t, tt, p, e) {
+    for (const b of beats.filter((b) => b <= t).slice(-6)) {
+      const k = Math.min(1, (t - b) / 1.5), rad = (120 + k * 1300) * U;
+      x.strokeStyle = rgba(mix(e.A, e.B, k), (1 - k) * .85); x.lineWidth = (10 - 7 * k) * U * e.en / 2;
+      x.beginPath(); x.arc(W / 2, H * .47, rad, 0, 6.2832); x.stroke();
+    }
+    const g = x.createRadialGradient(W / 2, H * .47, 0, W / 2, H * .47, 420 * U * (1 + p * .3)); g.addColorStop(0, rgba(e.B, .55 + p * .3)); g.addColorStop(1, rgba(e.B, 0)); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  },
+  rejilla(x, t, tt, p, e) {   // suelo en perspectiva que avanza + sol
+    const hz = H * .5, sun = 300 * U * (1 + p * .06);
+    const g = x.createLinearGradient(0, hz - sun, 0, hz + sun * .2); g.addColorStop(0, rgba(e.B, .95)); g.addColorStop(1, rgba(e.A, .95));
+    x.fillStyle = g; x.beginPath(); x.arc(W / 2, hz - sun * .15, sun, Math.PI, 0); x.fill();
+    x.strokeStyle = rgba(e.A, .9); x.lineWidth = 3 * U;
+    const sp = t * (.5 + e.en * .35);
+    for (let i = 0; i < 14; i++) { const z = ((i + (sp % 1)) / 14) ** 2.2, y = hz + z * (H - hz); x.globalAlpha *= 1; x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); }
+    for (let i = -12; i <= 12; i++) { x.beginPath(); x.moveTo(W / 2 + i * 22 * U, hz); x.lineTo(W / 2 + i * 150 * U, H); x.stroke(); }
+  },
+  lineas(x, t, tt, p, e) {   // olas de luz
+    for (let k = 0; k < 6; k++) {
+      x.beginPath(); const amp = (60 + k * 22 + p * 90 * e.en) * U, y0 = H * (.3 + k * .09);
+      for (let i = 0; i <= 90; i++) { const px = (i / 90) * W, py = y0 + Math.sin(i * .11 + t * (.9 + k * .25) + k) * amp + Math.sin(i * .045 - t * .6) * amp * .6; i ? x.lineTo(px, py) : x.moveTo(px, py); }
+      x.strokeStyle = rgba(mix(e.A, e.B, k / 5), .85); x.lineWidth = (5 + p * 5) * U; x.shadowColor = rgba(e.B, .9); x.shadowBlur = 24 * U; x.stroke();
+    }
+    x.shadowBlur = 0;
+  },
+  estrellas(x, t, tt, p, e) {   // viaje espacial
+    const r = rng(e.seed), n = 220, cx = W / 2, cy = H * .46;
+    for (let i = 0; i < n; i++) {
+      const ang = r() * 6.2832, off = r(), sp = .22 + e.en * .18 + p * .5, z = ((off + tt * sp * .35) % 1), d = (z * z) * Math.hypot(W, H) * .62, l = Math.max(2, d * .09 * (.4 + e.en * .3));
+      const px = cx + Math.cos(ang) * d, py = cy + Math.sin(ang) * d;
+      x.strokeStyle = rgba(mix(e.A, [255, 255, 255], .5 + r() * .5), z); x.lineWidth = (1.5 + z * 4) * U;
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px - Math.cos(ang) * l, py - Math.sin(ang) * l); x.stroke();
+    }
+  },
+  lluvia(x, t, tt, p, e) {
+    const r = rng(e.seed), n = 150;
+    for (let i = 0; i < n; i++) {
+      const px = r() * W, sp = (700 + r() * 900) * U * (.7 + e.en * .3), len = (50 + r() * 110) * U, y = ((r() * (H + 400) + tt * sp) % (H + 400)) - 200;
+      x.strokeStyle = rgba(mix(e.A, [255, 255, 255], .45), .25 + r() * .5 + p * .2); x.lineWidth = (2 + r() * 3) * U; x.beginPath(); x.moveTo(px, y); x.lineTo(px - len * .12, y + len); x.stroke();
+    }
+    const g = x.createRadialGradient(W / 2, H, 0, W / 2, H, H * .7); g.addColorStop(0, rgba(e.B, .45 + p * .25)); g.addColorStop(1, rgba(e.B, 0)); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  },
+  barras(x, t, tt, p, e) {   // ecualizador
+    const r = rng(e.seed), n = 28, bw = W / n;
+    for (let i = 0; i < n; i++) {
+      const base = .15 + .35 * (.5 + .5 * Math.sin(t * (1.2 + r() * 1.6) + r() * 6)), h = H * (base * (.55 + .25 * e.en) + p * .22 * r() * e.en);
+      const g = x.createLinearGradient(0, H - h, 0, H); g.addColorStop(0, rgba(e.B, .95)); g.addColorStop(1, rgba(e.A, .75));
+      x.fillStyle = g; x.fillRect(i * bw + bw * .12, H - h, bw * .76, h);
+    }
+  },
+  sol(x, t, tt, p, e) {   // atardecer: sol que sube/baja, bandas de color
+    const prog = Math.min(1, tt / Math.max(1, e.fin2 - e.ini)), cy = H * (.62 - prog * .12), rad = 360 * U * (1 + p * .05);
+    const g = x.createLinearGradient(0, cy - rad, 0, cy + rad); g.addColorStop(0, rgba(e.B, 1)); g.addColorStop(1, rgba(e.A, 1));
+    x.fillStyle = g; x.beginPath(); x.arc(W / 2, cy, rad, 0, 6.2832); x.fill();
+    x.fillStyle = rgba([6, 6, 12], 1);
+    for (let i = 0; i < 7; i++) { const y = cy + rad * (.05 + i * .13), hh = (6 + i * 5) * U; x.fillRect(0, y, W, hh); }
+    const h2 = x.createRadialGradient(W / 2, cy, rad * .6, W / 2, cy, rad * 2.4); h2.addColorStop(0, rgba(e.B, .35 + p * .2)); h2.addColorStop(1, rgba(e.B, 0)); x.fillStyle = h2; x.fillRect(0, 0, W, H);
+  },
+  ciudad(x, t, tt, p, e) {   // skyline con parallax y ventanas
+    for (let capa = 0; capa < 3; capa++) {
+      const r = rng(e.seed + capa * 7), sp = (30 + capa * 55) * U * (.6 + e.en * .3), col = mix([8, 8, 16], e.A, .12 + capa * .08);
+      let px = -((tt * sp) % (W * 1.2));
+      for (let i = 0; i < 40 && px < W + 200; i++) {
+        const bw = (90 + r() * 130) * U, bh = (H * (.18 + capa * .08)) + r() * H * (.22 - capa * .03);
+        x.fillStyle = rgba(col, 1); x.fillRect(px, H - bh, bw, bh);
+        for (let wy = H - bh + 24 * U; wy < H - 30 * U; wy += 36 * U) for (let wx = px + 14 * U; wx < px + bw - 20 * U; wx += 28 * U) if (r() > .62) { x.fillStyle = rgba(mix(e.B, [255, 255, 255], .4), .35 + capa * .2 + p * .25); x.fillRect(wx, wy, 12 * U, 16 * U); }
+        px += bw + (4 + r() * 18) * U;
+      }
+    }
+  },
+  neon(x, t, tt, p, e) {   // formas de neón concéntricas que giran y laten
+    const cx = W / 2, cy = H * .46; x.lineJoin = 'round';
+    for (let k = 0; k < 5; k++) {
+      const sides = [3, 4, 6, 0, 5][k], rad = (140 + k * 150 + p * 30 * e.en) * U, rot = tt * (.25 + k * .08) * (k % 2 ? -1 : 1) + k, c = mix(e.A, e.B, k / 4);
+      x.strokeStyle = rgba(c, .92); x.shadowColor = rgba(c, 1); x.shadowBlur = (26 + p * 40) * U; x.lineWidth = (5 + p * 4) * U; x.beginPath();
+      if (!sides) x.arc(cx, cy, rad, 0, 6.2832);
+      else for (let i = 0; i <= sides; i++) { const a = rot + (i / sides) * 6.2832; i ? x.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad) : x.moveTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); }
+      x.stroke();
+    }
+    x.shadowBlur = 0;
+  },
+  geometria(x, t, tt, p, e) {   // polígonos de neón que suben girando
+    const r = rng(e.seed); x.lineJoin = 'round';
+    for (let i = 0; i < 24; i++) {
+      const px = r() * W, sp = (25 + r() * 60) * U * (.6 + e.en * .3), py = H + 120 - ((r() * (H + 240) + tt * sp) % (H + 240)), sz = (40 + r() * 110) * U * (1 + p * .25);
+      const n = 3 + Math.floor(r() * 4), rot = r() * 6 + tt * (r() - .5) * 1.4, c = mix(e.A, e.B, r());
+      x.strokeStyle = rgba(c, .85); x.shadowColor = rgba(c, 1); x.shadowBlur = 18 * U; x.lineWidth = 3.5 * U; x.beginPath();
+      for (let k = 0; k <= n; k++) { const a = rot + (k / n) * 6.2832; k ? x.lineTo(px + Math.cos(a) * sz, py + Math.sin(a) * sz) : x.moveTo(px + Math.cos(a) * sz, py + Math.sin(a) * sz); }
+      x.stroke();
+    }
+    x.shadowBlur = 0;
+  },
+  onda(x, t, tt, p, e) {   // anillos de onda de audio
+    const cx = W / 2, cy = H * .46, base = (230 + p * 60 * e.en) * U;
+    for (let L = 0; L < 3; L++) {
+      const c = mix(e.A, e.B, L / 2); x.beginPath();
+      for (let i = 0; i <= 140; i++) { const a = (i / 140) * 6.2832, w = Math.sin(a * (5 + L * 3) + tt * (1.5 + L)) * Math.sin(a * 2 - tt * .7), rad = base * (1 + L * .38) + w * (36 + p * 90 * e.en) * U; i ? x.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad) : x.moveTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); }
+      x.closePath(); x.strokeStyle = rgba(c, .9); x.shadowColor = rgba(c, 1); x.shadowBlur = 28 * U; x.lineWidth = (4 + p * 5) * U; x.stroke();
+    }
+    x.shadowBlur = 0;
+  },
+  particulas(x, t, tt, p, e) {   // luces desenfocadas que flotan hacia arriba
+    const r = rng(e.seed);
+    for (let i = 0; i < 55; i++) {
+      const px = r() * W + Math.sin(tt * .5 + i) * 40 * U, sp = (30 + r() * 90) * U, rad = (12 + r() * 48) * U * (1 + p * .2), y = H + 70 - ((r() * (H + 140) + tt * sp) % (H + 140)), c = i % 2 ? e.A : e.B;
+      const g = x.createRadialGradient(px, y, 0, px, y, rad); g.addColorStop(0, rgba(mix(c, [255, 255, 255], .35), .6)); g.addColorStop(1, rgba(c, 0)); x.fillStyle = g; x.fillRect(px - rad, y - rad, rad * 2, rad * 2);
+    }
+  },
+  haces(x, t, tt, p, e) {   // haces de luz de escenario
+    x.save(); x.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++) {
+      const ox = (W * (i + .5)) / 6, oy = H * 1.05, ang = -Math.PI / 2 + Math.sin(tt * (.5 + i * .13) + i) * .6, len = H * 1.35, w = (70 + p * 50) * U, ex = ox + Math.cos(ang) * len, ey = oy + Math.sin(ang) * len;
+      const nx = -Math.sin(ang) * w, ny = Math.cos(ang) * w, g = x.createLinearGradient(ox, oy, ex, ey), c = mix(e.A, e.B, i / 5);
+      g.addColorStop(0, rgba(c, .5 + p * .25)); g.addColorStop(1, rgba(c, 0)); x.fillStyle = g;
+      x.beginPath(); x.moveTo(ox - nx * .1, oy - ny * .1); x.lineTo(ex + nx, ey + ny); x.lineTo(ex - nx, ey - ny); x.lineTo(ox + nx * .1, oy + ny * .1); x.closePath(); x.fill();
+    }
+    x.restore();
+  },
+};
+
+// ---------- efectos encima del motivo (se eligen por escena o salen del ánimo) ----------
+const FX = {
+  bokeh(x, t, tt, p, e) { x.save(); x.globalAlpha *= .75; M.particulas(x, t, tt, p, { ...e, seed: e.seed + 3 }); x.restore(); },
+  confeti(x, t, tt, p, e) {
+    const r = rng(e.seed + 5), pal = [e.A, e.B, [255, 255, 255], [255, 214, 10]];
+    for (let i = 0; i < 70; i++) {
+      const px = r() * W + Math.sin(tt * 2 + i) * 30 * U, y = ((r() * (H + 200) + tt * (180 + r() * 220) * U) % (H + 200)) - 100, w = (14 + r() * 16) * U;
+      x.save(); x.translate(px, y); x.rotate(tt * (2 + r() * 4) + i); x.fillStyle = rgba(pal[i % 4], .9); x.fillRect(-w / 2, -w / 4, w, w / 2); x.restore();
+    }
+  },
+  humo(x, t, tt, p, e) {
+    const r = rng(e.seed + 9);
+    for (let i = 0; i < 6; i++) {
+      const cx = r() * W + Math.sin(tt * .25 + i * 2) * 140 * U, cy = H * (.3 + r() * .6) + Math.cos(tt * .2 + i) * 90 * U, rad = (380 + r() * 300) * U;
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad); g.addColorStop(0, rgba(mix(e.A, [170, 180, 200], .55), .2)); g.addColorStop(1, rgba(e.A, 0)); x.fillStyle = g; x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+    }
+  },
+  destellos(x, t, tt, p, e) {
+    const r = rng(e.seed + 11); x.save(); x.shadowColor = '#ffffff'; x.shadowBlur = 14 * U;
+    for (let i = 0; i < 30; i++) {
+      const px = r() * W, py = r() * H, tw = Math.pow(Math.max(0, Math.sin(tt * 3 + i * 1.7)), 3) * (.55 + p * .45), s = (10 + r() * 26) * U * (.5 + tw);
+      if (tw < .05) continue; x.strokeStyle = rgba([255, 255, 255], tw); x.lineWidth = 2.2 * U; x.beginPath(); x.moveTo(px - s, py); x.lineTo(px + s, py); x.moveTo(px, py - s); x.lineTo(px, py + s); x.stroke();
+    }
+    x.restore();
+  },
+  marco(x, t, tt, p, e) {   // marco de neón con latido
+    const m = 34 * U, c = mix(e.A, e.B, .5 + .5 * Math.sin(tt)); x.save(); x.strokeStyle = rgba(c, .75 + p * .25); x.shadowColor = rgba(c, 1); x.shadowBlur = (22 + p * 34) * U; x.lineWidth = (5 + p * 3) * U;
+    const rr = 46 * U, X = m, Y = m, w = W - m * 2, h = H - m * 2; x.beginPath(); x.moveTo(X + rr, Y); x.arcTo(X + w, Y, X + w, Y + h, rr); x.arcTo(X + w, Y + h, X, Y + h, rr); x.arcTo(X, Y + h, X, Y, rr); x.arcTo(X, Y, X + w, Y, rr); x.closePath(); x.stroke(); x.restore();
+  },
+  scanlines(x) { x.fillStyle = 'rgba(0,0,0,.14)'; const g = Math.max(3, Math.round(4 * U)); for (let y = 0; y < H; y += g * 2) x.fillRect(0, y, W, g); },
+  grano(x, t) { const r = rng(1 + Math.floor(t * 24)); for (let i = 0; i < 520; i++) { x.fillStyle = r() > .5 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.09)'; const s = (1 + r() * 2.5) * U; x.fillRect(r() * W, r() * H, s, s); } },
+  glitch(x, t, tt, p, e) {   // cortes horizontales y franjas de color justo en el beat
+    const k = pulso(t, 16); if (k < .35) return;
+    const r = rng(7 + Math.floor(lastBeat(t) * 100)), cv = x.canvas;
+    for (let i = 0; i < 5; i++) { const sy = r() * H, sh = (14 + r() * 90) * U, dx = (r() - .5) * 90 * U * k; x.drawImage(cv, 0, sy, W, sh, dx, sy, W, sh); }
+    x.fillStyle = `rgba(255,0,80,${.1 * k})`; x.fillRect(0, r() * H, W, 8 * U); x.fillStyle = `rgba(0,230,255,${.1 * k})`; x.fillRect(0, r() * H, W, 6 * U);
+  },
+  haces(x, t, tt, p, e) { x.save(); x.globalAlpha *= .8; M.haces(x, t, tt, p, e); x.restore(); },
+};
+
+escena({ duracion: DUR, ancho: W, alto: H, fondo: 'marca' }, (MG) => {
+  const L = EST.lienzo(MG), x = L.x;
+  return (t) => {
+    const p = pulso(t), i = Math.max(0, escenas.findIndex((e) => t >= e.ini && t < e.fin2)), e = escenas[i] || escenas[escenas.length - 1], nxt = escenas[i + 1];
+    // fondo base oscuro con los colores de la escena
+    const fade = (en) => (en && t < en.ini + .4 ? Math.min(1, (t - en.ini) / .4) : 1);
+    const paint = (sc, alpha) => {
+      x.save(); x.globalAlpha = alpha;
+      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, rgba(mix([5, 6, 12], sc.A, .18), 1)); g.addColorStop(1, rgba(mix([5, 6, 12], sc.B, .26), 1)); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      const tts = Math.max(0, t - sc.ini) * sc.mood.v;
+      (M[sc.motivo] || M.orbes)(x, t, tts, p, sc);
+      if (sc.motivo2 && sc.motivo2 !== sc.motivo && M[sc.motivo2]) { x.save(); x.globalAlpha *= .6; M[sc.motivo2](x, t, tts * 1.1, p, { ...sc, seed: sc.seed + 17 }); x.restore(); }
+      for (const f of sc.fx) FX[f]?.(x, t, tts, p, sc);
+      if (sc.mood.tint) { x.fillStyle = rgba(sc.mood.tint.slice(0, 3), sc.mood.tint[3]); x.fillRect(0, 0, W, H); }
+      x.restore();
+    };
+    x.clearRect(0, 0, W, H);
+    // escena anterior se desvanece mientras entra la actual
+    if (i > 0 && t < e.ini + .4) paint(escenas[i - 1], 1);
+    paint(e, fade(e));
+    // destello blanco en el beat del cambio de escena
+    const dt = t - e.ini; if (i > 0 && dt >= 0 && dt < .35) { x.fillStyle = `rgba(255,255,255,${(1 - dt / .35) * .5})`; x.fillRect(0, 0, W, H); }
+    // viñeta
+    const v = x.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, H * .85); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${e.mood.vig})`); x.fillStyle = v; x.fillRect(0, 0, W, H);
+  };
+});
+</script>
+</body></html>
