@@ -8,6 +8,9 @@ Una **fábrica de videos cortos para redes sociales**, hecha para trabajar con v
 | 🎞️ **Video con música e imágenes** | Con las fotos y clips de un cliente y una canción, Claude monta un video con cortes y transiciones sobre el ritmo | ~8–15 min |
 | ✨ **Motion graphics** | 26 plantillas animadas (intro con logo, oferta, reseñas, antes y después…): cambias los textos y sale un MP4 vertical, sin gastar IA | ~1–2 min |
 | 🎞 **Película por guion** | Pegas un guion, eliges uno de 99 estilos (acuarela, noticiero, pizarra…) y la IA dirige una película entera hecha en código | 30–60 min |
+| 🎶 **Videoclip con letra** | Eliges una canción y un fragmento: fondo animado que late con los beats, letra oficial o la tuya y traducción. También con escenarios de Lemo-Opuscar | ~3–8 min |
+| 📥 **Descargas y recorte** | Bajas videos o música de YouTube, TikTok, Instagram… sin cliente, y recortas cualquier video sobre su línea de tiempo | segundos |
+| 📣 **Marketing (TikTok)** | Pie con hashtags en 3 opciones, mejores franjas para subir y banco de hashtags | ~15 s |
 | 🎵 **Música a medida** | Canciones compuestas por código, o por Claude leyendo la web del cliente. Sin derechos de terceros | ~3–15 s |
 | 📦 **Lotes por plantilla** | Plantillas HTML + un JSON = muchos MP4 de una vez, por terminal | segundos por video |
 
@@ -234,6 +237,9 @@ sequenceDiagram
 | **Neón** | Cada palabra se enciende con brillo al decirse |
 | **Golpe** | Palabras en mayúsculas que caen con fuerza |
 | **Glitch** | Separación de color RGB que tiembla |
+| **Cristal líquido (Viegas)** | Tarjeta de vidrio con rebote; las palabras aparecen al cantarse y la clave sale grande en Anton dorado |
+| **Impacto (Viegas)** | Sin caja: las palabras se enfocan al cantarse y la clave sale gigante en Anton dorado |
+| **Eco** *(automático)* | Para interjecciones repetidas («uh uh uh», «ooh», «na na»): ondas de contorno que se expanden y crecen un 10 % en cada repetición. No se traducen |
 
 El verso va arriba y su traducción debajo. En 9:16 el texto queda dentro de la zona segura de todas las redes (a 672 px del borde inferior y 200 px de los lados).
 
@@ -381,6 +387,27 @@ Menú **Motion**. Usa el kit `motion-graphics-viegas/` (de Viegas Estudio; **no 
 
 Cada pieza se arma en `motion/<cliente>-<nombre>/` (fuera de git). Si no tienes Google Chrome, usa el navegador sin ventana que ya dejó HyperFrames.
 
+## 🎶 Videoclip con letra
+
+Menú **Videoclip**. Una canción de tu biblioteca + un fragmento = un video vertical con la letra encima.
+
+1. **Canción y fragmento:** elige el tramo sobre la forma de onda (arrastra el bloque o estira los bordes), escúchalo y pide «🔥 Sugerir los mejores segundos».
+2. **La letra:** se busca la **oficial** (LRCLIB). Si no existe, o prefieres otra versión, **pega tu propia letra**: se localiza en lo que se oye y, si pegas la canción completa, sirve además de contexto para mejorar la traducción. Sin letra, se transcribe la voz (marcada «sin verificar»).
+3. **Estilo:** 14 *moods* (triste, alegre, nocturno…) con fondos, neones y efectos gráficos acordes, y todos los efectos de letra (incluidos Cristal e Impacto del kit Viegas).
+4. **Motor:** *Fondo animado* (rápido, determinista) o **Lemo-Opuscar**, que diseña escenarios sin texto en pantalla y los convierte en videoclip (necesita Claude).
+
+Sincronía: tiempos por palabra con faster-whisper (venv de Lemo-Opuscar) y anclas de Parakeet; hay un desfase manual si hace falta afinar.
+
+## 📥 Descargas y recorte
+
+- **Descargas:** pega un enlace (YouTube, TikTok, Instagram, Facebook, X), entero o un fragmento, video o solo audio. Se guardan en `downloads/` sin cliente; desde ahí los usas como música o los envías a un cliente.
+- **Música desde YouTube:** en la pestaña **Música**, pega un enlace de YouTube y se baja el audio con título y artista a la biblioteca.
+- **Recortar:** en cualquier video terminado, botón *Recortar*: tira de fotogramas con dos asas para elegir inicio y fin; se guarda como copia `-recorte`.
+
+## 📣 Marketing
+
+Menú **Marketing**, por cliente. Elige un video, el idioma y un enfoque (pregunta, emocional, directo, curioso) y la IA escribe **3 opciones** de pie con 3–5 hashtags de tu banco, editables y copiables. Muestra los próximos 7 días con tus franjas y el «próximo hueco». Horarios, hashtags, nombre del canal y notas se guardan solos en `media/<cliente>/marketing.json`.
+
 ## 🎞 Película por guion
 
 Menú **Guion**. Usa [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) (clonado en `vendor/lemo-opuscar/`, licencias por archivo: revísalas antes de usar el resultado comercialmente): **99 estilos** de película hechos enteros en código, sin modelo de video.
@@ -449,6 +476,9 @@ flowchart TD
   NAV --> CL["Clientes"]
   NAV --> CR["Crear 🎞️<br/>asistente de 4 pasos"]
   NAV --> V["Videos<br/>galería y editor de textos"]
+  NAV --> VC["Videoclip 🎶"]
+  NAV --> DL["Descargas"]
+  NAV --> MK["Marketing"]
   NAV --> M["Música"]
   NAV --> A["Ajustes<br/>herramientas y valores"]
   CL --> F["Ficha del cliente<br/>Contenido · Web · Videos · Música"]
@@ -509,6 +539,10 @@ La interfaz solo muestra como «en proceso» lo que **de verdad está vivo** o q
 | `factory.mjs` | Servidor, API, descargas, estado de herramientas y comandos de terminal |
 | `generate.mjs` | Video con IA: corta la música, plan de cortes, transiciones, brief, Claude, render |
 | `lyrics.mjs` | Reels y subtítulos: transcripción, traducción, modo dinámico, escena y render |
+| `clip.mjs` | Videoclip con letra: plan visual por mood, fondo animado (`clip/fondo.html`) y motor Lemo |
+| `lyricsource.mjs` | Letra oficial (LRCLIB), localizar la letra pegada y alinearla con las palabras oídas |
+| `fwords.py` | Tiempos por palabra con faster-whisper |
+| `film.mjs` | Película por guion y escenarios de Lemo-Opuscar |
 | `synth.mjs` | Sintetizador de música por código, con beats exactos |
 | `compose-ai.mjs` | Claude decide cómo debe sonar la música de un cliente |
 | `sfx.mjs` | Efectos de sonido por transición (Earshot, Openverse, biblioteca local) |
