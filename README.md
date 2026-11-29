@@ -111,7 +111,7 @@ La factory **no instala nada por su cuenta**: si falta una herramienta, la panta
 ### Cuentas
 
 - **Claude:** una sesión de Claude Code iniciada (con tu suscripción o con una clave de API). **Gasta tu plan**: ver [qué gasta tu plan de Claude](#qué-gasta-tu-plan-de-claude).
-- **Otras IAs (opcional):** los subtítulos y la música también pueden usar **ChatGPT (Codex)** o **Gemini** en vez de Claude. Se elige en *Ajustes → Inteligencia artificial* (con botón «Probar esta IA»); la clave de Gemini, si la usas, se guarda en `ai-config.json`, que no se sube a git. **«Video con IA» sigue necesitando Claude Code** (ChatGPT/Codex como agente es experimental y sin probar de punta a punta).
+- **Otras IAs (opcional):** los subtítulos y la música también pueden usar **ChatGPT (Codex)** o **Gemini** en vez de Claude. Se elige en *Ajustes → Inteligencia artificial* (con botón «Probar esta IA»); la clave de Gemini, si la usas, se guarda en `ai-config.json`, que no se sube a git. **«Video con IA» y «Película por guion» usan Claude como cerebro y Codex como obrero** (ver [Claude dirige, Codex construye](#claude-dirige-codex-construye)); sin Codex lo hace todo Claude.
 - **Google Drive (opcional):** para enviar reels a la carpeta `reels-lyrics` instala `brew install rclone` y conecta tu cuenta una vez con `rclone config create factorydrive drive scope=drive` (autorizas en el navegador; la contraseña nunca pasa por la fábrica). Los reels enviados quedan marcados en *Videos* y tienen su propia categoría «☁ En Drive».
 - **Junie (opcional, JetBrains):** también se puede elegir para los subtítulos y la música. Necesita una **suscripción activa de JetBrains AI** y su token (de [junie.jetbrains.com/cli](https://junie.jetbrains.com/cli)), que se pega en *Ajustes → Inteligencia artificial → Clave de Junie*. Sin suscripción responde «No active JetBrains AI subscription».
 - **TikTok (opcional):** sube reels como **borrador** a la bandeja de tu app de TikTok con la Content Posting API (módulo `tiktok.mjs`). Hace falta registrar una app en TikTok for Developers; mientras no la apruebe, solo sirve con cuentas de prueba (*sandbox*). Las páginas de privacidad y términos que pide TikTok están en `docs/`.
@@ -543,6 +543,7 @@ La interfaz solo muestra como «en proceso» lo que **de verdad está vivo** o q
 | `lyricsource.mjs` | Letra oficial (LRCLIB), localizar la letra pegada y alinearla con las palabras oídas |
 | `fwords.py` | Tiempos por palabra con faster-whisper |
 | `film.mjs` | Película por guion y escenarios de Lemo-Opuscar |
+| `orchestra.mjs` | Reparto de roles: Claude escribe la dirección y revisa; Codex construye |
 | `synth.mjs` | Sintetizador de música por código, con beats exactos |
 | `compose-ai.mjs` | Claude decide cómo debe sonar la música de un cliente |
 | `sfx.mjs` | Efectos de sonido por transición (Earshot, Openverse, biblioteca local) |
@@ -573,6 +574,25 @@ La interfaz solo muestra como «en proceso» lo que **de verdad está vivo** o q
 | Película por guion | una sesión larga, esfuerzo medio o alto | 30–60 min, lo más caro |
 
 **Estimación por sesión de 5 h con plan Pro** (aproximada; Anthropic no publica los límites exactos): ~20–40 reels, 100+ motion graphics, 3–8 videos con IA (con Sonnet) y 0–1 película. Para ahorrar Claude, usa **Gemini o ChatGPT para los subtítulos y la música** (Ajustes) y motion graphics para el volumen.
+
+### Claude dirige, Codex construye
+
+En los trabajos pesados (**Video con IA** y **Película por guion**) Claude es el **cerebro**: solo hace llamadas cortas. **Codex (ChatGPT)** es el **obrero**: escribe el código, ejecuta comandos y renderiza, que es lo que más plan gasta.
+
+```mermaid
+flowchart LR
+  A[Brief y material] --> B["🧠 Claude<br/>escribe DIRECCION.md<br/>(8–12 decisiones)"]
+  B --> C["🔨 Codex<br/>construye con HyperFrames<br/>y renderiza"]
+  C --> D["🧠 Claude<br/>revisa 6 fotogramas"]
+  D -->|todo bien| E[Video final]
+  D -->|problemas graves| F["🔨 Codex<br/>una ronda de corrección"]
+  F --> G[Re-render] --> E
+```
+
+- Si Claude no puede dirigir o revisar, el obrero sigue solo; el video sale igual.
+- Se elige en *Ajustes → Obrero* (`codex` por defecto si está conectado, o `claude` para hacerlo todo con Claude).
+- *Ajustes → «Usar una cuenta de Codex propia de la fábrica»* guarda el login en `~/.factory-codex`, separado de tu Codex personal (`CODEX_HOME=~/.factory-codex codex login`).
+- Las demás tareas (subtítulos, plan del videoclip, música, marketing) son llamadas cortas a JSON y se quedan en Claude.
 
 ---
 
