@@ -734,7 +734,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
   }
   Object.assign(state, { status: "trabajando", pid: process.pid, startedAt: Date.now() }); flush();
   try {
-    const job = state.kind === "clip" ? (a) => Promise.all([import("./clip.mjs"), import("./lyrics.mjs")]).then(([c, l]) => c.makeClip({ ...a, deps: { HF, PLATFORMS, run, makeLyrics: l.makeLyrics, runClaude } })) : state.kind === "film" ? (a) => import("./film.mjs").then((m) => m.makeFilm({ ...a, deps: { runClaude, runCodex } })) : state.kind === "rerender" ? rerender : state.kind === "lyrics" ? (a) => import("./lyrics.mjs").then((m) => m.makeLyrics({ ...a, deps: { HF, PLATFORMS, run } })) : generate;
+    const job = state.kind === "clip" ? (a) => Promise.all([import("./clip.mjs"), import("./lyrics.mjs")]).then(([c, l]) => c.makeClip({ ...a, deps: { HF, PLATFORMS, run, makeLyrics: l.makeLyrics, runClaude, runCodex } })) : state.kind === "film" ? (a) => import("./film.mjs").then((m) => m.makeFilm({ ...a, deps: { runClaude, runCodex } })) : state.kind === "rerender" ? rerender : state.kind === "lyrics" ? (a) => import("./lyrics.mjs").then((m) => m.makeLyrics({ ...a, deps: { HF, PLATFORMS, run } })) : generate;
     const { output, project } = await job({ root, req: state.req, update });
     Object.assign(state, { status: "listo", outputs: [path.relative(path.join(root, "output"), output)], project: path.relative(root, project), finishedAt: Date.now() });
     if (state.kind === "film") {
