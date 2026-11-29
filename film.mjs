@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { parseSpec } from "./ai.mjs";
+import { planRoles, writeDirection, reviewVideo } from "./orchestra.mjs";
 import { hasBin } from "./bin.mjs";
 
 // Duración de un audio (sin importar song.mjs: ese módulo importa generate.mjs y haría un ciclo).
@@ -93,7 +94,18 @@ export async function makeFilm({ root, req, update, deps }) {
   const step = (phase, pct) => update({ phase, ...(pct != null ? { pct } : {}) });
   step(`La IA dirige la película (estilo ${req.styleName})`, 8);
   const prompt = req.resume ? "Continúa donde lo dejaste: revisa lo que ya hay en esta carpeta (TREATMENT.md, voz, código, renders parciales), termina la película según el encargo original y deja final.mp4. No empieces de cero ni hagas preguntas." : filmPrompt({ root, req, project });
-  const claude = await deps.runClaude(prompt, project, update, {
+  const roles = planRoles(req.model);
+  const useCodex = roles.orchestrated && !!deps.runCodex && !req.resume;
+  let workPrompt = prompt;
+  if (useCodex) {
+    step("Claude escribe la dirección de la película", 6);
+    const dir = await writeDirection({ brain: roles.brain, project, kind: `una película de estilo «${req.styleName}»`, material: `GUION:\n${req.script}\n\nEstilo: ${req.styleName}. Formato: ${req.vertical ? "vertical 9:16" : "horizontal 16:9"}. Duración objetivo: ${req.song ? req.song.seconds : req.seconds} s. Idioma: ${req.language === "en" ? "inglés" : "español"}.`, update });
+    if (dir) workPrompt += "\n\nLee también DIRECCION.md (la dirección creativa de Claude, que dirige este trabajo): síguela salvo que choque con las guías de la biblioteca.";
+    step(`ChatGPT (Codex) construye la película · Claude dirige (estilo ${req.styleName})`, 8);
+  }
+  const claude = useCodex ? await deps.runCodex(workPrompt, project, update, {
+    model: "", addDirs: [lib], env: { LEMO_OPUSCAR_HOME: lib }, effort: req.effort === "high" ? "high" : "medium", pctStep: 0.25, pctCap: 94, timeoutMs: FILM_TIMEOUT_MS,
+  }) : await deps.runClaude(prompt, project, update, {
     resume: req.resume || undefined,
     model: parseSpec(req.model).model || "sonnet", tools: filmTools(lib), effort: req.effort === "high" ? "high" : "medium", pctStep: 0.25, pctCap: 94, timeoutMs: FILM_TIMEOUT_MS, addDirs: [lib], env: { LEMO_OPUSCAR_HOME: lib },
   });
@@ -103,6 +115,20 @@ export async function makeFilm({ root, req, update, deps }) {
   const found = fs.existsSync(final) ? final : fs.readdirSync(project).filter((f) => f.endsWith(".mp4")).map((f) => path.join(project, f))
     .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
   if (!found) throw fail("La IA terminó, pero no dejó el video final (final.mp4)");
+  let finalFile = found;
+  if (useCodex) {
+    // Claude mira unos fotogramas; si ve algo grave, Codex corrige una sola vez.
+    try {
+      step("Claude revisa la película", 95);
+      const rv = await reviewVideo({ runClaude: deps.runClaude, brain: roles.brain, file: found, project, context: `Película estilo «${req.styleName}», ${req.vertical ? "vertical" : "horizontal"}`, update });
+      fs.writeFileSync(path.join(project, "REVISION.json"), JSON.stringify(rv ?? { ok: null }, null, 1));
+      if (rv && !rv.ok && rv.issues.length) {
+        step("Codex corrige lo que vio Claude", 95);
+        const fix = await deps.runCodex(`Un revisor vio estos problemas graves en la película (${found}):\n${rv.issues.map((x) => "- " + x).join("\n")}\nCorrígelos con cambios mínimos en el proyecto y vuelve a dejar el video final en ${final}. Termina con un resumen de 2 líneas.`, project, update, { model: "", addDirs: [lib], env: { LEMO_OPUSCAR_HOME: lib }, pctStep: 0, pctCap: 95, timeoutMs: 40 * 60000 });
+        if (fix.ok && fs.existsSync(final)) finalFile = final;
+      }
+    } catch (e) { update({ activity: [`⚠ Revisión omitida: ${String(e.message).slice(0, 100)}`] }); }
+  }
   step("Guardando la película", 96);
   fs.mkdirSync(path.dirname(output), { recursive: true });
   if (req.mute) {
@@ -110,11 +136,11 @@ export async function makeFilm({ root, req, update, deps }) {
     // (algunas plataformas y reproductores se llevan mal con MP4 sin pista de audio).
     step("Quitando el audio", 97);
     const tmp = output.replace(/\.mp4$/, ".mute.tmp.mp4");
-    const r = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", found, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+    const r = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", finalFile, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
       "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "64k", "-shortest", "-movflags", "+faststart", tmp], { encoding: "utf8" });
     if (r.status !== 0) { fs.rmSync(tmp, { force: true }); throw fail(`No pude quitar el audio: ${(r.stderr || r.error?.message || "").trim().split("\n").pop()}`); }
     fs.renameSync(tmp, output);
-  } else fs.copyFileSync(found, output);
+  } else fs.copyFileSync(finalFile, output);
   for (const ext of [".srt"]) { const s = fs.readdirSync(project).find((f) => f.endsWith(ext)); if (s) fs.copyFileSync(path.join(project, s), output.replace(/\.mp4$/, ext)); }
   return { output, project };
 }

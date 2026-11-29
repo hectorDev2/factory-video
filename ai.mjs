@@ -36,6 +36,11 @@ const DEFAULT_SPEC = "claude:sonnet";
 export function loadConfig() {
   try { return JSON.parse(fs.readFileSync(CONFIG, "utf8")); } catch { return {}; }
 }
+// Cuenta de Codex de la factory: con `codexHome` guardado, la factory usa su propia sesión de ChatGPT
+// (carpeta aparte) y no toca la de tu terminal. Se inicia con: CODEX_HOME=<carpeta> codex login
+export const FACTORY_CODEX_HOME = path.join(os.homedir(), ".factory-codex");
+export function codexHome() { const h = loadConfig().codexHome; return h ? String(h) : process.env.CODEX_HOME || path.join(os.homedir(), ".codex"); }
+export function codexEnv() { const h = loadConfig().codexHome; return h ? { CODEX_HOME: String(h) } : {}; }
 export function saveConfig(patch) {
   const next = { ...loadConfig(), ...patch };
   fs.writeFileSync(CONFIG, JSON.stringify(next, null, 2), { mode: 0o600 });
@@ -65,7 +70,7 @@ export function aiStatus() {
   const rows = Object.entries(PROVIDERS).map(([id, p]) => {
     const installed = has(p.bin);
     let ready = installed, note = "";
-    if (id === "codex") { ready = installed && fs.existsSync(path.join(os.homedir(), ".codex", "auth.json")); if (installed && !ready) note = p.login; }
+    if (id === "codex") { ready = installed && fs.existsSync(path.join(codexHome(), "auth.json")); if (installed && !ready) note = p.login; }
     if (id === "gemini") {
       const hasKey = !!(cfg.geminiKey || process.env.GEMINI_API_KEY);
       ready = installed && hasKey; // la sesión de Google solo se sabe probando
@@ -75,7 +80,8 @@ export function aiStatus() {
     if (!installed) note = `No está instalado (\`${p.bin}\`).`;
     return { id, label: p.label, short: p.short, installed, ready, note, models: p.models.map(([value, label]) => ({ value: `${id}:${value}`, label: `${p.label} · ${label}` })), keySet: id === "gemini" ? !!cfg.geminiKey : id === "junie" ? !!cfg.junieKey : undefined };
   });
-  return { providers: rows, text: cfg.text || DEFAULT_SPEC, options: rows.filter((r) => r.installed).flatMap((r) => r.models) };
+  const codexReady = rows.find((r) => r.id === "codex")?.ready;
+  return { providers: rows, codexHome: loadConfig().codexHome || "", codexHomeDefault: FACTORY_CODEX_HOME, worker: cfg.worker ?? (codexReady ? "codex" : "claude"), text: cfg.text || DEFAULT_SPEC, options: rows.filter((r) => r.installed).flatMap((r) => r.models) };
 }
 
 // ---------- esquemas ----------
@@ -191,7 +197,7 @@ async function viaCodex(prompt, schema, model) {
     fs.writeFileSync(sf, JSON.stringify(strictify(schema)));
     // sin tu configuración (MCP, instrucciones propias), sin guardar la sesión y sin poder escribir: solo contesta
     const args = ["exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "-s", "read-only", "--color", "never", "--output-schema", sf, "-o", of, "-C", dir, ...(model ? ["-m", model] : []), "-"];
-    const { code, out, err } = await exec("codex", args, { cwd: dir, input: prompt, timeout: 300000 });
+    const { code, out, err } = await exec("codex", args, { cwd: dir, input: prompt, timeout: 300000, env: codexEnv() });
     let text = ""; try { text = fs.readFileSync(of, "utf8"); } catch {}
     const data = extractJson(text);
     if (!data) {

@@ -11,7 +11,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { buildSfx } from "./sfx.mjs";
-import { parseSpec } from "./ai.mjs";
+import { parseSpec, codexEnv } from "./ai.mjs";
+import { planRoles, writeDirection, reviewVideo } from "./orchestra.mjs";
 
 const HF_VERSION = "0.9.79";
 export const HF = ["--yes", `hyperframes@${HF_VERSION}`];
@@ -59,11 +60,13 @@ export async function generate({ root, req, update }) {
   const step = (phase, pct) => update({ phase, ...(pct != null ? { pct } : {}) });
   const fail = (msg, claude = {}) => Object.assign(new Error(msg), { project: path.relative(root, project), session: claude.session, limit: claude.limit });
 
+  const roles = planRoles(req.model);
+  const agent = parseSpec(roles.worker);
   if (req.resume) {
     // Continuar: mismo proyecto, misma sesión de Claude (con todo su contexto), sin rehacer nada.
     if (!fs.existsSync(path.join(project, "index.html"))) throw fail("No encuentro el proyecto para continuar");
     step("La IA continúa donde lo dejó", 10);
-    const claude = await runAgent("Continúa donde lo dejaste: termina el video según BRIEF.md, deja `npx hyperframes check` sin errores, revisa los snapshots y termina con un resumen de 3 líneas. No renderices.", project, update, { resume: typeof req.resume === "string" ? req.resume : undefined, model: req.model });
+    const claude = await runAgent("Continúa donde lo dejaste: termina el video según BRIEF.md, deja `npx hyperframes check` sin errores, revisa los snapshots y termina con un resumen de 3 líneas. No renderices.", project, update, { resume: typeof req.resume === "string" ? req.resume : undefined, model: roles.worker });
     if (!claude.ok) throw fail(`${agent.provider === "codex" ? "ChatGPT (Codex)" : "Claude"} no terminó: ${claude.error ?? "sin detalle"}`, claude);
     return finish(claude);
   }
@@ -145,19 +148,22 @@ export async function generate({ root, req, update }) {
   fs.writeFileSync(path.join(project, "BRIEF.md"), brief({ req, fmt, inventory, beats, accents, fadeOut, bars, plan, unused, transitions, site, sfx }));
 
   // 5 · Claude compone el video
-  const agent = parseSpec(req.model);
-  step(agent.provider === "codex" ? "ChatGPT (Codex) está componiendo el video" : "Claude está componiendo el video", 10);
+  if (roles.orchestrated) {
+    step("Claude escribe la dirección del video", 9);
+    await writeDirection({ brain: roles.brain, project, kind: `un video de ${fmt.label} para ${req.brand || req.client}`, material: fs.readFileSync(path.join(project, "BRIEF.md"), "utf8"), update });
+  }
+  step(agent.provider === "codex" ? (roles.orchestrated ? "ChatGPT (Codex) construye el video · Claude dirige" : "ChatGPT (Codex) está componiendo el video") : "Claude está componiendo el video", 10);
   // Claude carga las skills de HyperFrames; otros agentes leen el mismo contrato desde sus archivos.
   const skillDir = path.join(os.homedir(), ".claude", "skills", "hyperframes");
   const contract = agent.provider === "claude" ? "Carga la skill /hyperframes para su contrato"
     : fs.existsSync(path.join(skillDir, "SKILL.md")) ? `Lee ${path.join(skillDir, "SKILL.md")} (el contrato de HyperFrames; sus referencias están en ${path.join(skillDir, "references")}) antes de escribir`
     : "Sigue el contrato de HyperFrames de AGENTS.md y usa la salida de `npx hyperframes check` (trae «Fix:» por cada error)";
   const prompt = [
-    `Lee BRIEF.md y crea este video con HyperFrames en este proyecto. ${contract}; el plan de cortes, la música y las transiciones ya están resueltos en el brief, así que ve directo a escribir las escenas.`,
+    `Lee BRIEF.md${fs.existsSync(path.join(project, "DIRECCION.md")) ? " y DIRECCION.md (la dirección creativa de Claude, que dirige este trabajo: síguela salvo que choque con el brief)" : ""} y crea este video con HyperFrames en este proyecto. ${contract}; el plan de cortes, la música y las transiciones ya están resueltos en el brief, así que ve directo a escribir las escenas.`,
     "Trabaja sin hacer preguntas: no hay nadie para responder. Decide tú con el brief.",
     "Cuando `npx hyperframes check` no tenga errores y hayas revisado los snapshots, termina con un resumen de 3 líneas. No renderices: la factory renderiza después.",
   ].join("\n");
-  const claude = await runAgent(prompt, project, update, { model: req.model });
+  const claude = await runAgent(prompt, project, update, { model: roles.worker });
   fs.writeFileSync(path.join(project, "AGENT-RUN.json"), JSON.stringify({ agent: `${agent.provider}:${agent.model}`, ...claude }, null, 2));
   if (!claude.ok) throw fail(`${agent.provider === "codex" ? "ChatGPT (Codex)" : "Claude"} no terminó: ${claude.error ?? "sin detalle"}`, claude);
   return finish(claude);
@@ -179,8 +185,25 @@ export async function generate({ root, req, update }) {
     if (m) try { update({ pct: 82 + (JSON.parse(m[1]).pct ?? 0) * 0.18 }); } catch {}
   });
   if (!fs.existsSync(output)) throw new Error("El render no produjo el MP4");
+  if (roles.orchestrated) await reviewAndFix();
   update({ phase: "Listo", pct: 100, summary: claude.summary });
   return { output, project };
+
+  // Claude mira el resultado; si ve algo grave, Codex corrige (una sola ronda) y se vuelve a renderizar.
+  async function reviewAndFix() {
+    try {
+      step("Claude revisa el resultado", 97);
+      const rv = await reviewVideo({ runClaude, brain: roles.brain, file: output, project, context: `${fmt.label}, ${fmt.w}×${fmt.h}; zonas que tapa la app: ${JSON.stringify(fmt.safe)}`, update });
+      fs.writeFileSync(path.join(project, "REVISION.json"), JSON.stringify(rv ?? { ok: null }, null, 1));
+      if (!rv || rv.ok || !rv.issues.length) { update({ activity: [rv?.ok ? "✅ Claude aprobó el resultado" : "• Claude no pudo revisar: se deja como está"] }); return; }
+      step("Codex corrige lo que vio Claude", 97);
+      const fix = await runCodex(`Un revisor vio estos problemas graves en el video (index.html y compositions/ de este proyecto):\n${rv.issues.map((x) => "- " + x).join("\n")}\nCorrígelos con cambios mínimos, deja \`npx hyperframes check\` sin errores y termina con un resumen de 2 líneas. No renderices.`, project, update, { model: "", pctStep: 0, pctCap: 97 });
+      if (!fix.ok) { update({ activity: ["⚠ Codex no pudo aplicar las correcciones: se deja el video anterior"] }); return; }
+      const tmp = output.replace(/\.mp4$/, ".fix.tmp.mp4");
+      await run(NPX, [...NPX_ARGS, ...HF, "render", "-o", tmp, "--quality", req.quality ?? "looks"], project, () => {});
+      if (fs.existsSync(tmp)) fs.renameSync(tmp, output);
+    } catch (e) { update({ activity: [`⚠ Revisión omitida: ${String(e.message).slice(0, 100)}`] }); }
+  }
   }
 }
 
@@ -276,13 +299,13 @@ function runAgent(prompt, cwd, update, { resume, model } = {}) {
 
 // Codex (ChatGPT) como agente: escribe en la carpeta del proyecto y puede usar internet (hyperframes carga sus librerías).
 // Sin tu configuración personal (servidores MCP, instrucciones propias) y sin guardar la sesión.
-function runCodex(prompt, cwd, update, { model } = {}) {
+export function runCodex(prompt, cwd, update, { model, addDirs, env, effort, timeoutMs, pctStep, pctCap } = {}) {
   return new Promise((resolve) => {
     const args = ["exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true",
       // npx y hyperframes guardan su caché en estas dos carpetas; sin poder escribir ahí, cada comando se vuelve lento o falla
-      "--add-dir", path.join(os.homedir(), ".npm"), "--add-dir", path.join(os.homedir(), ".cache", "hyperframes"),
+      "--add-dir", path.join(os.homedir(), ".npm"), "--add-dir", path.join(os.homedir(), ".cache", "hyperframes"), ...(addDirs ?? []).flatMap((d) => ["--add-dir", d]), ...(effort ? ["-c", `model_reasoning_effort="${effort}"`] : []),
       "--json", "--color", "never", "-C", cwd, ...(model ? ["-m", model] : []), "-"];
-    const child = spawn("codex", args, { cwd, env: { ...process.env, HYPERFRAMES_SKIP_SKILLS: "1" } });
+    const child = spawn("codex", args, { cwd, env: { ...process.env, HYPERFRAMES_SKIP_SKILLS: "1", ...codexEnv(), ...(env ?? {}) } });
     let buf = "", turns = 0, stderr = "", lastText = "", done = false, failed = null, usage = null;
     const activity = [];
     const push = (line) => { activity.push(line); if (activity.length > 12) activity.shift(); update({ activity: [...activity] }); };
@@ -300,7 +323,7 @@ function runCodex(prompt, cwd, update, { model } = {}) {
           const cmd = String(it.command ?? "").replace(/^\/bin\/\w+ -lc\s+/, "").replace(/^['"]|['"]$/g, "");
           const hf = cmd.match(/hyperframes(?:@[\d.]+)?\s+(\w+)/);
           push(hf ? `⚙️ hyperframes ${hf[1]}` : `⚙️ ${cmd.slice(0, 80)}`);
-          update({ pct: Math.min(78, 10 + turns * 1.2) });
+          update({ pct: Math.min(pctCap ?? 78, 10 + turns * (pctStep ?? 1.2)) });
         }
         if (ev.type === "item.completed" && it?.type === "file_change") { push(`✍️ ${(it.changes ?? []).map((c) => path.basename(c.path ?? "")).filter(Boolean).slice(0, 3).join(", ") || "Escribe archivos"}`); }
         if (ev.type === "turn.completed") { done = true; usage = ev.usage ?? null; }
@@ -308,7 +331,7 @@ function runCodex(prompt, cwd, update, { model } = {}) {
       }
     });
     child.stderr.on("data", (d) => (stderr += d));
-    const timer = setTimeout(() => { child.kill(); push("⏱ Se agotó el tiempo (30 min)"); }, CLAUDE_TIMEOUT_MS);
+    const timer = setTimeout(() => { child.kill(); push(`⏱ Se agotó el tiempo (${Math.round((timeoutMs ?? CLAUDE_TIMEOUT_MS) / 60000)} min)`); }, timeoutMs ?? CLAUDE_TIMEOUT_MS);
     child.on("error", (e) => resolve({ ok: false, error: e.code === "ENOENT" ? "no encuentro la herramienta `codex`" : e.message }));
     child.on("close", (code) => {
       clearTimeout(timer);
@@ -711,7 +734,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
   }
   Object.assign(state, { status: "trabajando", pid: process.pid, startedAt: Date.now() }); flush();
   try {
-    const job = state.kind === "clip" ? (a) => Promise.all([import("./clip.mjs"), import("./lyrics.mjs")]).then(([c, l]) => c.makeClip({ ...a, deps: { HF, PLATFORMS, run, makeLyrics: l.makeLyrics, runClaude } })) : state.kind === "film" ? (a) => import("./film.mjs").then((m) => m.makeFilm({ ...a, deps: { runClaude } })) : state.kind === "rerender" ? rerender : state.kind === "lyrics" ? (a) => import("./lyrics.mjs").then((m) => m.makeLyrics({ ...a, deps: { HF, PLATFORMS, run } })) : generate;
+    const job = state.kind === "clip" ? (a) => Promise.all([import("./clip.mjs"), import("./lyrics.mjs")]).then(([c, l]) => c.makeClip({ ...a, deps: { HF, PLATFORMS, run, makeLyrics: l.makeLyrics, runClaude } })) : state.kind === "film" ? (a) => import("./film.mjs").then((m) => m.makeFilm({ ...a, deps: { runClaude, runCodex } })) : state.kind === "rerender" ? rerender : state.kind === "lyrics" ? (a) => import("./lyrics.mjs").then((m) => m.makeLyrics({ ...a, deps: { HF, PLATFORMS, run } })) : generate;
     const { output, project } = await job({ root, req: state.req, update });
     Object.assign(state, { status: "listo", outputs: [path.relative(path.join(root, "output"), output)], project: path.relative(root, project), finishedAt: Date.now() });
     if (state.kind === "film") {

@@ -11,7 +11,7 @@
 //   node factory.mjs ui [--port 4600]             interfaz para elegir qué parte de cada canción usar
 
 import { sfxStatus } from "./sfx.mjs";
-import { aiStatus, loadConfig, saveConfig, parseSpec, specToString, testAi, askJson } from "./ai.mjs";
+import { aiStatus, loadConfig, saveConfig, parseSpec, specToString, testAi, askJson, FACTORY_CODEX_HOME } from "./ai.mjs";
 import { STYLES as SONG_STYLES } from "./synth.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import http from "node:http";
@@ -716,6 +716,8 @@ function ui() {
       const b = await body(req);
       const patch = {};
       if (b.text !== undefined) patch.text = specToString(parseSpec(b.text));
+      if (b.worker === "codex" || b.worker === "claude") patch.worker = b.worker;
+      if (b.codexAccount === "factory") patch.codexHome = FACTORY_CODEX_HOME; else if (b.codexAccount === "default") patch.codexHome = "";
       if (typeof b.geminiKey === "string") patch.geminiKey = b.geminiKey.trim().slice(0, 200);
       if (typeof b.junieKey === "string") patch.junieKey = b.junieKey.trim().slice(0, 300);
       saveConfig(patch);

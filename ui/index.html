@@ -3486,6 +3486,10 @@ async function renderAjustes() {
       <section class="card2"><div class="wz-card-h"><h3>Inteligencia artificial</h3></div>
         <p class="hint" style="margin:0 0 12px">La IA que corrige y traduce los subtítulos y decide la música. Cada una usa tu sesión en su propia herramienta; no hace falta una clave de API (salvo Gemini sin sesión).</p>
         <label class="field">IA por defecto<select id="aiText">${aiOptionsHtml(state.ai?.text)}</select></label>
+        <label class="field" style="margin-top:12px">Quién construye los trabajos pesados<select id="aiWorker"><option value="codex"${state.ai?.worker === "codex" ? " selected" : ""}>Codex (ChatGPT) construye · Claude dirige y revisa</option><option value="claude"${state.ai?.worker === "claude" ? " selected" : ""}>Claude hace todo</option></select></label>
+        <p class="hint" style="margin:6px 0 0">Aplica a «Video con IA» y «Película por guion». Claude escribe la dirección y revisa unos fotogramas al final (llamadas cortas); Codex escribe el código y renderiza, que es lo que más gasta.</p>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="aiCodexOwn"${state.ai?.codexHome ? " checked" : ""} /> Usar otra cuenta de Codex solo para la fábrica</label>
+        <div id="aiCodexHint" class="hint" style="margin:6px 0 0"></div>
         <div class="row" style="margin:10px 0 0"><button class="btn" id="aiTest" type="button">Probar esta IA</button><span class="hint" id="aiTestOut"></span></div>
         <div class="ailist" id="aiList"></div>
         <label class="field" style="margin-top:14px">Clave de Gemini <small>(opcional: si no tienes sesión de Google en la herramienta)</small>
@@ -3514,6 +3518,14 @@ async function renderAjustes() {
     $("b", d).textContent = p.label; $(".hint", d).textContent = p.ready ? `${p.short}: listo` : p.note;
     aiList.append(d);
   }
+  const codexHint = () => {
+    const own = $("#aiCodexOwn").checked, cx = (state.ai?.providers ?? []).find((p) => p.id === "codex"), cmd = `CODEX_HOME=${state.ai?.codexHomeDefault ?? "~/.factory-codex"} codex login`;
+    $("#aiCodexHint").innerHTML = own ? `${cx?.ready ? "✅ Hay una sesión de Codex para la fábrica." : "⚠ Aún no hay sesión en esa cuenta."} Para entrar con otra cuenta, escribe en la barra de este chat de Claude Code (o en una terminal): <code></code> Se abre el navegador, inicias sesión con la cuenta que quieras y listo. Tu Codex normal no se toca.` : "Se usa la misma sesión de Codex que tienes en tu terminal.";
+    if (own) $("#aiCodexHint code").textContent = cmd;
+  };
+  $("#aiWorker").onchange = async () => { try { const r = await api("/api/ai/config", { worker: $("#aiWorker").value }); state.ai = r.ai; toast($("#aiWorker").value === "codex" ? "Codex construye; Claude dirige y revisa" : "Claude hace todo"); } catch (e) { toast(e.message, true); } };
+  $("#aiCodexOwn").onchange = async () => { try { const r = await api("/api/ai/config", { codexAccount: $("#aiCodexOwn").checked ? "factory" : "default" }); state.ai = r.ai; codexHint(); } catch (e) { toast(e.message, true); } };
+  codexHint();
   $("#aiText").onchange = async () => { try { const r = await api("/api/ai/config", { text: $("#aiText").value }); state.ai = r.ai; toast("IA por defecto guardada"); } catch (e) { toast(e.message, true); } };
   $("#aiTest").onclick = async () => {
     const out = $("#aiTestOut"), btn = $("#aiTest"); btn.disabled = true; out.textContent = "Probando…";
