@@ -1542,6 +1542,7 @@ function renderVideoDetail(box, v, opts = {}) {
   const a = document.createElement("a"); a.className = "btn primary"; a.href = videoUrl(v); a.download = `${v.name}.mp4`; a.textContent = "Descargar MP4"; acts.append(a);
   const mk = (label, fn) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = label; b.onclick = fn; acts.append(b); return b; };
   if (v.client) mk("♪ Subtitular", () => lyricsDialog(v.client, v.path, { fromOutput: true, url: videoUrl(v), label: v.name }));
+  mk("✂ Recortar", () => trimPanel(box, v, video)).title = "Quita segundos del inicio o del final; se guarda como una copia";
   mk("🎵 Poner canción", () => songDialog(v)).title = "Une una canción descargada a este video y lo guarda como un video nuevo (el original no se toca)";
   mk("📤 Enviar a TikTok", () => tiktokDialog(v)).title = "Lo sube como borrador a la bandeja de tu app de TikTok, ahora o a la hora que elijas";
   mk("🗑 Eliminar", () => confirmDelete([v], afterDelete)).classList.add("danger");
@@ -3081,9 +3082,13 @@ async function renderClip() {
       <div class="row" style="margin-bottom:12px"><label class="field" style="flex:1;min-width:260px">Motor visual<select id="clEng"><option value="motion">Motion graphics: neón, formas y efectos (rápido, ~minutos)</option><option value="lemo">Lemo-Opuscar: escenarios de cine hechos por la IA (lento)</option></select></label></div>
       <div id="clLemo" hidden class="card2" style="margin:0 0 12px;padding:12px">
         <p class="hint" style="margin:0 0 10px">La IA dirige <b>escenarios</b> que cuentan la letra (un lugar o mundo por tramo), con los cortes en los beats y <b>sin texto</b>; después se pone encima la letra oficial sincronizada. Tarda <b>de 30 a 90 minutos</b> y gasta bastante de tu plan de Claude (menos con Sonnet y esfuerzo medio). Prueba antes con un fragmento corto (20–30 s).</p>
-        <div class="row"><label class="field" style="flex:2;min-width:240px">Estilo de Lemo<select id="clFStyle"></select></label>
-          <label class="field">Esfuerzo de la IA<select id="clEffort"><option value="medium">Medio (recomendado)</option><option value="high">Alto (más lento y caro)</option></select></label></div>
-        <p class="hint" id="clFLine" style="margin:8px 0 0"></p>
+        <span class="mk-lbl" style="margin-top:0">Estilo de Lemo</span>
+        <input type="hidden" id="clFStyle" />
+        <div class="lm-sel" id="clFSel"><div class="lm-img"></div><div><b id="clFName">Elige un estilo</b><small id="clFLine"></small></div></div>
+        <div class="lm-tools"><input id="clFSearch" type="search" placeholder="Buscar estilo (en español o inglés): acuarela, neón, anime, mapa, tiza…" autocomplete="off" /><span class="hint" id="clFCount"></span></div>
+        <div class="row" id="clFCats" style="gap:6px;flex-wrap:wrap;margin:8px 0 0"></div>
+        <div class="gu-grid lm-grid" id="clFGrid"><p class="hint">Cargando estilos…</p></div>
+        <label class="field" style="margin-top:12px;max-width:320px">Esfuerzo de la IA<select id="clEffort"><option value="medium">Medio (recomendado)</option><option value="high">Alto (más lento y caro)</option></select></label>
         <label class="field" style="margin-top:8px">Idea o ambiente <span class="hint">(opcional)</span><input id="clTheme" placeholder="Ej.: un viaje nocturno por la ciudad, colores cálidos" /></label></div>
       <div class="row"><label class="field">Cliente<select id="clClient">${state.clients.map((c) => `<option${c === state.client ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
         <label class="field">Nombre<input id="clName" placeholder="mi-videoclip" /></label>
@@ -3106,10 +3111,29 @@ async function renderClip() {
     try {
       const d = await api("/api/film/styles"); fstyles = d.styles.filter((x) => !x.needsImages);
       if (!d.status.ready) { $("#clFLine").textContent = "⚠ " + (d.status.hint ?? "Lemo-Opuscar no está listo"); }
-      const cats = [...new Set(fstyles.map((x) => x.category))];
-      $("#clFStyle").innerHTML = cats.map((c) => `<optgroup label="${esc(c)}">${fstyles.filter((x) => x.category === c).map((x) => `<option value="${esc(x.slug)}">${esc(x.name)}${x.film ? " · " + esc(x.film) : ""}</option>`).join("")}</optgroup>`).join("");
-      const show = () => { const x = fstyles.find((y) => y.slug === $("#clFStyle").value); $("#clFLine").textContent = x?.line ?? ""; };
-      $("#clFStyle").onchange = show; show();
+      const cats = ["", ...new Set(fstyles.map((x) => x.category))];
+      let cat = "", q = "", cur = "";
+      const ES = { acuarela: "watercolor", neon: "neon", mapa: "map", mapas: "map", papel: "paper", madera: "woodcut", pintura: "painting oil impasto", dibujo: "drawing sketch pencil", lapiz: "pencil", tiza: "chalkboard", pizarra: "chalkboard whiteboard", anime: "anime cel", dibujos: "cartoon", animados: "cartoon", caricatura: "cartoon", retro: "vintage 1920s 80s", antiguo: "vintage 1920s", viejo: "vintage silent", cine: "film", pelicula: "film", mudo: "silent", noticias: "news", noticiero: "news", juego: "game pixel", juegos: "game pixel", pixeles: "pixel", datos: "data", grafico: "chart graph data", tinta: "ink", vidrio: "glass stained", cristal: "glass", juguete: "toy brick", ladrillos: "brick", miniatura: "miniature tilt-shift", isometrico: "isometric", plano: "blueprint", planos: "blueprint", circuito: "circuit", termico: "thermal", sombras: "shadow silhouette", sombra: "shadow silhouette", grabado: "engraving woodcut", cartel: "poster", futurista: "hologram hud sci-fi", ciudad: "city", fuego: "firefly", luz: "light", luces: "light neon", linea: "line", lineas: "lines", collage: "collage", oscuro: "dark", crayon: "crayon", color: "colored" };
+      const cname = { "3D & Miniature": "3D y miniatura", Cartoons: "Dibujos animados", "Data & Maps": "Datos y mapas", "Edit & Documentary": "Edición y documental", "Film & Tape": "Cine y cinta", Games: "Juegos", "Graphic & Type": "Gráfico y tipografía", "Instruments & Evidence": "Instrumentos", "Light & Lines": "Luz y líneas", "Line Diagrams": "Diagramas", "Painting & Illustration": "Pintura e ilustración", "Print & Printmaking": "Grabado e impresión", "Screens & Interfaces": "Pantallas", "Sketch & Board": "Boceto y pizarra", "Traditional Crafts": "Artesanía" };
+      const poster = (x) => `/api/film/poster?slug=${enc(x.slug)}`;
+      const sel = (x) => { cur = x.slug; $("#clFStyle").value = x.slug; $("#clFName").textContent = x.name + (x.film ? " · " + x.film : ""); $("#clFLine").textContent = x.line ?? "";
+        const im = $("#clFSel .lm-img"); im.innerHTML = x.hasPoster ? `<img alt="" src="${poster(x)}">` : ""; $$("#clFGrid .gu-card").forEach((c) => c.classList.toggle("on", c.dataset.slug === cur)); };
+      const draw = () => {
+        $$("#clFCats .pillbtn").forEach((b) => b.classList.toggle("on", b.dataset.c === cat));
+        const norm = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        const terms = norm(q).split(/\s+/).filter(Boolean).map((t) => [t, ...(ES[t] ?? "").split(" ")].filter(Boolean));
+        const list = fstyles.filter((x) => { if (cat && x.category !== cat) return false; const hay = norm([x.name, x.film, x.line, x.category, x.slug].join(" ")); return terms.every((alts) => alts.some((a) => hay.includes(a))); });
+        $("#clFCount").textContent = `${list.length} de ${fstyles.length}`;
+        const grid = $("#clFGrid"); grid.innerHTML = list.length ? "" : '<p class="hint">Ningún estilo coincide.</p>';
+        for (const x of list) {
+          const c = document.createElement("button"); c.type = "button"; c.dataset.slug = x.slug; c.className = "gu-card" + (x.slug === cur ? " on" : ""); c.innerHTML = '<div class="gu-img"></div><b></b><small></small>';
+          if (x.hasPoster) { const im = document.createElement("img"); im.loading = "lazy"; im.alt = ""; im.src = poster(x); $(".gu-img", c).append(im); }
+          $("b", c).textContent = x.name; $("small", c).textContent = x.line ?? ""; c.onclick = () => sel(x); grid.append(c);
+        }
+      };
+      $("#clFCats").innerHTML = ""; for (const c of cats) { const b = document.createElement("button"); b.type = "button"; b.className = "pillbtn"; b.dataset.c = c; b.textContent = c ? (cname[c] ?? c) : "Todos"; b.onclick = () => { cat = c; draw(); }; $("#clFCats").append(b); }
+      $("#clFSearch").oninput = () => { q = $("#clFSearch").value.trim(); draw(); };
+      draw(); sel(fstyles.find((x) => x.slug === "watercolor") ?? fstyles[0]);
     } catch (e) { $("#clFLine").textContent = "⚠ " + e.message; }
   };
   $("#clSpots").onclick = () => showHotspots($("#clSpotsBox"), $("#clSpots"), $("#clTrack").value, Number($("#clDur").value) || 30, (t) => { $("#clStart").value = Math.round(t); $("#clStart").dispatchEvent(new Event("input")); });
