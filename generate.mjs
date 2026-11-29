@@ -70,7 +70,9 @@ export async function generate({ root, req, update }) {
 
   // 1 · Proyecto HyperFrames limpio
   step("Preparando el proyecto", 2);
-  fs.rmSync(project, { recursive: true, force: true });
+  // En Windows no se borra lo que otro proceso tiene abierto (ver lyrics.mjs): reintentos nativos y error claro.
+  try { fs.rmSync(project, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); }
+  catch (e) { throw new Error(`No pude limpiar la carpeta del proyecto (${e.code}): algún programa tiene abierto un archivo de ${path.relative(root, project)}. Cierra reproductores o previews de ese video; si el render anterior se cortó, cierra en el Administrador de tareas los procesos ffmpeg / chrome-headless-shell que hayan quedado, y vuelve a intentarlo.`); }
   fs.mkdirSync(path.dirname(project), { recursive: true });
   await run(NPX, [...NPX_ARGS, ...HF, "init", req.name, "--example", "blank", "--resolution", fmt.resolution, "--non-interactive", "--skip-skills", "--skill=hyperframes"], path.dirname(project));
   if (!fs.existsSync(path.join(project, "index.html"))) throw new Error("hyperframes init no creó el proyecto");
@@ -674,7 +676,24 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
   const root = path.dirname(path.dirname(runFile));
   const state = JSON.parse(fs.readFileSync(runFile, "utf8"));
   let pending = null;
-  const save = () => { pending = null; state.updatedAt = Date.now(); fs.writeFileSync(runFile + ".tmp", JSON.stringify(state, null, 1)); fs.renameSync(runFile + ".tmp", runFile); };
+  // En Windows el rename falla (EPERM/EBUSY) si la interfaz o el antivirus tienen abierto el .json justo en ese
+  // instante. Se reintenta unos ms y, si sigue bloqueado, se escribe directo. Guardar el estado nunca debe
+  // tumbar la generación: un error aquí, dentro de un setTimeout, mataba el proceso a mitad del render.
+  const nap = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  const save = () => {
+    pending = null; state.updatedAt = Date.now();
+    const data = JSON.stringify(state, null, 1), tmp = runFile + ".tmp";
+    try {
+      fs.writeFileSync(tmp, data);
+      for (let i = 0; ; i++) {
+        try { fs.renameSync(tmp, runFile); return; }
+        catch (e) { if (i >= 5 || !["EPERM", "EBUSY", "EACCES"].includes(e.code)) throw e; nap(20 * (i + 1)); }
+      }
+    } catch {
+      try { fs.writeFileSync(runFile, data); } catch {}
+      try { fs.rmSync(tmp, { force: true }); } catch {}
+    }
+  };
   const update = (patch) => { Object.assign(state, patch); pending ??= setTimeout(save, 400); };
   const flush = () => { clearTimeout(pending); save(); };
 
@@ -692,15 +711,15 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
   }
   Object.assign(state, { status: "trabajando", pid: process.pid, startedAt: Date.now() }); flush();
   try {
-    const job = state.kind === "film" ? (a) => import("./film.mjs").then((m) => m.makeFilm({ ...a, deps: { runClaude } })) : state.kind === "rerender" ? rerender : state.kind === "lyrics" ? (a) => import("./lyrics.mjs").then((m) => m.makeLyrics({ ...a, deps: { HF, PLATFORMS, run } })) : generate;
+    const job = state.kind === "clip" ? (a) => Promise.all([import("./clip.mjs"), import("./lyrics.mjs")]).then(([c, l]) => c.makeClip({ ...a, deps: { HF, PLATFORMS, run, makeLyrics: l.makeLyrics, runClaude } })) : state.kind === "film" ? (a) => import("./film.mjs").then((m) => m.makeFilm({ ...a, deps: { runClaude } })) : state.kind === "rerender" ? rerender : state.kind === "lyrics" ? (a) => import("./lyrics.mjs").then((m) => m.makeLyrics({ ...a, deps: { HF, PLATFORMS, run } })) : generate;
     const { output, project } = await job({ root, req: state.req, update });
     Object.assign(state, { status: "listo", outputs: [path.relative(path.join(root, "output"), output)], project: path.relative(root, project), finishedAt: Date.now() });
     if (state.kind === "film") {
       const r = state.req;
       fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, kind: "pelicula", style: r.style, styleName: r.styleName, language: r.language, model: r.model, project: path.relative(root, project), createdAt: Date.now() }, null, 1));
-    } else if (state.kind === "lyrics") {
+    } else if (state.kind === "lyrics" || state.kind === "clip") {
       const r = state.req;
-      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, format: r.format, kind: "letra", track: { title: r.title ?? r.name }, duration: r.duration, project: path.relative(root, project), createdAt: Date.now() }, null, 1));
+      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, format: r.format, kind: "letra", track: r.music ? { id: r.music.id, artist: r.music.artist, title: r.music.title } : { title: r.title ?? r.name }, ...(r.music ? { start: r.music.from } : {}), duration: r.duration, project: path.relative(root, project), createdAt: Date.now() }, null, 1));
     } else if (state.kind !== "rerender") {
       // Datos junto al MP4: con qué canción, qué fragmento y para qué red se hizo (la galería los usa).
       const r = state.req;

@@ -220,11 +220,19 @@ function ui() {
       const file = fromOutput ? path.resolve(OUTPUT, source) : path.resolve(MEDIA, client, source);
       if (!file.startsWith((fromOutput ? OUTPUT : path.join(MEDIA, client)) + path.sep) || !fs.existsSync(file)) return json(res, { error: "no encuentro ese video" }, 400);
       const name = slug(b.name || `letra-${path.basename(source, path.extname(source))}`).slice(0, 50) || "letra";
+      // Canción de la biblioteca en lugar del audio del video: es la que suena y la que se subtitula.
+      let music = null;
+      if (b.track) {
+        const id = String(b.track), tf = findTrack(id);
+        if (!tf) return json(res, { error: "esa canción ya no está en tu biblioteca (music/)" }, 400);
+        const info = musicLibrary()[id] ?? {};
+        music = { id, file: tf, from: Math.max(0, Number(b.trackFrom) || 0), artist: info.artist ?? null, title: info.title ?? id };
+      }
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "lyrics", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, source, fromOutput, font: LYRIC_FONTS.includes(b.font) ? b.font : null, position: LYRIC_POSITIONS[b.position] ? b.position : "bottom", title: String(b.title ?? name).slice(0, 80), format: PLATFORMS[b.format] ? b.format : "instagram-reels", show: ["both", "es", "en"].includes(b.show) ? b.show : "both",
                language: ["auto", "es", "en"].includes(b.language) ? b.language : "auto", style: LYRIC_STYLES[b.style] ? b.style : "karaoke",
-               accent: /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : null, from: Math.max(0, Number(b.from) || 0), duration: Number(b.duration) || null, full: !!b.full,
+               accent: /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : null, from: Math.max(0, Number(b.from) || 0), duration: Number(b.duration) || null, full: !!b.full, music,
                model: specToString(parseSpec(b.model)), quality: ["draft", "looks", "delivery"].includes(b.quality) ? b.quality : "looks" },
       };
       startRun(g);
@@ -682,7 +690,7 @@ function ui() {
       const name = slug(b.name || path.basename(track, path.extname(track))).slice(0, 50) || "cancion";
       const dir = path.join(ROOT, "films", client, name);
       try {
-        json(res, { ...(await songScript({ file: track, start: b.start, duration: b.duration, projectDir: dir, language: b.language === "en" ? "en" : "es", brand: String(b.brand ?? "").slice(0, 80), topic: String(b.topic ?? "").slice(0, 300), model: b.model })), name });
+        json(res, { ...(await songScript({ file: track, start: b.start, duration: b.duration, projectDir: dir, language: b.language === "en" ? "en" : "es", brand: String(b.brand ?? "").slice(0, 80), topic: String(b.topic ?? "").slice(0, 300), model: "codex:" })), name });
       } catch (e) { json(res, { error: e.message }, 500); }
     },
     "POST /api/film": async (req, res) => {
@@ -699,7 +707,7 @@ function ui() {
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "film", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, style: style.slug, styleName: style.name, script, language: b.language === "en" ? "en" : "es", vertical: b.vertical !== false,
-               seconds: Math.min(120, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, voice: b.song ? false : b.voice !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
+               seconds: Math.min(120, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, voice: b.song || b.mute ? false : b.voice !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
       };
       startRun(g);
       json(res, { id: g.id });
@@ -778,6 +786,42 @@ function ui() {
     },
     // Abre el proyecto del video en el Studio de HyperFrames (editor visual con línea de tiempo).
     // Quitar videos que no sirven: se mueven a la papelera de macOS (se pueden recuperar), no se borran para siempre.
+    // Pone una canción de la biblioteca a un video ya hecho y lo guarda como un video NUEVO al lado del original.
+    // La imagen se copia sin recodificar (tarda segundos); el audio se normaliza a -14 LUFS con fundidos.
+    "POST /api/videos/music": async (req, res) => {
+      const b = await body(req);
+      const src = path.resolve(OUTPUT, String(b.path ?? ""));
+      if (!src.startsWith(OUTPUT + path.sep) || !src.toLowerCase().endsWith(".mp4") || !fs.existsSync(src)) return json(res, { error: "no encuentro ese video" }, 400);
+      const id = String(b.track ?? ""), song = findTrack(id);
+      if (!song) return json(res, { error: "elige una canción de tu biblioteca" }, 400);
+      const info = musicLibrary()[id] ?? {};
+      const vdur = videoInfo(src).duration;
+      if (!vdur) return json(res, { error: "no pude leer la duración del video" }, 500);
+      const from = Math.max(0, Number(b.trackFrom) || 0);
+      const sdur = probeDuration(song);
+      if (sdur && from > sdur - 1) return json(res, { error: "la canción termina antes de ese segundo: elige un inicio más temprano" }, 400);
+      // ¿El video original tiene audio? (para mezclarlo por debajo si se pide)
+      const hasAudio = spawnSync("ffprobe", ["-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", src], { encoding: "utf8" }).stdout?.trim();
+      const keep = !!b.keepOriginal && !!hasAudio;
+      const D = vdur.toFixed(3), fadeOut = Math.max(0, vdur - 1).toFixed(3);
+      // La canción dura lo que el video; si se acaba antes, se rellena con silencio (el video nunca se corta).
+      const songChain = `[1:a]atrim=0:${D},asetpts=PTS-STARTPTS,${LOUDNESS},afade=t=in:d=0.3,afade=t=out:st=${fadeOut}:d=1,apad=whole_dur=${D}`;
+      const graph = keep ? `${songChain}[m];[0:a]volume=0.25,apad=whole_dur=${D}[o];[m][o]amix=inputs=2:duration=first:normalize=0[a]` : `${songChain}[a]`;
+      // Nombre nuevo al lado del original, sin pisar nada.
+      const base = `${path.basename(src, ".mp4")}-${slug(info.title ?? id).slice(0, 30) || "cancion"}`;
+      let out = path.join(path.dirname(src), `${base}.mp4`);
+      for (let n = 2; fs.existsSync(out); n++) out = path.join(path.dirname(src), `${base}-${n}.mp4`);
+      const r = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", src, "-ss", String(from), "-i", song, "-filter_complex", graph,
+        "-map", "0:v:0", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", D, "-movflags", "+faststart", out], { encoding: "utf8" });
+      if (r.status !== 0 || !fs.existsSync(out)) { fs.rmSync(out, { force: true }); return json(res, { error: `ffmpeg no pudo unirlos: ${(r.stderr || r.error?.message || "").trim().split("\n").pop()}` }, 500); }
+      // Metadatos: los del original + la canción. Sin «project»: re-renderizar el proyecto volvería al audio de antes.
+      let meta = {};
+      try { meta = JSON.parse(fs.readFileSync(src.replace(/\.mp4$/, ".json"), "utf8")); } catch {}
+      const { project: _p, ...rest } = meta;
+      fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ ...rest, name: path.basename(out, ".mp4"), track: { id, artist: info.artist ?? null, title: info.title ?? id }, start: from,
+        experimental: !!info.experimental, source: path.relative(OUTPUT, src).split(path.sep).join("/"), keepOriginal: keep, createdAt: Date.now() }, null, 1));
+      json(res, { ok: true, path: path.relative(OUTPUT, out).split(path.sep).join("/") });
+    },
     "POST /api/videos/delete": async (req, res) => {
       const { paths, project } = await body(req);
       if (!Array.isArray(paths) || !paths.length) return json(res, { error: "elige al menos un video" }, 400);

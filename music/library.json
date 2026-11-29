@@ -191,5 +191,14 @@
       },
       "for": "prueba-web2"
     }
+  },
+  "spandau-ballet-true-2003-remaster": {
+    "artist": "Spandau Ballet",
+    "title": "True (2003 Remaster)",
+    "hook": 0,
+    "source": "spotdl (yt-dlp)",
+    "youtube": "ITX-SEsyGRg",
+    "license": "ninguna — solo experimental",
+    "experimental": true
   }
 }

@@ -1,6 +1,9 @@
-// Publicación en TikTok como BORRADOR: el reel llega a la bandeja de la app de TikTok y ahí lo terminas de publicar.
+// Publicación en TikTok. Dos modos, según el permiso que dio la cuenta al vincularse:
+//   - Direct Post (permiso video.publish): se publica directo en el perfil. Mientras la app no pase la auditoría
+//     de Direct Post, TikTok solo acepta publicar en privado («Solo yo»); luego se cambia a público desde la app.
+//   - Bandeja (permiso video.upload): el reel llega como borrador a la bandeja de TikTok y ahí lo terminas de publicar.
 //
-// Usa la Content Posting API (endpoint de subida a la bandeja, permiso video.upload) con Login Kit para Desktop:
+// Usa la Content Posting API con Login Kit para Desktop:
 //   - OAuth 2 con PKCE (S256, en hexadecimal como pide TikTok) y redirección a http://localhost:<puerto>/api/tiktok/callback/
 //   - el access token dura 24 h y se renueva solo con el refresh token (dura 1 año)
 //   - el video se sube por partes con PUT a la upload_url que devuelve TikTok
@@ -17,7 +20,7 @@ import path from "node:path";
 
 const AUTH_URL = "https://www.tiktok.com/v2/auth/authorize/";
 const API = "https://open.tiktokapis.com/v2";
-const SCOPES = ["user.info.basic", "video.upload"];
+const SCOPES = ["user.info.basic", "video.upload", "video.publish"];
 const MB = 1024 * 1024;
 const TICK_MS = 20000;
 const POLL_MS = 5000;
@@ -59,8 +62,11 @@ export function createTikTok({ dir, outputDir, redirectUri }) {
       linked, user: linked ? a.user ?? null : null,
       expired: !!a.token?.refreshToken && !linked,
       grantedScopes: linked ? a.token.scope ?? "" : "",
+      direct: linked && canDirect(a),
     };
   }
+
+  const canDirect = (a = loadApp()) => String(a.token?.scope ?? "").split(",").includes("video.publish");
 
   function configure({ clientKey, clientSecret }) {
     const key = String(clientKey ?? "").trim(), secret = String(clientSecret ?? "").trim();
@@ -164,7 +170,7 @@ export function createTikTok({ dir, outputDir, redirectUri }) {
       body: JSON.stringify(payload), signal: AbortSignal.timeout(30000),
     });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok || (j.error?.code && j.error.code !== "ok")) throw new Error(explain(j.error?.code, j.error?.message || `HTTP ${res.status}`));
+    if (!res.ok || (j.error?.code && j.error.code !== "ok")) throw Object.assign(new Error(explain(j.error?.code, j.error?.message || `HTTP ${res.status}`)), { code: j.error?.code });
     return j.data ?? {};
   }
 
@@ -173,7 +179,11 @@ export function createTikTok({ dir, outputDir, redirectUri }) {
       spam_risk_too_many_pending_share: "Tienes demasiados borradores pendientes en TikTok: publica o descarta alguno desde la app y reintenta.",
       spam_risk_too_many_posts: "TikTok limitó los envíos de hoy para esta cuenta. Reintenta más tarde.",
       access_token_invalid: "La sesión con TikTok no es válida: vuelve a vincular la cuenta.",
-      scope_not_authorized: "Falta el permiso video.upload: vuelve a vincular y acepta todos los permisos.",
+      scope_not_authorized: "Falta un permiso (video.upload o video.publish): vuelve a vincular y acepta todos los permisos.",
+      // Ojo: se refiere a la CUENTA, no al video. Sin auditoría, además de publicar en «Solo yo», la cuenta tiene que ser privada.
+      unaudited_client_can_only_post_to_private_accounts: "Mientras TikTok no audite la app, solo deja publicar en cuentas privadas: en la app de TikTok ve a Perfil → ☰ → Ajustes y privacidad → Privacidad y activa «Cuenta privada», y reintenta. Cuando la app pase la auditoría podrás volver a hacerla pública.",
+      privacy_level_option_mismatch: "La privacidad elegida no está entre las que TikTok permite a esta cuenta.",
+      reached_active_user_cap: "La app llegó al límite diario de cuentas que pueden publicar. Reintenta mañana.",
       url_ownership_unverified: "TikTok pide verificar el dominio (solo aplica a subidas por URL).",
     })[code] ?? `${msg}${code ? ` (${code})` : ""}`;
   }
@@ -191,6 +201,19 @@ export function createTikTok({ dir, outputDir, redirectUri }) {
     return file;
   }
 
+  // Con video.publish: Direct Post. TikTok exige consultar antes qué privacidades admite la cuenta; sin auditoría
+  // solo acepta SELF_ONLY, así que se usa esa siempre que esté (y si no, la primera que ofrezca).
+  async function directPostInfo(item) {
+    const c = await api("/post/publish/creator_info/query/", {});
+    const opts = c.privacy_level_options ?? [];
+    if (!opts.length) throw new Error("TikTok no ofreció ninguna opción de privacidad para esta cuenta");
+    return {
+      title: String(item.caption ?? "").slice(0, 2200),
+      privacy_level: opts.includes("SELF_ONLY") ? "SELF_ONLY" : opts[0],
+      disable_comment: !!c.comment_disabled, disable_duet: !!c.duet_disabled, disable_stitch: !!c.stitch_disabled,
+    };
+  }
+
   async function sendToInbox(item) {
     const file = videoFile(item.video);
     if (!fs.existsSync(file)) throw new Error("El video ya no existe en output/ (¿lo eliminaste?)");
@@ -199,7 +222,17 @@ export function createTikTok({ dir, outputDir, redirectUri }) {
     const { chunkSize, count } = chunking(size);
 
     patchItem(item.id, { status: "subiendo", pct: 0, error: null });
-    const init = await api("/post/publish/inbox/video/init/", { source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: chunkSize, total_chunk_count: count } });
+    const source_info = { source: "FILE_UPLOAD", video_size: size, chunk_size: chunkSize, total_chunk_count: count };
+    // Direct Post si la cuenta dio video.publish; si TikTok lo rechaza porque la app aún no está auditada (exige
+    // cuenta privada) o falta el permiso, se manda a la bandeja como siempre, en vez de dejar el envío en «falló».
+    const FALLBACK = ["unaudited_client_can_only_post_to_private_accounts", "scope_not_authorized", "privacy_level_option_mismatch"];
+    let direct = canDirect(), post_info = null, init = null;
+    if (direct) {
+      try { post_info = await directPostInfo(item); init = await api("/post/publish/video/init/", { post_info, source_info }); }
+      catch (e) { if (!FALLBACK.includes(e.code)) throw e; direct = false; post_info = null; }
+    }
+    init ??= await api("/post/publish/inbox/video/init/", { source_info });
+    patchItem(item.id, { mode: direct ? "directo" : "bandeja", privacy: post_info?.privacy_level ?? null });
     if (!init.upload_url || !init.publish_id) throw new Error("TikTok no devolvió dónde subir el video");
     patchItem(item.id, { publishId: init.publish_id });
 
@@ -223,12 +256,13 @@ export function createTikTok({ dir, outputDir, redirectUri }) {
     for (let i = 0; i < POLL_MAX; i++) {
       await sleep(POLL_MS);
       const s = await api("/post/publish/status/fetch/", { publish_id: init.publish_id });
-      if (s.status === "SEND_TO_USER_INBOX" || s.status === "PUBLISH_COMPLETE") {
-        return patchItem(item.id, { status: s.status === "PUBLISH_COMPLETE" ? "publicado" : "en tu bandeja", doneAt: Date.now() });
+      // En Direct Post se espera a PUBLISH_COMPLETE; SEND_TO_USER_INBOX solo aplica al modo bandeja.
+      if (s.status === "PUBLISH_COMPLETE" || (!direct && s.status === "SEND_TO_USER_INBOX")) {
+        return patchItem(item.id, { status: s.status === "PUBLISH_COMPLETE" ? "publicado" : "en tu bandeja", doneAt: Date.now(), postId: s.publicaly_available_post_id?.[0] ?? null });
       }
       if (s.status === "FAILED") throw new Error(`TikTok no pudo procesar el video: ${s.fail_reason || "motivo desconocido"}`);
     }
-    throw new Error("TikTok tarda demasiado en procesar el video. Revisa la bandeja de la app; si no aparece, reintenta.");
+    throw new Error(direct ? "TikTok tarda demasiado en publicar el video. Mira tu perfil antes de reintentar." : "TikTok tarda demasiado en procesar el video. Revisa la bandeja de la app; si no aparece, reintenta.");
   }
 
   // ---------- cola ----------

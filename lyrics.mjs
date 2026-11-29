@@ -9,6 +9,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { askJson } from "./ai.mjs";
 import { hasBin, NPX, NPX_ARGS } from "./bin.mjs";
 
@@ -18,9 +19,11 @@ export const LYRIC_STYLES = {
   neon: "Neón: cada palabra se enciende con brillo al cantarse",
   slam: "Golpe: las palabras caen con fuerza, en mayúsculas",
   glitch: "Glitch: aparece con separación RGB y tiembla al ritmo",
+  cristal: "Cristal líquido (Viegas): tarjeta de vidrio con rebote; las palabras aparecen al cantarse y la clave sale grande en dorado",
+  impacto: "Impacto (Viegas): sin caja, palabras que se enfocan al cantarse y la palabra clave gigante en Anton dorado",
   dynamic: "Dinámico: cada frase cambia de efecto, lugar, tamaño y color según el ritmo y la energía",
 };
-const DEFAULT_ACCENT = { dynamic: "#FFD21F", karaoke: "#FFD21F", pop: "#FF3D71", neon: "#19F0FF", slam: "#FF4D2E", glitch: "#00FFC8" };
+const DEFAULT_ACCENT = { cristal: "#A855F7", impacto: "#F2C84B", dynamic: "#FFD21F", karaoke: "#FFD21F", pop: "#FF3D71", neon: "#19F0FF", slam: "#FF4D2E", glitch: "#00FFC8" };
 
 const LINES_SCHEMA = {
   type: "object", additionalProperties: false, required: ["lang", "lines"],
@@ -51,6 +54,18 @@ export function parakeetInstalled() {
   try { return fs.readdirSync(dir).length > 0; } catch { return false; }
 }
 
+// faster-whisper (venv de Lemo-Opuscar): tiempos por palabra más finos que whisper.cpp. Devuelve null si no está instalado.
+export function fasterWords({ file, language, prompt }) {
+  const py = path.join(path.dirname(fileURLToPath(import.meta.url)), "vendor", "lemo-opuscar", ".venv", "bin", "python");
+  if (!fs.existsSync(py)) return null;
+  const r = spawnSync(py, [path.join(path.dirname(fileURLToPath(import.meta.url)), "fwords.py"), file, language || "auto", prompt || ""], { encoding: "utf8", maxBuffer: 1 << 26, timeout: 600000 });
+  if (r.status !== 0) return null;
+  try {
+    const arr = JSON.parse(r.stdout.slice(r.stdout.indexOf("[")));
+    return arr.map(([text, start, end]) => ({ text, start, end: Math.max(end, start + 0.05) })).filter((w) => /[\p{L}\p{N}]/u.test(w.text));
+  } catch { return null; }
+}
+
 // Whisper directo, una palabra por segmento (-ml 1 -sow). Es mucho más preciso que el reparto uniforme de
 // `hyperframes transcribe`, sobre todo con una intro antes de la voz. Límite conocido: en los primeros segundos
 // del audio (y con música densa) Whisper puede estirar los tiempos; Parakeet es más fiable (ver README).
@@ -61,16 +76,24 @@ export function whisperWords({ project, model, language }) {
   if (!bin || !fs.existsSync(modelFile)) return null;
   const wav = path.join(project, "assets", "audio16k.wav"), base = path.join(project, "assets", "whisper");
   spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(project, "assets", "audio.m4a"), "-ac", "1", "-ar", "16000", wav]);
-  const r = spawnSync(bin, ["-m", modelFile, "-f", wav, "-l", language, "-ml", "1", "-sow", "-ojf", "-of", base], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const pass = (extra) => {
+    const r = spawnSync(bin, ["-m", modelFile, "-f", wav, "-l", language, "-ml", "1", "-sow", ...extra, "-ojf", "-of", base], { encoding: "utf8", maxBuffer: 1 << 26 });
+    if (r.status !== 0 || !fs.existsSync(base + ".json")) return null;
+    const out = [];
+    for (const seg of JSON.parse(fs.readFileSync(base + ".json", "utf8")).transcription ?? []) {
+      const text = String(seg.text ?? "").trim();
+      if (!text || /[\[\]()♪♫*]/.test(text) || !/[\p{L}\p{N}]/u.test(text)) continue;
+      const start = seg.offsets.from / 1000, end = Math.max(seg.offsets.to / 1000, start + 0.05);
+      out.push({ text, start, end });
+    }
+    return out;
+  };
+  // Con música, Whisper a veces escribe «(upbeat music)» / «[Music]» y deja de transcribir la ventana entera aunque
+  // haya voz. Si casi no sale letra, se repite suprimiendo esos tokens (-sns): saca la voz, aunque con algo menos de
+  // precisión, por eso no es la pasada por defecto.
+  let out = pass([]);
+  if (out && out.length < 3) out = pass(["-sns"]) ?? out;
   fs.rmSync(wav, { force: true });
-  if (r.status !== 0 || !fs.existsSync(base + ".json")) return null;
-  const out = [];
-  for (const seg of JSON.parse(fs.readFileSync(base + ".json", "utf8")).transcription ?? []) {
-    const text = String(seg.text ?? "").trim();
-    if (!text || /[\[\]()♪♫*]/.test(text) || !/[\p{L}\p{N}]/u.test(text)) continue;
-    const start = seg.offsets.from / 1000, end = Math.max(seg.offsets.to / 1000, start + 0.05);
-    out.push({ text, start, end });
-  }
   return out;
 }
 
@@ -85,7 +108,9 @@ export function buildLines(words, spec, main, sub, duration) {
     const limit = next ? words[next.from].start - 0.04 : duration;
     const t1 = Math.min(Math.max(wEnd + 0.35, t0 + 0.6), limit, duration);
     if (t1 - t0 < 0.3) continue;
-    const text = String(l[main] ?? "").trim();
+    // interjecciones: se muestran tal cual se cantan (sin traducir) y con el efecto «eco»; si se repiten seguidas, cada línea crece un poco
+    const voc = isVocable(src.map((w) => w.text).join(" "));
+    const text = voc ? src.map((w) => w.text).join(" ") : String(l[main] ?? "").trim();
     if (!text) continue;
     const parts = text.split(/\s+/);
     let ws;
@@ -100,7 +125,9 @@ export function buildLines(words, spec, main, sub, duration) {
     // palabra clave que marcó Claude (kes / ken según el idioma que se muestra): se agranda y se resalta
     const norm = (x) => String(x ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]/gu, "");
     const kw = norm(l["k" + main]), key = kw ? parts.findIndex((p) => norm(p) === kw) : -1;
-    out.push({ t0: r3(t0), t1: r3(t1), words: ws, hot: !!l.hot, ...(key >= 0 ? { key } : {}), sub: sub ? String(l[sub] ?? "").trim() : "" });
+    const prevV = out.at(-1)?.voc && t0 - out.at(-1).t1 < 4 ? out.at(-1).vrun + 1 : 0;
+    out.push({ t0: r3(t0), t1: r3(t1), words: ws, hot: !!l.hot, ...(key >= 0 && !voc ? { key } : {}), sub: sub && !voc ? String(l[sub] ?? "").trim() : "",
+      ...(voc ? { voc: true, vrun: prevV, fx: "eco", scale: 1 + Math.min(prevV, 4) * 0.1 } : {}) });
   }
   return out;
 }
@@ -116,16 +143,22 @@ const CSS_STYLE = {
   neon: `.w{display:inline-block;margin:0 .14em;color:rgba(225,232,250,.88);font-weight:600}`,
   slam: `.w{display:inline-block;margin:0 .12em;text-transform:uppercase;letter-spacing:-.01em;opacity:0}`,
   glitch: `.w{display:inline-block;margin:0 .12em;text-transform:uppercase;color:#fff}`,
+  // Kit Viegas Estudio (editar-reels-claude): cristal líquido y palabra clave en Anton dorado. Las palabras aparecen cuando se cantan.
+  cristal: `.w{display:inline-block;margin:0 .13em;opacity:0;color:#fff;text-shadow:0 4px 18px rgba(9,4,15,.7)}`,
+  impacto: `.w{display:inline-block;margin:0 .13em;opacity:0;color:#fff;text-shadow:0 6px 26px rgba(9,4,15,.8),0 2px 4px rgba(9,4,15,.9)}`,
+  // «eco»: solo para interjecciones («uh uh uh», «ooh», «na na»): cada palabra lanza ondas de contorno que se expanden
+  eco: `.w{position:relative;display:inline-block;margin:0 .18em;font-style:italic;letter-spacing:.05em;color:#fff;text-shadow:0 0 22px var(--accent)}.w .g{position:absolute;left:0;top:0;color:transparent;-webkit-text-stroke:2px var(--accent);opacity:0;pointer-events:none}`,
 };
 export const LYRIC_FONTS = ["Plus Jakarta Sans", "Montserrat", "Poppins", "Outfit", "Archivo Black", "Oswald", "League Gothic", "Space Mono", "Playfair Display"];
 export const LYRIC_POSITIONS = { bottom: "Inferior", third: "Tercio inferior", center: "Centro" };
-const FONT_STYLE = { karaoke: "Poppins", pop: "Montserrat", neon: "Outfit", slam: "Archivo Black", glitch: "Space Mono" };
-const WEIGHT_STYLE = { karaoke: 800, pop: 800, neon: 600, slam: 400, glitch: 700 };
+const FONT_STYLE = { cristal: "Rajdhani", impacto: "Rajdhani", karaoke: "Poppins", pop: "Montserrat", neon: "Outfit", slam: "Archivo Black", glitch: "Space Mono" };
+const WEIGHT_STYLE = { cristal: 700, impacto: 700, karaoke: 800, pop: 800, neon: 600, slam: 400, glitch: 700 };
 
 function wordHtml(style, id, text, isKey) {
   const t = esc(text);
   if (style === "karaoke") return `<span class="w${isKey ? " key" : ""}" id="${id}"><span class="b">${t}</span><span class="f" aria-hidden="true">${t}</span></span>`;
   if (style === "pop") return `<span class="w${isKey ? " key" : ""}" id="${id}"><span class="bg"></span><span class="t">${t}</span></span>`;
+  if (style === "eco") return `<span class="w" id="${id}"><span class="b">${t}</span><span class="g" aria-hidden="true">${t}</span><span class="g" aria-hidden="true">${t}</span><span class="g" aria-hidden="true">${t}</span></span>`;
   return `<span class="w${isKey ? " key" : ""}" id="${id}">${t}</span>`;
 }
 
@@ -144,6 +177,13 @@ const MOTION = {
     tl.fromTo("#" + w.id, { opacity: 0, scale: 2.4, rotation: 5 * dir, y: -30 }, { opacity: 1, scale: 1, rotation: 0, y: 0, duration: 0.2, ease: "expo.out" }, w.s);
     tl.fromTo("#" + line, { x: 0 }, { x: 8 * dir, duration: 0.05, yoyo: true, repeat: 3, ease: "none" }, w.s);
     if (k % 3 === 2) tl.set("#" + w.id, { color: "var(--accent)" }, w.s); });`,
+  cristal: `ws.forEach((w, k) => { tl.fromTo("#" + w.id, { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.34, ease: "power3.out" }, Math.max(0, w.s - 0.05)); });`,
+  impacto: `ws.forEach((w, k) => { tl.fromTo("#" + w.id, { opacity: 0, scale: 1.18, filter: "blur(14px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.3, ease: "power3.out" }, Math.max(0, w.s - 0.05)); });`,
+  eco: `ws.forEach((w, k) => { const id = "#" + w.id, d = Math.max(0.4, w.e - w.s + 0.3);
+    tl.fromTo(id, { opacity: 0.3, scale: 0.78 }, { opacity: 1, scale: 1 + 0.07 * Math.min(k, 6), duration: 0.12, ease: "back.out(3)" }, w.s);
+    tl.fromTo(id + " .g", { opacity: 0.95, scale: 1 }, { opacity: 0, scale: 1.9 + 0.1 * Math.min(k, 6), duration: d, ease: "power2.out", stagger: 0.09 }, w.s);
+    tl.set(id, { color: k % 2 ? "var(--accent)" : "#ffffff" }, w.s);
+    tl.to(id, { scale: 1, opacity: 0.6, duration: 0.25, ease: "power2.out" }, w.e + 0.1); });`,
   glitch: `ws.forEach((w, k) => { const sh = "-6px 0 #ff2a6d, 6px 0 #05d9e8";
     tl.fromTo("#" + w.id, { opacity: 0, x: -14 }, { opacity: 1, x: 0, duration: 0.12, ease: "steps(3)" }, w.s);
     tl.set("#" + w.id, { textShadow: sh, color: "var(--accent)" }, w.s); tl.set("#" + w.id, { textShadow: "3px 0 #ff2a6d, -3px 0 #05d9e8" }, w.s + 0.06);
@@ -157,6 +197,7 @@ const ENTRY = {
   right: `{ opacity: 0, x: 120 }, { opacity: 1, x: 0, duration: 0.22, ease: "expo.out" }`,
   zoom: `{ opacity: 0, scale: 0.55 }, { opacity: 1, scale: 1, duration: 0.2, ease: "back.out(2.2)" }`,
   drop: `{ opacity: 0, y: -90 }, { opacity: 1, y: 0, duration: 0.24, ease: "bounce.out" }`,
+  vb: `{ opacity: 0, y: 90, scale: 0.92, filter: "blur(22px)" }, { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", duration: 0.9, ease: VB(0.07, 0.25) }`,
   blur: `{ opacity: 0, scale: 1.28, filter: "blur(22px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.3, ease: "power3.out" }`,
 };
 
@@ -170,8 +211,18 @@ const EXIT = {
   scatter: `const e0 = Math.max(t1 - 0.28, t0 + 0.2); ws.forEach((w, k) => { const d = k % 2 ? 1 : -1; tl.to("#" + w.id, { opacity: 0, x: d * (70 + k * 16), y: -50 - (k % 3) * 28, rotation: d * (10 + k * 3), duration: 0.26, ease: "power2.in" }, e0 + k * 0.02); }); if (L.hasSub) tl.to("#" + line + "s", { opacity: 0, duration: 0.16 }, e0);`,
 };
 // Efecto por defecto de cada estilo cuando no es dinámico.
-const ENTRY_DEFAULT = { karaoke: "up", pop: "up", neon: "blur", slam: "zoom", glitch: "left" };
-const EXIT_DEFAULT = { karaoke: "fade", pop: "shrink", neon: "blur", slam: "scatter", glitch: "slideR" };
+const ENTRY_DEFAULT = { cristal: "vb", impacto: "up", karaoke: "up", pop: "up", neon: "blur", slam: "zoom", glitch: "left", eco: "zoom" };
+const EXIT_DEFAULT = { cristal: "blur", impacto: "fade", karaoke: "fade", pop: "shrink", neon: "blur", slam: "scatter", glitch: "slideR", eco: "blur" };
+
+// ¿La línea son solo interjecciones («uh uh uh», «ooh», «yeah», «na na»)? Esas líneas no se traducen y llevan el efecto «eco».
+const VOC_STRONG = /^(?:u+h+|a+h+|o+h+|m{2,}h*|h+m{1,}|y+e+a+h*|y+e+a*h+|h+e+y+|w+h?o+a+h*|w+o{2,}|a+y+|e+y+|e+h+|h+u+h+|u+m+)$/;
+const VOC_WEAK = /^(?:n+a+|l+a+|d+a+|h+a+|h+o+|y+a+|w+o+|d+u+|b+a+)$/;
+export function isVocable(text) {
+  const toks = String(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[\s\-–—]+/).map((t) => t.replace(/[^a-z]/g, "")).filter(Boolean);
+  if (!toks.length || toks.length > 12) return false;
+  if (!toks.every((t) => VOC_STRONG.test(t) || VOC_WEAK.test(t))) return false;
+  return toks.length >= 2 || VOC_STRONG.test(toks[0]);
+}
 
 
 export function sceneHtml({ lines, style, accent, fmt, duration, font, position }) {
@@ -188,7 +239,10 @@ export function sceneHtml({ lines, style, accent, fmt, duration, font, position 
   };
   const fxs = [...new Set(lines.map((l) => l.fx ?? style))].filter((f) => CSS_STYLE[f]);
   const fontOf = (f) => (LYRIC_FONTS.includes(font) ? font : FONT_STYLE[f]);
-  const css = `
+  const viegas = fxs.some((f) => f === "cristal" || f === "impacto");
+  const css = `${viegas ? `
+    @font-face { font-family: "Anton"; src: url("assets/fonts/anton-400.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "Rajdhani"; src: url("assets/fonts/rajdhani-700.woff2") format("woff2"); font-weight: 700; }` : ""}
     [data-composition-id="lyrics"] { position: absolute; inset: 0; overflow: visible; --accent: ${accent}; --key: ${accent}; }
     #lyrics-stage { position: absolute; inset: 0; overflow: visible; }
     #lyrics-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: ${Math.round(fmt.h * 0.5)}px; background: linear-gradient(to top, rgba(0,0,0,.8), rgba(0,0,0,0)); }
@@ -202,6 +256,10 @@ export function sceneHtml({ lines, style, accent, fmt, duration, font, position 
     .w.key .f { color: var(--key) !important; }
     .fx-pop .w.key, .fx-pop .w.key .t { color: #fff !important; }
     .main { display: inline; line-height: 1.38; background: rgba(0, 0, 0, .36); padding: .06em .32em; border-radius: .32em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+    ${viegas ? `    .fx-cristal .main { display: inline-block; padding: .22em .55em .26em; border-radius: .7em; background: linear-gradient(160deg, rgba(42,26,69,.52), rgba(21,10,36,.58)); border: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); backdrop-filter: blur(26px) saturate(1.45); -webkit-backdrop-filter: blur(26px) saturate(1.45); box-shadow: 0 40px 90px -30px rgba(0,0,0,.8), inset 0 2px 0 rgba(255,255,255,.16), 0 0 50px -14px var(--accent); }
+    .fx-impacto .main { background: none; padding: 0; }
+    .fx-cristal .w.key, .fx-impacto .w.key { font-family: "Anton", sans-serif; font-weight: 400; text-transform: uppercase; font-size: 1.75em; line-height: .95; color: #f2c84b !important; text-shadow: 0 0 40px rgba(242,200,75,.5), 0 8px 22px rgba(9,4,15,.8); }
+    ` : ""}
     .sub { margin-top: .5em; font-family: "Inter", sans-serif; font-weight: 500; font-style: italic; color: rgba(255,255,255,.9); line-height: 1.2; }
     ${fxs.map((f) => CSS_STYLE[f].replace(/(^|\})(\.w)/g, `$1.fx-${f} $2`)).join("\n    ")}`;
   const body = lines.map((l, i) => {
@@ -226,6 +284,8 @@ export function sceneHtml({ lines, style, accent, fmt, duration, font, position 
     (function () {
       const LINES = ${data};
       const tl = gsap.timeline({ paused: true });
+      const rb = (vel, f, n, d, t) => vel * f * Math.sin(n * t * 2 * Math.PI) / Math.exp(d * t);
+      const VB = (f = 0.12, ll = 0.3) => (p) => { const tot = ll + 0.8, t = p * tot; if (t < ll) { const u = t / ll; return u * u; } return 1 + rb(2 / ll, f, 2.5, 5, t - ll); };
       const MOT = { ${Object.entries(MOTION).map(([k, v]) => `${k}: (ws, line) => { ${v} }`).join(",\n        ")} };
       const ENT = { ${Object.entries(ENTRY).map(([k, v]) => `${k}: (line, at) => tl.fromTo("#" + line, ${v}, at)`).join(",\n        ")} };
       const EXT = { ${Object.entries(EXIT).map(([k, v]) => `${k}: (line, ws, t1, t0, L) => { ${v} }`).join(",\n        ")} };
@@ -289,6 +349,7 @@ export function planDynamic(lines, audioFile, accent) {
     if (exit === prev.exit) exit = T.exit[(c + 1) % T.exit.length];
     const color = T.color[c % T.color.length];
     Object.assign(l, { fx, pos, scale: T.scale, entry: T.entry[c % T.entry.length], exit, color, keyColor: color === accent ? comp : accent, tier, score: Math.round(score * 100) / 100 });
+    if (l.voc) Object.assign(l, { fx: "eco", entry: "zoom", exit: "blur", scale: 1 + Math.min(l.vrun ?? 0, 4) * 0.1 });
     if (tier === "low") delete l.key; // las frases tranquilas se quedan tranquilas: sin palabra grande
     prev = { fx, pos, exit };
   });
@@ -332,8 +393,9 @@ function probe(file) {
 }
 
 // La IA corrige y traduce la letra. Una transcripción larga se manda por partes (~260 palabras, sin cortar una frase).
-export async function correctWords({ words, dur, model, step }) {
+export async function correctWords({ words, dur, model, step, official, context }) {
   const CH = 260, parts = [];
+  const ctx = String(context ?? "").trim().slice(0, 6000);
   let i = 0;
   while (i < words.length) {
     let e = Math.min(words.length, i + CH);
@@ -347,12 +409,13 @@ export async function correctWords({ words, dur, model, step }) {
     const spec = await askJson(`Eres un editor de letras y subtítulos para videos. Abajo hay la transcripción automática (palabra por palabra, con su número de orden) de ${Math.round(words[b - 1].end - words[a].start)} s de una canción o un discurso. Puede tener errores.${parts.length > 1 ? `\nEsta es la parte ${n + 1} de ${parts.length} de una transcripción más larga${lang ? `; el idioma original ya se determinó: "${lang}"` : ""}.` : ""}
 
 Agrupa las palabras en líneas de 2 a 9 palabras seguidas (respeta los versos, las frases y las pausas naturales). Para cada línea indica "from" y "to" (números de la primera y la última palabra, ambos incluidos; las líneas van en orden y no se solapan; omite las palabras que sean ruido o claramente no sean letra). Escribe el texto de la línea en español ("es") y en inglés ("en"):
-- En el idioma original, corrige solo los errores que sean claros (palabras mal oídas, mayúsculas, puntuación mínima). No inventes letra.
+${official ? "- La letra ya es la OFICIAL de la canción: NO cambies, quites ni añadas ninguna palabra del original (ni siquiera para corregir ortografía). Solo agrupa en líneas y traduce." : "- En el idioma original, corrige solo los errores que sean claros (palabras mal oídas, mayúsculas, puntuación mínima). No inventes letra."}
 - En el otro idioma, traduce con naturalidad y sentido, conservando el tono (jerga, doble sentido, romanticismo…), no palabra por palabra. Que quepa en una línea del video (máx. ~60 caracteres).
 - "lang" es el idioma original de la letra ("es", "en" u "otro"; si es otro, traduce ambos desde el original).
 - Marca "hot": true solo en las frases más importantes o impactantes (el remate, la idea clave, el gancho): como máximo 1 de cada 10 líneas; en las demás, omite "hot".
 - En "kes" y "ken" pon UNA palabra de esa línea (tal como aparece escrita en la versión en español y en la inglesa) que sea la más importante o emotiva y deba resaltar. Hazlo en la mayoría de las líneas, pero omítelo si ninguna palabra destaca. Nunca pongas artículos ni preposiciones.
 - Sin groserías añadidas ni censura de más: refleja lo que se dice.
+${ctx ? `\n\nLETRA COMPLETA DE LA CANCIÓN (solo como CONTEXTO: úsala para entender la historia, el tono, los dobles sentidos, a quién le habla y qué significan las expresiones; traduce ÚNICAMENTE los versos de la transcripción de abajo, no los de este bloque). Traduce igual los versos o estribillos que se repiten, y no traduzcas literalmente las expresiones hechas ni la jerga:\n${ctx}` : ""}
 
 Transcripción:
 ${numbered}`, LINES_SCHEMA, model);
@@ -383,7 +446,10 @@ export async function makeLyrics({ root, req, update, deps }) {
   const step = (phase, pct) => update({ phase, pct });
 
   step("Preparando el proyecto", 3);
-  fs.rmSync(project, { recursive: true, force: true });
+  // En Windows no se borra lo que otro proceso tiene abierto (un render anterior que quedó vivo, un reproductor,
+  // el antivirus). Node reintenta solo con maxRetries; si aun así no puede, se dice qué hacer en vez de «EPERM».
+  try { fs.rmSync(project, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); }
+  catch (e) { throw new Error(`No pude limpiar la carpeta del proyecto (${e.code}): algún programa tiene abierto un archivo de ${path.relative(root, project)}. Cierra reproductores o previews de ese video; si el render anterior se cortó, cierra en el Administrador de tareas los procesos ffmpeg / chrome-headless-shell que hayan quedado, y vuelve a intentarlo.`); }
   fs.mkdirSync(path.dirname(project), { recursive: true });
   await run(NPX, [...NPX_ARGS, ...HF, "init", req.name, "--example", "blank", "--resolution", fmt.base === "square" ? "portrait" : fmt.base, "--non-interactive", "--skip-skills", "--skill=hyperframes"], path.dirname(project));
   if (!fs.existsSync(path.join(project, "index.html"))) throw new Error("hyperframes init no creó el proyecto");
@@ -394,17 +460,36 @@ export async function makeLyrics({ root, req, update, deps }) {
   const total = probe(src);
   const from = Math.max(0, Number(req.from) || 0);
   // Sin duración elegida: hasta el máximo de la red. Con duración elegida (o «video completo»): lo que pidas, hasta 30 min.
-  const avail = total ? total - from : fmt.max;
+  let avail = total ? total - from : fmt.max;
+  // Con una canción de la biblioteca, el audio (y la letra) salen de ella: el tramo no puede pasar de lo que queda de canción.
+  let mfrom = 0;
+  if (req.music) {
+    if (!fs.existsSync(req.music.file)) throw new Error("No encuentro la canción elegida en music/");
+    const mtotal = probe(req.music.file);
+    mfrom = Math.max(0, Number(req.music.from) || 0);
+    if (mtotal && mfrom > mtotal - 3) throw new Error("La canción termina antes de ese segundo: elige un inicio más temprano");
+    if (mtotal) avail = Math.min(avail, mtotal - mfrom);
+  }
   const duration = Math.max(3, Math.min(req.full ? avail : Number(req.duration) || Math.min(fmt.max, avail), avail, 1800));
   const cut = ["-ss", String(from), "-t", String(duration), "-i", src];
+  const acut = req.music ? ["-ss", String(mfrom), "-t", String(duration), "-i", req.music.file] : cut;
   await run("ffmpeg", ["-y", "-v", "error", ...cut, "-an", "-vf", `scale=${fmt.w}:${fmt.h}:force_original_aspect_ratio=increase,crop=${fmt.w}:${fmt.h},fps=30`,
     "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-g", "30", "-pix_fmt", "yuv420p", path.join(project, "assets", "video.mp4")], root);
-  await run("ffmpeg", ["-y", "-v", "error", ...cut, "-vn", "-af", `loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:d=0.2,afade=t=out:st=${Math.max(0, duration - 0.6)}:d=0.6`, "-ar", "48000", "-c:a", "aac", "-b:a", "192k", path.join(project, "assets", "audio.m4a")], root);
+  await run("ffmpeg", ["-y", "-v", "error", ...acut, "-vn", "-af", `loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:d=0.2,afade=t=out:st=${Math.max(0, duration - 0.6)}:d=0.6`, "-ar", "48000", "-c:a", "aac", "-b:a", "192k", path.join(project, "assets", "audio.m4a")], root);
   const dur = probe(path.join(project, "assets", "audio.m4a")) || duration;
+  // Video mudo (p. ej. una película del Guion hecha «sin audio»): no hay nada que transcribir. Se avisa claro en vez de
+  // gastar tiempo en la transcripción y terminar con un «no se oye letra» que despista.
+  if (!req.music) {
+    const vd = spawnSync("ffmpeg", ["-v", "info", "-i", path.join(project, "assets", "audio.m4a"), "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
+    const peak = Number((vd.stderr ?? "").match(/max_volume: (-?[\d.]+) dB/)?.[1]);
+    if (Number.isFinite(peak) && peak < -60) throw new Error("Este video no tiene sonido (es mudo), así que no hay letra que subtitular. En «Audio que se subtitula» elige una canción de tu biblioteca.");
+  }
 
   step("Escuchando la voz y marcando el tiempo de cada palabra", 14);
   const lang = ["es", "en"].includes(req.language) ? ["--language", req.language] : [];
-  const model = lang.length && req.language === "en" ? "small.en" : "small";
+  // Siempre el multilingüe (con el idioma indicado): «small.en» con música se queda en «(upbeat music)» y no
+  // transcribe la voz que viene después; el multilingüe con -l en saca bien la letra en inglés.
+  const model = "small";
   // hyperframes instalaría whisper-cpp con Homebrew por su cuenta; aquí se exige que lo hayas instalado tú.
   const hasWhisper = ["whisper-cli", "whisper-cpp", "whisper"].some(hasBin);
   if (!hasWhisper) throw new Error("Falta el programa de transcripción. Instálalo una vez con: brew install whisper-cpp (y vuelve a intentarlo).");
@@ -412,13 +497,40 @@ export async function makeLyrics({ root, req, update, deps }) {
   // Motor de voz: Parakeet (tiempos por cuadros de 0,08 s, más regulares y sin inventar voz en una intro) si está
   // instalado; si no, o si falla, Whisper. Con música densa Whisper se equivoca hasta ~1 s palabra por palabra.
   let words = null, engine = "whisper";
-  if (req.engine !== "whisper" && parakeetInstalled()) {
+  // Con la letra oficial: Whisper guiado por esa letra (se la damos como pista). Con música densa o efectos en la voz oye
+  // casi todo, donde Parakeet puede oír solo una fracción (12 palabras de 50 s en una prueba real).
+  // Letra pegada por la persona (sin tiempos): primero se oye el fragmento sin pista para ubicar qué versos canta; esos versos pasan a ser la «letra oficial».
+  const custom = String(req.customLyrics ?? "").trim();
+  if (custom.length >= 10) {
+    step("Buscando tu letra dentro del audio", 14);
+    const w1 = fasterWords({ file: path.join(project, "assets", "audio.m4a"), language: language === "auto" ? "auto" : language, prompt: "" }) ?? whisperWords({ project, model, language });
+    const loc = w1 && locateLyrics({ text: custom, words: w1 });
+    if (!loc) throw new Error("No pude encontrar tu letra en este fragmento. Revisa que sea de esta canción y que el tramo tenga voz clara.");
+    req.official = { start: 0, lines: loc.lines, user: true };
+    update({ customLyricsLines: loc.lines.length });
+  }
+  const hint = req.official?.lines?.length
+    ? req.official.lines.filter((l) => l.text && l.t >= (req.official.start ?? 0) - 1.2 && l.t < (req.official.start ?? 0) + dur).map((l) => l.text).join(". ").slice(0, 800)
+    : "";
+  if (hint) {
+    const fw = fasterWords({ file: path.join(project, "assets", "audio.m4a"), language: language === "auto" ? "auto" : language, prompt: hint });
+    if (fw && fw.length >= 5) { words = fw; engine = "faster-whisper+letra"; }
+    else { const w = whisperWords({ project, model, language, prompt: hint }); if (w && w.length >= 5) { words = w; engine = "whisper+letra"; } }
+  }
+  // con letra propia: los tiempos de cada verso se recalculan con la transcripción guiada por la letra (más precisa que la primera pasada)
+  if (req.official?.user && words) { const loc2 = locateLyrics({ text: req.official.lines.map((l) => l.text).join("\n"), words }); if (loc2) req.official = { ...req.official, lines: loc2.lines }; }
+  if (!words && req.engine !== "whisper" && parakeetInstalled()) {
     try {
       await run(NPX, [...NPX_ARGS, ...HF, "transcribe", "assets/audio.m4a", "--engine", "parakeet", ...lang, "--json"], project);
       const tfile = ["assets/transcript.json", "transcript.json"].map((f) => path.join(project, f)).find((f) => fs.existsSync(f));
       const w = tfile ? readWords(tfile) : [];
       if (w.length >= 3) { words = w; engine = "parakeet"; }
     } catch {}
+  }
+  // Parakeet a veces oye muy poco (voz procesada, mucha música): si salen menos de 0,3 palabras por segundo, prueba Whisper y quédate con el que oiga más.
+  if (words && engine === "parakeet" && words.length < dur * 0.3) {
+    const w = whisperWords({ project, model, language });
+    if (w && w.length > words.length * 1.5) { words = w; engine = "whisper"; }
   }
   if (!words) {
     words = whisperWords({ project, model, language });
@@ -449,6 +561,11 @@ export async function makeLyrics({ root, req, update, deps }) {
   if (!lines.length) throw new Error("La IA no encontró versos que mostrar en este fragmento.");
   if (style === "dynamic") planDynamic(lines, path.join(project, "assets", "audio.m4a"), accent);
   fs.writeFileSync(path.join(project, "lyrics.json"), JSON.stringify({ lang: spec.lang, style, accent, lines }, null, 1));
+  if (lines.some((l) => ["cristal", "impacto"].includes(l.fx ?? style))) {
+    const kit = path.join(path.dirname(fileURLToPath(import.meta.url)), "clip", "fonts");
+    fs.mkdirSync(path.join(project, "assets", "fonts"), { recursive: true });
+    for (const f of ["anton-400.woff2", "rajdhani-700.woff2"]) try { fs.copyFileSync(path.join(kit, f), path.join(project, "assets", "fonts", f)); } catch {}
+  }
   fs.writeFileSync(path.join(project, "compositions", "lyrics.html"), sceneHtml({ lines, style, accent, fmt, duration: dur, font: req.font, position: req.position }));
   fs.writeFileSync(path.join(project, "index.html"), indexHtml({ fmt, duration: dur }));
 

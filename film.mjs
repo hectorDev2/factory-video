@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { parseSpec } from "./ai.mjs";
+import { hasBin } from "./bin.mjs";
 
 // Duración de un audio (sin importar song.mjs: ese módulo importa generate.mjs y haría un ciclo).
 const probeDuration = (file) => Number(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" }).stdout) || 0;
@@ -37,12 +38,18 @@ export function filmStyles(root) {
 
 export function filmStatus(root) {
   const { lib } = DIRS(root);
-  const has = (b) => spawnSync("which", [b]).status === 0;
   const installed = fs.existsSync(path.join(lib, "AGENTS.md"));
   const deps = installed && fs.existsSync(path.join(lib, "node_modules")) && fs.existsSync(path.join(lib, ".venv"));
   const voice = installed && fs.existsSync(path.join(lib, ".venv"));
-  return { installed, deps, voice, ffmpeg: has("ffmpeg"), claude: has("claude"), ready: installed && deps && has("ffmpeg") && has("claude"),
-    hint: !installed ? "Falta la biblioteca (vendor/lemo-opuscar)" : !deps ? `Faltan sus paquetes. En una terminal, desde la carpeta de la fábrica: LEMO_OPUSCAR_HOME=$PWD/vendor/lemo-opuscar sh vendor/lemo-opuscar/plugin/skills/lemo-opuscar/scripts/setup.sh deps voice music` : null };
+  const ffmpeg = hasBin("ffmpeg");
+  const claude = hasBin("claude");
+  const ready = installed && deps && ffmpeg && claude;
+  let hint = null;
+  if (!installed) hint = "Falta la biblioteca (vendor/lemo-opuscar)";
+  else if (!deps) hint = "Faltan sus paquetes de Lemo-Opuscar (node_modules o .venv)";
+  else if (!ffmpeg) hint = "Falta FFmpeg en el PATH";
+  else if (!claude) hint = "Falta Claude Code en el PATH";
+  return { installed, deps, voice, ffmpeg, claude, ready, hint };
 }
 
 export function filmPrompt({ root, req, project }) {
@@ -57,7 +64,8 @@ export function filmPrompt({ root, req, project }) {
     `- Idioma de la voz y de los subtítulos: ${req.language === "en" ? "inglés" : "español"}.`,
     req.song ? `- MÚSICA ELEGIDA: el audio ya está en ${req.song.file} (${req.song.seconds} s). Es la banda sonora y es de la persona: úsalo tal cual (no compongas ni reemplaces música, no lo estires ni lo repitas). La película dura EXACTAMENTE ${req.song.seconds} s. Detecta sus beats con las herramientas de la biblioteca y haz que los cortes y los golpes visuales caigan en ellos. Sin narración: la letra puede aparecer como texto en pantalla (subtítulos animados) según el estilo. Mezcla solo foley suave por debajo de la música.` : "",
     `- Formato: ${size}. Duración objetivo: ${req.song ? `exactamente ${req.song.seconds}` : `unos ${req.seconds}`} segundos.`,
-    req.song ? "" : `- ${req.voice ? "Con narración (voz sintética) y subtítulos incrustados." : "Sin narración: solo música y efectos; los textos van en pantalla."}`,
+    req.song ? "" : `- ${req.mute ? "SIN AUDIO: película muda. No generes narración, música ni efectos de sonido (no gastes tiempo en audio); todo se cuenta con imagen y texto en pantalla." : req.voice ? "Con narración (voz sintética) y subtítulos incrustados." : "Sin narración: solo música y efectos; los textos van en pantalla."}`,
+    req.song && req.mute ? "- La entrega final va SIN AUDIO (se quita al terminar): la canción solo sirve para el ritmo de los cortes; no hace falta foley." : "",
     req.brand ? `- Marca o cliente: ${req.brand}. Puede aparecer su nombre, sin inventar logos.` : "",
     "- La película debe seguir este GUION. Cada párrafo o línea es una escena: respeta su orden y su idea, y reparte el tiempo entre ellas. No inventes datos, cifras ni citas que el guion no traiga.",
     "",
@@ -65,7 +73,7 @@ export function filmPrompt({ root, req, project }) {
     req.script,
     "",
     "Si esta carpeta ya trae trabajo previo (TREATMENT.md, voice/, imágenes, código), NO empieces de cero: revísalo y continúa desde donde quedó.",
-    `ENTREGA: deja el video final como ${project}/final.mp4 (H.264 + AAC) y, junto a él, TREATMENT.md y los subtítulos .srt. Si algo no se puede hacer, hazlo lo mejor posible y explícalo en una línea al final; no te detengas a preguntar.`,
+    `ENTREGA: deja el video final como ${project}/final.mp4 (H.264${req.mute ? "" : " + AAC"}) y, junto a él, TREATMENT.md y los subtítulos .srt. Si algo no se puede hacer, hazlo lo mejor posible y explícalo en una línea al final; no te detengas a preguntar.`,
   ].filter(Boolean).join("\n");
 }
 
@@ -97,7 +105,16 @@ export async function makeFilm({ root, req, update, deps }) {
   if (!found) throw fail("La IA terminó, pero no dejó el video final (final.mp4)");
   step("Guardando la película", 96);
   fs.mkdirSync(path.dirname(output), { recursive: true });
-  fs.copyFileSync(found, output);
+  if (req.mute) {
+    // Garantiza el video mudo aunque la IA haya metido audio: se copia la imagen tal cual y se pone una pista de silencio
+    // (algunas plataformas y reproductores se llevan mal con MP4 sin pista de audio).
+    step("Quitando el audio", 97);
+    const tmp = output.replace(/\.mp4$/, ".mute.tmp.mp4");
+    const r = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", found, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+      "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "64k", "-shortest", "-movflags", "+faststart", tmp], { encoding: "utf8" });
+    if (r.status !== 0) { fs.rmSync(tmp, { force: true }); throw fail(`No pude quitar el audio: ${(r.stderr || r.error?.message || "").trim().split("\n").pop()}`); }
+    fs.renameSync(tmp, output);
+  } else fs.copyFileSync(found, output);
   for (const ext of [".srt"]) { const s = fs.readdirSync(project).find((f) => f.endsWith(ext)); if (s) fs.copyFileSync(path.join(project, s), output.replace(/\.mp4$/, ext)); }
   return { output, project };
 }
