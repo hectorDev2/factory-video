@@ -20,3 +20,19 @@ export function findBin(name) {
 }
 
 export const hasBin = (name) => !!findBin(name);
+
+// En Windows, los lanzadores npm .cmd no se pueden pasar directamente a spawn().
+// Para Codex se usa su entrypoint JavaScript con el mismo Node de la factory.
+export function resolveBin(name) {
+  if (process.platform !== "win32") return { executable: name, prefix: [] };
+  if (name === "codex") {
+    const cmd = findBin("codex.cmd");
+    if (cmd) {
+      const entry = path.join(path.dirname(cmd), "node_modules", "@openai", "codex", "bin", "codex.js");
+      if (fs.existsSync(entry)) return { executable: process.execPath, prefix: [entry] };
+    }
+  }
+  const exe = findBin(name);
+  if (exe && /\.exe$/i.test(exe)) return { executable: exe, prefix: [] };
+  return { executable: "", prefix: [] };
+}

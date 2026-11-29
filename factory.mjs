@@ -1196,7 +1196,7 @@ function driveFolder(f) { return String(f || "reels-lyrics").replace(/[:\\]/g, "
 // ¿Está rclone listo con una cuenta de Google Drive? Se usa el primer remoto de tipo «drive».
 function driveStatus() {
   if (!hasBin("rclone"))
-    return { installed: false, ready: false, hint: "Falta rclone. Instálalo con: brew install rclone" };
+    return { installed: false, ready: false, hint: `Falta rclone. Instálalo con: ${process.platform === "win32" ? "winget install Rclone.Rclone (y reinicia la fábrica)" : "brew install rclone"}` };
   const r = spawnSync("rclone", ["config", "dump"], { encoding: "utf8" });
   let remotes = {}; try { remotes = JSON.parse(r.stdout || "{}"); } catch {}
   const name = Object.keys(remotes).find((k) => remotes[k].type === "drive");
@@ -1562,7 +1562,7 @@ function startRun(g) {
   fs.mkdirSync(RUNS, { recursive: true });
   fs.writeFileSync(runFile, JSON.stringify(g, null, 1));
   const log = fs.openSync(runFile.replace(/\.json$/, ".log"), "a");
-  spawn(process.execPath, [path.join(ROOT, "generate.mjs"), runFile], { cwd: ROOT, detached: true, stdio: ["ignore", log, log] }).unref();
+  spawn(process.execPath, [path.join(ROOT, "generate.mjs"), runFile], { cwd: ROOT, detached: true, windowsHide: true, stdio: ["ignore", log, log] }).unref();
 }
 
 function projectPath(rel) {

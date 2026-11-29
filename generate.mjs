@@ -6,7 +6,7 @@
 // poder abrirlo en el Studio y seguir editándolo.
 
 import { spawn, spawnSync } from "node:child_process";
-import { NPX, NPX_ARGS } from "./bin.mjs";
+import { NPX, NPX_ARGS, resolveBin } from "./bin.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -301,11 +301,15 @@ function runAgent(prompt, cwd, update, { resume, model } = {}) {
 // Sin tu configuración personal (servidores MCP, instrucciones propias) y sin guardar la sesión.
 export function runCodex(prompt, cwd, update, { model, addDirs, env, effort, timeoutMs, pctStep, pctCap } = {}) {
   return new Promise((resolve) => {
+    const cli = resolveBin("codex");
+    if (!cli.executable) return resolve({ ok: false, error: "no encuentro la herramienta `codex`" });
     const args = ["exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true",
+      // --ignore-user-config también descarta [windows] sandbox; sin él, Codex en Windows rechaza todos los comandos ("blocked by policy")
+      ...(process.platform === "win32" ? ["-c", 'windows.sandbox="elevated"'] : []),
       // npx y hyperframes guardan su caché en estas dos carpetas; sin poder escribir ahí, cada comando se vuelve lento o falla
       "--add-dir", path.join(os.homedir(), ".npm"), "--add-dir", path.join(os.homedir(), ".cache", "hyperframes"), ...(addDirs ?? []).flatMap((d) => ["--add-dir", d]), ...(effort ? ["-c", `model_reasoning_effort="${effort}"`] : []),
       "--json", "--color", "never", "-C", cwd, ...(model ? ["-m", model] : []), "-"];
-    const child = spawn("codex", args, { cwd, env: { ...process.env, HYPERFRAMES_SKIP_SKILLS: "1", ...codexEnv(), ...(env ?? {}) } });
+    const child = spawn(cli.executable, [...cli.prefix, ...args], { cwd, windowsHide: true, env: { ...process.env, HYPERFRAMES_SKIP_SKILLS: "1", ...codexEnv(), ...(env ?? {}) } });
     let buf = "", turns = 0, stderr = "", lastText = "", done = false, failed = null, usage = null;
     const activity = [];
     const push = (line) => { activity.push(line); if (activity.length > 12) activity.shift(); update({ activity: [...activity] }); };
@@ -352,13 +356,15 @@ export function runCodex(prompt, cwd, update, { model, addDirs, env, effort, tim
 
 export function runClaude(prompt, cwd, update, { resume, model, tools, effort, timeoutMs, addDirs, env, pctStep, pctCap } = {}) {
   return new Promise((resolve) => {
+    const cli = resolveBin("claude");
+    if (!cli.executable) return resolve({ ok: false, error: "no encuentro la herramienta `claude`" });
     const args = ["-p", prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits"];
     if (resume) args.push("--resume", resume);
     if (model) args.push("--model", model);
     args.push("--effort", effort ?? "medium");
     if (addDirs?.length) args.push("--add-dir", ...addDirs);
     args.push("--allowedTools", ...(tools ?? CLAUDE_TOOLS));
-    const child = spawn("claude", args, { cwd, env: { ...process.env, HYPERFRAMES_SKIP_SKILLS: "1", ...(env ?? {}) } });
+    const child = spawn(cli.executable, [...cli.prefix, ...args], { cwd, windowsHide: true, env: { ...process.env, HYPERFRAMES_SKIP_SKILLS: "1", ...(env ?? {}) } });
     let buf = "", result = null, turns = 0, stderr = "", session = resume ?? null, lastText = "";
     const activity = [];
     const push = (line) => { activity.push(line); if (activity.length > 12) activity.shift(); update({ activity: [...activity] }); };

@@ -200,5 +200,23 @@
     "youtube": "ITX-SEsyGRg",
     "license": "ninguna — solo experimental",
     "experimental": true
+  },
+  "flying-steps-we-are-electric": {
+    "artist": "Flying Steps",
+    "title": "We Are Electric",
+    "hook": 0,
+    "source": "spotdl (yt-dlp)",
+    "youtube": "1li8W2vVKCw",
+    "license": "ninguna — solo experimental",
+    "experimental": true
+  },
+  "the-war-on-drugs-thinking-of-a-place": {
+    "artist": "The War On Drugs",
+    "title": "Thinking of a Place",
+    "hook": 0,
+    "source": "spotdl (yt-dlp)",
+    "youtube": "NVKbnXRXQog",
+    "license": "ninguna — solo experimental",
+    "experimental": true
   }
 }
