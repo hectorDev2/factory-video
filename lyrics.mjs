@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { askJson } from "./ai.mjs";
+import { alignOfficial, locateLyrics } from "./lyricsource.mjs";
 import { hasBin, NPX, NPX_ARGS } from "./bin.mjs";
 
 export const LYRIC_STYLES = {
@@ -70,12 +71,13 @@ export function fasterWords({ file, language, prompt }) {
 // `hyperframes transcribe`, sobre todo con una intro antes de la voz. Límite conocido: en los primeros segundos
 // del audio (y con música densa) Whisper puede estirar los tiempos; Parakeet es más fiable (ver README).
 // Devuelve null si falta el programa o el modelo (entonces se usa hyperframes, que descarga el modelo).
-export function whisperWords({ project, model, language }) {
+export function whisperWords({ project, model, language, prompt }) {
   const bin = ["whisper-cli", "whisper-cpp"].find(hasBin);
   const modelFile = path.join(os.homedir(), ".cache", "hyperframes", "whisper", "models", `ggml-${model}.bin`);
   if (!bin || !fs.existsSync(modelFile)) return null;
   const wav = path.join(project, "assets", "audio16k.wav"), base = path.join(project, "assets", "whisper");
   spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(project, "assets", "audio.m4a"), "-ac", "1", "-ar", "16000", wav]);
+  const pa = prompt ? ["--prompt", prompt] : [];
   const pass = (extra) => {
     const r = spawnSync(bin, ["-m", modelFile, "-f", wav, "-l", language, "-ml", "1", "-sow", ...extra, "-ojf", "-of", base], { encoding: "utf8", maxBuffer: 1 << 26 });
     if (r.status !== 0 || !fs.existsSync(base + ".json")) return null;
@@ -91,8 +93,8 @@ export function whisperWords({ project, model, language }) {
   // Con música, Whisper a veces escribe «(upbeat music)» / «[Music]» y deja de transcribir la ventana entera aunque
   // haya voz. Si casi no sale letra, se repite suprimiendo esos tokens (-sns): saca la voz, aunque con algo menos de
   // precisión, por eso no es la pasada por defecto.
-  let out = pass([]);
-  if (out && out.length < 3) out = pass(["-sns"]) ?? out;
+  let out = pass(pa);
+  if (out && out.length < 3) out = pass([...pa, "-sns"]) ?? out;
   fs.rmSync(wav, { force: true });
   return out;
 }
