@@ -776,6 +776,7 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
       <button data-tab="motion"><svg viewBox="0 0 24 24"><path d="M4 18c3-9 6-9 8-3s5 6 8-9"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/></svg>Motion</button>
       <button data-tab="guion"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 15.5h7M9 19h4"/></svg>Guion</button>
       <button data-tab="clip"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 15.5l2.2-5 2.3 3.5 1.7-2.5 2.8 4"/></svg>Videoclip</button>
+      <button data-tab="drive"><svg viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 7.97"/><path d="M12 11v8M9 16l3 3 3-3"/></svg>Drive</button>
       <button data-tab="descargas"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>Descargas</button>
       <button data-tab="marketing"><svg viewBox="0 0 24 24"><path d="M3 11v3a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>Marketing</button>
       <button data-tab="musica"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>Música</button>
@@ -958,6 +959,7 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
       <section class="view" id="v-motion" hidden></section>
       <section class="view" id="v-guion" hidden></section>
       <section class="view" id="v-clip" hidden></section>
+      <section class="view" id="v-drive" hidden></section>
       <section class="view" id="v-descargas" hidden></section>
       <section class="view" id="v-marketing" hidden></section>
       <section class="view" id="v-musica" hidden></section>
@@ -2128,8 +2130,8 @@ async function upload(items, slotId) {
 // ===================== Navegación y estructura (diseño de Stitch) =====================
 const enc = encodeURIComponent;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const VIEWS = ["inicio", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "clip", "descargas", "marketing", "musica", "ajustes"];
-const NAVMAP = { inicio: "inicio", reel: "reel", clientes: "clientes", cliente: "clientes", crear: "crear", videos: "videos", motion: "motion", guion: "guion", clip: "clip", descargas: "descargas", marketing: "marketing", musica: "musica", ajustes: "ajustes" };
+const VIEWS = ["inicio", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "clip", "drive", "descargas", "marketing", "musica", "ajustes"];
+const NAVMAP = { inicio: "inicio", reel: "reel", clientes: "clientes", cliente: "clientes", crear: "crear", videos: "videos", motion: "motion", guion: "guion", clip: "clip", drive: "drive", descargas: "descargas", marketing: "marketing", musica: "musica", ajustes: "ajustes" };
 const initials = (s) => String(s ?? "?").split(/[\s-_]+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 
 function closeMenus() { $("#clientMenu").hidden = true; $("#gRes").hidden = true; $$(".dropmenu .menu").forEach((m) => (m.hidden = true)); }
@@ -2146,7 +2148,7 @@ function go(view, arg) {
   const hash = view === "cliente" && state.client ? `#/cliente/${enc(state.client)}` : `#/${view}`;
   if (location.hash !== hash) history.replaceState(null, "", hash);
   $("#main").scrollTop = 0;
-  ({ inicio: renderHome, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, clip: renderClip, descargas: renderDescargas, marketing: renderMarketing, musica: renderMusica, ajustes: renderAjustes })[view](arg);
+  ({ inicio: renderHome, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, clip: renderClip, drive: renderDrive, descargas: renderDescargas, marketing: renderMarketing, musica: renderMusica, ajustes: renderAjustes })[view](arg);
 }
 $$(".nav2 button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go); });
@@ -2948,6 +2950,45 @@ async function renderMarketing() {
 
 
 // ===================== Descargas: video o música desde un enlace, sin cliente ni reel =====================
+async function renderDrive() {
+  const v = $("#v-drive");
+  v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Nube</span><h1>Drive</h1><p class="hint" style="margin:6px 0 0;max-width:660px">Los videos que tienes en tu Google Drive. Míralos aquí, tráelos a la app o envíalos a TikTok como borrador.</p></div></div>
+    <section class="card2"><div class="wz-card-h"><h3>Carpeta</h3><span class="hint" id="drCount"></span></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input id="drFolder" value="reels-lyrics" style="max-width:260px" /><button class="btn" id="drGo" type="button">Actualizar</button><span class="grow"></span><button class="btn" id="drAll" type="button">Traer todos a la app</button></div>
+      <div id="drList" style="margin-top:12px"></div></section>`;
+  let files = [];
+  const folder = () => $("#drFolder").value.trim() || "reels-lyrics";
+  const list = async () => {
+    const box = $("#drList"); box.innerHTML = '<p class="hint" style="margin:0">Leyendo tu Drive…</p>';
+    try { ({ files } = await api("/api/drive/files?folder=" + enc(folder()))); }
+    catch (e) { box.innerHTML = '<p class="hint" style="margin:0"></p>'; $("p", box).textContent = e.message; $("#drCount").textContent = ""; return; }
+    $("#drCount").textContent = files.length ? `${files.length} video${files.length > 1 ? "s" : ""}` : "";
+    box.innerHTML = files.length ? "" : '<p class="hint" style="margin:0">No hay videos en esta carpeta.</p>';
+    for (const f of files) {
+      const row = document.createElement("div"); row.className = "dl-item"; row.style.alignItems = "start";
+      row.innerHTML = `<div style="font-size:26px;width:44px;text-align:center">☁</div><div style="min-width:0;flex:1"><b></b><span class="hint"></span><div class="dl-play"></div></div><div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-k="play">▶ Ver</button><button class="btn" data-k="pull"></button><a class="btn" data-k="save" hidden style="color:inherit;text-decoration:none">⬇ Exportar</a><button class="btn primary" data-k="tt">📤 TikTok</button></div>`;
+      $("b", row).textContent = f.name;
+      const d = new Date(f.modified);
+      $("span", row).textContent = [(f.size / 1048576).toFixed(1) + " MB", isNaN(d) ? "" : d.toLocaleDateString(), f.local ? "ya está en la app" : ""].filter(Boolean).join(" · ");
+      const pull = $('[data-k="pull"]', row), save = $('[data-k="save"]', row);
+      const setLocal = (rel) => { f.local = rel; pull.textContent = "✓ En la app"; pull.disabled = true; save.hidden = false; save.href = "/api/output?path=" + enc(rel); save.download = f.name; };
+      if (f.local) setLocal(f.local); else pull.textContent = "⬇ Traer a la app";
+      const fetchIt = async () => { if (f.local) return f.local; const r = await api("/api/drive/pull", { names: [f.name], folder: folder() }); if (!r.got?.length) throw new Error(r.failed?.[0] || "no se pudo traer"); setLocal(r.got[0]); await loadVideos(); return r.got[0]; };
+      pull.onclick = async () => { pull.disabled = true; pull.textContent = "Trayendo…"; try { await fetchIt(); toast("Traído a Videos"); } catch (e) { toast(e.message, true); pull.disabled = false; pull.textContent = "⬇ Traer a la app"; } };
+      $('[data-k="play"]', row).onclick = () => { const p = $(".dl-play", row); if (p.firstChild) { p.firstChild.pause?.(); p.innerHTML = ""; return; } p.innerHTML = `<video controls autoplay playsinline src="/api/drive/stream?folder=${enc(folder())}&name=${enc(f.name)}" style="max-width:260px;max-height:420px;margin-top:8px;border-radius:10px"></video>`; };
+      $('[data-k="tt"]', row).onclick = async (ev) => {
+        const b = ev.currentTarget; b.disabled = true; const t = b.textContent; b.textContent = "Trayendo…";
+        try { const rel = await fetchIt(); const info = state.videos?.find((x) => x.path === rel); await tiktokDialog({ path: rel, name: f.name.replace(/\.[^.]+$/, ""), client: null, w: info?.w, h: info?.h, experimental: !!info?.experimental }); } catch (e) { toast(e.message, true); }
+        b.disabled = false; b.textContent = t;
+      };
+      box.append(row);
+    }
+  };
+  $("#drGo").onclick = list;
+  $("#drAll").onclick = async () => { const todo = files.filter((f) => !f.local).map((f) => f.name); if (!todo.length) return toast("Ya están todos en la app"); const b = $("#drAll"); b.disabled = true; b.textContent = "Trayendo…"; try { const r = await api("/api/drive/pull", { names: todo, folder: folder() }); toast(r.ok ? `${r.got.length} videos traídos` : `Traídos ${r.got.length}; fallaron ${r.failed.length}: ${r.failed[0]}`, !r.ok); await loadVideos(); } catch (e) { toast(e.message, true); } b.disabled = false; b.textContent = "Traer todos a la app"; list(); };
+  await list();
+}
+
 async function renderDescargas() {
   const v = $("#v-descargas");
   v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Biblioteca</span><h1>Descargas</h1><p class="hint" style="margin:6px 0 0;max-width:660px">Baja un video o solo el audio de YouTube, TikTok, Instagram, Facebook o X, entero o un fragmento. No necesita cliente: luego lo usas como música o lo mandas a un cliente.</p></div></div>

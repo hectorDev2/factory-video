@@ -876,6 +876,53 @@ function ui() {
       sendFile(res, f, "image/jpeg");
     },
     "GET /api/drive/status": (req, res) => json(res, driveStatus()),
+    // Ver los videos que ya están en tu Drive (carpeta «reels-lyrics» por defecto).
+    "GET /api/drive/files": async (req, res, q) => {
+      const st = driveStatus();
+      if (!st.ready) return json(res, { error: st.hint }, 400);
+      const folder = driveFolder(q.get("folder"));
+      const r = await new Promise((ok) => {
+        const p = spawn("rclone", ["lsjson", `${st.remote}${folder}`, "--files-only", "--no-mimetype"]);
+        let out = "", err = ""; p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d));
+        p.on("error", () => ok({ code: 1, err: "no encuentro rclone" })); p.on("close", (code) => ok({ code, out, err }));
+      });
+      if (r.code !== 0) return json(res, { error: /not found/i.test(r.err) ? `La carpeta «${folder}» no existe en tu Drive todavía.` : r.err.trim().split("\n").pop() }, 400);
+      let list = []; try { list = JSON.parse(r.out || "[]"); } catch {}
+      const have = new Set(fs.existsSync(path.join(OUTPUT, "drive")) ? fs.readdirSync(path.join(OUTPUT, "drive")) : []);
+      const files = list.filter((f) => /\.(mp4|mov|m4v|webm)$/i.test(f.Name)).sort((a, b) => String(b.ModTime).localeCompare(String(a.ModTime)))
+        .map((f) => ({ name: f.Name, size: f.Size, modified: f.ModTime, local: have.has(f.Name) ? `drive/${f.Name}` : null }));
+      json(res, { folder, remote: st.name, files });
+    },
+    // Vista previa sin descargar: rclone cat → navegador.
+    "GET /api/drive/stream": (req, res, q) => {
+      const st = driveStatus(); if (!st.ready) notFound();
+      const name = path.basename(String(q.get("name") ?? "")); if (!name) notFound();
+      const local = path.join(OUTPUT, "drive", name);
+      if (fs.existsSync(local)) return streamFile(req, res, local, "video/mp4");
+      res.writeHead(200, { "Content-Type": "video/mp4" });
+      const p = spawn("rclone", ["cat", `${st.remote}${driveFolder(q.get("folder"))}/${name}`]);
+      p.stdout.pipe(res); res.on("close", () => p.kill());
+    },
+    // Traer videos de Drive a la app (output/drive/): desde ahí ya funcionan Videos, recorte y TikTok.
+    "POST /api/drive/pull": async (req, res) => {
+      const { names, folder } = await body(req);
+      const st = driveStatus();
+      if (!st.ready) return json(res, { error: st.hint }, 400);
+      if (!Array.isArray(names) || !names.length) return json(res, { error: "elige al menos un video" }, 400);
+      const dir = path.join(OUTPUT, "drive"); fs.mkdirSync(dir, { recursive: true });
+      const got = [], failed = [];
+      for (const n of names.slice(0, 50)) {
+        const name = path.basename(String(n)); if (!/\.(mp4|mov|m4v|webm)$/i.test(name)) continue;
+        const dest = path.join(dir, name);
+        if (fs.existsSync(dest)) { got.push(`drive/${name}`); continue; }
+        const r = await new Promise((ok) => {
+          const p = spawn("rclone", ["copyto", `${st.remote}${driveFolder(folder)}/${name}`, dest + ".part"]);
+          let err = ""; p.stderr.on("data", (d) => (err += d)); p.on("error", () => ok({ code: 1, err: "no encuentro rclone" })); p.on("close", (code) => ok({ code, err }));
+        });
+        if (r.code === 0) { fs.renameSync(dest + ".part", dest); got.push(`drive/${name}`); } else { fs.rmSync(dest + ".part", { force: true }); failed.push(`${name}: ${r.err.trim().split("\n").pop()}`); }
+      }
+      json(res, { ok: !failed.length, got, failed });
+    },
     "POST /api/drive/upload": async (req, res) => {
       const { paths, folder } = await body(req);
       const st = driveStatus();
@@ -1143,6 +1190,8 @@ function driveName(rel) {
   const client = parts.filter((x) => x !== "ia" && x !== "trailer-delivery").pop();
   return client && !file.startsWith(client) ? `${client}-${file}` : file;
 }
+
+function driveFolder(f) { return String(f || "reels-lyrics").replace(/[:\\]/g, "-").replace(/\.\./g, "").replace(/^\/+|\/+$/g, "") || "reels-lyrics"; }
 
 // ¿Está rclone listo con una cuenta de Google Drive? Se usa el primer remoto de tipo «drive».
 function driveStatus() {
