@@ -28,6 +28,7 @@ import { filmStyles, filmStatus } from "./film.mjs";
 import { songScript } from "./song.mjs";
 import { findOfficial } from "./lyricsource.mjs";
 import { createTikTok } from "./tiktok.mjs";
+import { findBin, hasBin, NPX, NPX_ARGS } from "./bin.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATES = path.join(ROOT, "templates");
@@ -131,6 +132,11 @@ function render() {
 
 function ui() {
   const port = Number(flags.port ?? 4600);
+  // Ctrl+C es la forma normal de cerrar la interfaz: se sale con código 0. Sin esto, en Windows el proceso muere con
+  // 0xC000013A (STATUS_CONTROL_C_EXIT) y `npm run ui` lo informa como error (ELIFECYCLE + aviso de node_modules).
+  const shutdown = () => { console.log("\nFactory cerrada."); process.exit(0); };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
   // La URL de redirección tiene que coincidir EXACTA con la registrada en TikTok for Developers (Login Kit → Desktop).
   const motion = createMotion({ root: ROOT, output: OUTPUT });
   const tiktok = createTikTok({ dir: path.join(ROOT, "social"), outputDir: OUTPUT, redirectUri: `http://localhost:${port}/api/tiktok/callback/` });
@@ -222,11 +228,19 @@ function ui() {
       const file = fromOutput ? path.resolve(OUTPUT, source) : path.resolve(MEDIA, client, source);
       if (!file.startsWith((fromOutput ? OUTPUT : path.join(MEDIA, client)) + path.sep) || !fs.existsSync(file)) return json(res, { error: "no encuentro ese video" }, 400);
       const name = slug(b.name || `letra-${path.basename(source, path.extname(source))}`).slice(0, 50) || "letra";
+      // Canción de la biblioteca en lugar del audio del video: es la que suena y la que se subtitula.
+      let music = null;
+      if (b.track) {
+        const id = String(b.track), tf = findTrack(id);
+        if (!tf) return json(res, { error: "esa canción ya no está en tu biblioteca (music/)" }, 400);
+        const info = musicLibrary()[id] ?? {};
+        music = { id, file: tf, from: Math.max(0, Number(b.trackFrom) || 0), artist: info.artist ?? null, title: info.title ?? id };
+      }
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "lyrics", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, source, fromOutput, font: LYRIC_FONTS.includes(b.font) ? b.font : null, position: LYRIC_POSITIONS[b.position] ? b.position : "bottom", title: String(b.title ?? name).slice(0, 80), format: PLATFORMS[b.format] ? b.format : "instagram-reels", show: ["both", "es", "en"].includes(b.show) ? b.show : "both",
                language: ["auto", "es", "en"].includes(b.language) ? b.language : "auto", style: LYRIC_STYLES[b.style] ? b.style : "karaoke",
-               accent: /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : null, from: Math.max(0, Number(b.from) || 0), duration: Number(b.duration) || null, full: !!b.full,
+               accent: /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : null, from: Math.max(0, Number(b.from) || 0), duration: Number(b.duration) || null, full: !!b.full, music,
                model: specToString(parseSpec(b.model)), quality: ["draft", "looks", "delivery"].includes(b.quality) ? b.quality : "looks" },
       };
       startRun(g);
@@ -826,7 +840,7 @@ function ui() {
       const name = slug(b.name || path.basename(track, path.extname(track))).slice(0, 50) || "cancion";
       const dir = path.join(ROOT, "films", client, name);
       try {
-        json(res, { ...(await songScript({ file: track, start: b.start, duration: b.duration, projectDir: dir, language: b.language === "en" ? "en" : "es", brand: String(b.brand ?? "").slice(0, 80), topic: String(b.topic ?? "").slice(0, 300), model: b.model })), name });
+        json(res, { ...(await songScript({ file: track, start: b.start, duration: b.duration, projectDir: dir, language: b.language === "en" ? "en" : "es", brand: String(b.brand ?? "").slice(0, 80), topic: String(b.topic ?? "").slice(0, 300), model: "codex:" })), name });
       } catch (e) { json(res, { error: e.message }, 500); }
     },
     "POST /api/film": async (req, res) => {
@@ -843,7 +857,7 @@ function ui() {
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "film", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, style: style.slug, styleName: style.name, script, language: b.language === "en" ? "en" : "es", vertical: b.vertical !== false,
-               seconds: Math.min(120, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, voice: b.song ? false : b.voice !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
+               seconds: Math.min(120, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, voice: b.song || b.mute ? false : b.voice !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
       };
       startRun(g);
       json(res, { id: g.id });
@@ -944,6 +958,42 @@ function ui() {
     },
     // Abre el proyecto del video en el Studio de HyperFrames (editor visual con línea de tiempo).
     // Quitar videos que no sirven: se mueven a la papelera de macOS (se pueden recuperar), no se borran para siempre.
+    // Pone una canción de la biblioteca a un video ya hecho y lo guarda como un video NUEVO al lado del original.
+    // La imagen se copia sin recodificar (tarda segundos); el audio se normaliza a -14 LUFS con fundidos.
+    "POST /api/videos/music": async (req, res) => {
+      const b = await body(req);
+      const src = path.resolve(OUTPUT, String(b.path ?? ""));
+      if (!src.startsWith(OUTPUT + path.sep) || !src.toLowerCase().endsWith(".mp4") || !fs.existsSync(src)) return json(res, { error: "no encuentro ese video" }, 400);
+      const id = String(b.track ?? ""), song = findTrack(id);
+      if (!song) return json(res, { error: "elige una canción de tu biblioteca" }, 400);
+      const info = musicLibrary()[id] ?? {};
+      const vdur = videoInfo(src).duration;
+      if (!vdur) return json(res, { error: "no pude leer la duración del video" }, 500);
+      const from = Math.max(0, Number(b.trackFrom) || 0);
+      const sdur = probeDuration(song);
+      if (sdur && from > sdur - 1) return json(res, { error: "la canción termina antes de ese segundo: elige un inicio más temprano" }, 400);
+      // ¿El video original tiene audio? (para mezclarlo por debajo si se pide)
+      const hasAudio = spawnSync("ffprobe", ["-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", src], { encoding: "utf8" }).stdout?.trim();
+      const keep = !!b.keepOriginal && !!hasAudio;
+      const D = vdur.toFixed(3), fadeOut = Math.max(0, vdur - 1).toFixed(3);
+      // La canción dura lo que el video; si se acaba antes, se rellena con silencio (el video nunca se corta).
+      const songChain = `[1:a]atrim=0:${D},asetpts=PTS-STARTPTS,${LOUDNESS},afade=t=in:d=0.3,afade=t=out:st=${fadeOut}:d=1,apad=whole_dur=${D}`;
+      const graph = keep ? `${songChain}[m];[0:a]volume=0.25,apad=whole_dur=${D}[o];[m][o]amix=inputs=2:duration=first:normalize=0[a]` : `${songChain}[a]`;
+      // Nombre nuevo al lado del original, sin pisar nada.
+      const base = `${path.basename(src, ".mp4")}-${slug(info.title ?? id).slice(0, 30) || "cancion"}`;
+      let out = path.join(path.dirname(src), `${base}.mp4`);
+      for (let n = 2; fs.existsSync(out); n++) out = path.join(path.dirname(src), `${base}-${n}.mp4`);
+      const r = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", src, "-ss", String(from), "-i", song, "-filter_complex", graph,
+        "-map", "0:v:0", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", D, "-movflags", "+faststart", out], { encoding: "utf8" });
+      if (r.status !== 0 || !fs.existsSync(out)) { fs.rmSync(out, { force: true }); return json(res, { error: `ffmpeg no pudo unirlos: ${(r.stderr || r.error?.message || "").trim().split("\n").pop()}` }, 500); }
+      // Metadatos: los del original + la canción. Sin «project»: re-renderizar el proyecto volvería al audio de antes.
+      let meta = {};
+      try { meta = JSON.parse(fs.readFileSync(src.replace(/\.mp4$/, ".json"), "utf8")); } catch {}
+      const { project: _p, ...rest } = meta;
+      fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ ...rest, name: path.basename(out, ".mp4"), track: { id, artist: info.artist ?? null, title: info.title ?? id }, start: from,
+        experimental: !!info.experimental, source: path.relative(OUTPUT, src).split(path.sep).join("/"), keepOriginal: keep, createdAt: Date.now() }, null, 1));
+      json(res, { ok: true, path: path.relative(OUTPUT, out).split(path.sep).join("/") });
+    },
     "POST /api/videos/delete": async (req, res) => {
       const { paths, project } = await body(req);
       if (!Array.isArray(paths) || !paths.length) return json(res, { error: "elige al menos un video" }, 400);
@@ -965,7 +1015,7 @@ function ui() {
     },
     "POST /api/studio": async (req, res) => {
       const project = projectPath((await body(req)).project);
-      const r = await run("npx", ["--yes", `hyperframes@${HF_VERSION}`, "preview", "--background", "--json", "--no-open"], 90000, project);
+      const r = await run(NPX, [...NPX_ARGS, "--yes", `hyperframes@${HF_VERSION}`, "preview", "--background", "--json", "--no-open"], 90000, project);
       let info = null;
       try { info = JSON.parse(r.log.slice(r.log.indexOf("{"), r.log.lastIndexOf("}") + 1)).result; } catch {}
       if (!info?.studioUrl) return json(res, { error: "no se pudo abrir el Studio: " + (r.log.trim().split("\n").pop() || "sin detalle") }, 500);
@@ -1094,7 +1144,7 @@ function driveName(rel) {
 
 // ¿Está rclone listo con una cuenta de Google Drive? Se usa el primer remoto de tipo «drive».
 function driveStatus() {
-  if (spawnSync("which", ["rclone"]).status !== 0)
+  if (!hasBin("rclone"))
     return { installed: false, ready: false, hint: "Falta rclone. Instálalo con: brew install rclone" };
   const r = spawnSync("rclone", ["config", "dump"], { encoding: "utf8" });
   let remotes = {}; try { remotes = JSON.parse(r.stdout || "{}"); } catch {}
@@ -1177,7 +1227,7 @@ async function trackBeats(id) {
   const src = findTrack(id) ?? notFound();
   const cache = path.join(MUSIC, "_peaks", `${id}.beats.json`);
   if (fs.existsSync(cache) && fs.statSync(cache).mtimeMs > fs.statSync(src).mtimeMs) return JSON.parse(fs.readFileSync(cache, "utf8"));
-  const { ok, log } = await run("npx", ["--yes", `hyperframes@${HF_VERSION}`, "beats", src, "--json"], 180000);
+  const { ok, log } = await run(NPX, [...NPX_ARGS, "--yes", `hyperframes@${HF_VERSION}`, "beats", src, "--json"], 180000);
   let out = { bpm: null, beatTimes: [] };
   try { const j = JSON.parse(log.slice(log.indexOf("{"), log.lastIndexOf("}") + 1)); out = { bpm: j.bpm, beatTimes: j.beatTimes ?? [] }; } catch {}
   if (ok) { fs.mkdirSync(path.dirname(cache), { recursive: true }); fs.writeFileSync(cache, JSON.stringify(out)); }
@@ -1256,9 +1306,16 @@ async function body(req) {
 
 // Los binarios que spotDL instala en su propio entorno (uv tool install spotdl).
 function spotdlTool(name) {
-  const bin = spawnSync("which", ["spotdl"], { encoding: "utf8" }).stdout.trim();
+  const bin = findBin("spotdl");
   if (!bin) throw Object.assign(new Error("No encuentro spotdl. Instálalo con: uv tool install spotdl"), { status: 500 });
-  return path.join(path.dirname(fs.realpathSync(bin)), name);
+  // macOS/Linux: el spotdl del PATH es un enlace al entorno de la herramienta. Windows: es una copia, y el entorno
+  // está en la carpeta de herramientas de uv (%APPDATA%\uv\tools\spotdl\Scripts), con ejecutables .exe.
+  const win = process.platform === "win32", file = win ? `${name}.exe` : name;
+  const dirs = [path.dirname(fs.realpathSync(bin))];
+  if (win) dirs.push(path.join(process.env.UV_TOOL_DIR ?? path.join(process.env.APPDATA ?? "", "uv", "tools"), "spotdl", "Scripts"));
+  const found = dirs.map((d) => path.join(d, file)).find((f) => fs.existsSync(f));
+  if (!found) throw Object.assign(new Error(`No encuentro ${name} dentro del entorno de spotdl`), { status: 500 });
+  return found;
 }
 
 const INGEST = new Map();
@@ -1272,7 +1329,7 @@ function toolStatus() {
   return v;
 }
 function toolStatus0() {
-  const has = (b) => spawnSync("which", [b]).status === 0;
+  const has = hasBin;
   const ver = (b, a = ["--version"]) => { const r = spawnSync(b, a, { encoding: "utf8" }); return (r.stdout || r.stderr || "").split("\n")[0].trim().slice(0, 60); };
   const yt = ytdlpBin();
   return {
@@ -1287,11 +1344,12 @@ let ytCache = null;
 function ytdlpBin() {
   if (ytCache && Date.now() - ytCache.t < 600000) return ytCache.bin;
   const found = [];
-  const w = spawnSync("which", ["yt-dlp"], { encoding: "utf8" }).stdout.trim();
+  const w = findBin("yt-dlp");
   if (w) found.push(w);
   try { found.push(spotdlTool("yt-dlp")); } catch {}
-  const ver = (b) => spawnSync(b, ["--version"], { encoding: "utf8" }).stdout.trim();
-  const bin = found.map((b) => [b, ver(b)]).sort((a, b) => b[1].localeCompare(a[1]))[0]?.[0] ?? "yt-dlp";
+  // Si un candidato no arranca, stdout viene undefined: se descarta en vez de romper /api/state.
+  const ver = (b) => (spawnSync(b, ["--version"], { encoding: "utf8" }).stdout ?? "").trim();
+  const bin = found.map((b) => [b, ver(b)]).filter(([, v]) => v).sort((a, b) => b[1].localeCompare(a[1]))[0]?.[0] ?? "yt-dlp";
   ytCache = { t: Date.now(), bin };
   return bin;
 }
@@ -1623,7 +1681,7 @@ function probeDuration(file) {
 }
 function probeDuration0(file) {
   const r = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" });
-  return Number(r.stdout.trim()) || 0;
+  return Number((r.stdout ?? "").trim()) || 0; // sin ffprobe: duración 0 en vez de tirar abajo la carga
 }
 
 // ---------- plantillas ----------
@@ -1654,7 +1712,7 @@ function readTemplate(name) {
 // ---------- utilidades ----------
 
 function hf(args, cwd) {
-  const r = spawnSync("npx", ["--yes", `hyperframes@${HF_VERSION}`, ...args], { cwd, stdio: "inherit" });
+  const r = spawnSync(NPX, [...NPX_ARGS, "--yes", `hyperframes@${HF_VERSION}`, ...args], { cwd, stdio: "inherit" });
   return r.status ?? 1;
 }
 

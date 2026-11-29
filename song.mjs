@@ -53,7 +53,7 @@ async function transcribe(tmp, language) {
       if (w.length >= 3) return w;
     } catch {}
   }
-  return whisperWords({ project: tmp, model: language === "en" ? "small.en" : "small", language: ["es", "en"].includes(language) ? language : "auto" }) ?? [];
+  return whisperWords({ project: tmp, model: "small", language: ["es", "en"].includes(language) ? language : "auto" }) ?? [];
 }
 
 /**

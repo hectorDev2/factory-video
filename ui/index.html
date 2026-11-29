@@ -1542,7 +1542,7 @@ function renderVideoDetail(box, v, opts = {}) {
   const a = document.createElement("a"); a.className = "btn primary"; a.href = videoUrl(v); a.download = `${v.name}.mp4`; a.textContent = "Descargar MP4"; acts.append(a);
   const mk = (label, fn) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = label; b.onclick = fn; acts.append(b); return b; };
   if (v.client) mk("♪ Subtitular", () => lyricsDialog(v.client, v.path, { fromOutput: true, url: videoUrl(v), label: v.name }));
-  mk("✂ Recortar", () => trimPanel(box, v, video)).title = "Quita segundos del inicio o del final; se guarda como una copia";
+  mk("🎵 Poner canción", () => songDialog(v)).title = "Une una canción descargada a este video y lo guarda como un video nuevo (el original no se toca)";
   mk("📤 Enviar a TikTok", () => tiktokDialog(v)).title = "Lo sube como borrador a la bandeja de tu app de TikTok, ahora o a la hora que elijas";
   mk("🗑 Eliminar", () => confirmDelete([v], afterDelete)).classList.add("danger");
   mk("Mostrar en Finder", () => api("/api/reveal", { path: v.path }).catch((e) => toast(e.message, true)));
@@ -3081,13 +3081,9 @@ async function renderClip() {
       <div class="row" style="margin-bottom:12px"><label class="field" style="flex:1;min-width:260px">Motor visual<select id="clEng"><option value="motion">Motion graphics: neón, formas y efectos (rápido, ~minutos)</option><option value="lemo">Lemo-Opuscar: escenarios de cine hechos por la IA (lento)</option></select></label></div>
       <div id="clLemo" hidden class="card2" style="margin:0 0 12px;padding:12px">
         <p class="hint" style="margin:0 0 10px">La IA dirige <b>escenarios</b> que cuentan la letra (un lugar o mundo por tramo), con los cortes en los beats y <b>sin texto</b>; después se pone encima la letra oficial sincronizada. Tarda <b>de 30 a 90 minutos</b> y gasta bastante de tu plan de Claude (menos con Sonnet y esfuerzo medio). Prueba antes con un fragmento corto (20–30 s).</p>
-        <span class="mk-lbl" style="margin-top:0">Estilo de Lemo</span>
-        <input type="hidden" id="clFStyle" />
-        <div class="lm-sel" id="clFSel"><div class="lm-img"></div><div><b id="clFName">Elige un estilo</b><small id="clFLine"></small></div></div>
-        <div class="lm-tools"><input id="clFSearch" type="search" placeholder="Buscar estilo (en español o inglés): acuarela, neón, anime, mapa, tiza…" autocomplete="off" /><span class="hint" id="clFCount"></span></div>
-        <div class="row" id="clFCats" style="gap:6px;flex-wrap:wrap;margin:8px 0 0"></div>
-        <div class="gu-grid lm-grid" id="clFGrid"><p class="hint">Cargando estilos…</p></div>
-        <label class="field" style="margin-top:12px;max-width:320px">Esfuerzo de la IA<select id="clEffort"><option value="medium">Medio (recomendado)</option><option value="high">Alto (más lento y caro)</option></select></label>
+        <div class="row"><label class="field" style="flex:2;min-width:240px">Estilo de Lemo<select id="clFStyle"></select></label>
+          <label class="field">Esfuerzo de la IA<select id="clEffort"><option value="medium">Medio (recomendado)</option><option value="high">Alto (más lento y caro)</option></select></label></div>
+        <p class="hint" id="clFLine" style="margin:8px 0 0"></p>
         <label class="field" style="margin-top:8px">Idea o ambiente <span class="hint">(opcional)</span><input id="clTheme" placeholder="Ej.: un viaje nocturno por la ciudad, colores cálidos" /></label></div>
       <div class="row"><label class="field">Cliente<select id="clClient">${state.clients.map((c) => `<option${c === state.client ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
         <label class="field">Nombre<input id="clName" placeholder="mi-videoclip" /></label>
@@ -3110,29 +3106,10 @@ async function renderClip() {
     try {
       const d = await api("/api/film/styles"); fstyles = d.styles.filter((x) => !x.needsImages);
       if (!d.status.ready) { $("#clFLine").textContent = "⚠ " + (d.status.hint ?? "Lemo-Opuscar no está listo"); }
-      const cats = ["", ...new Set(fstyles.map((x) => x.category))];
-      let cat = "", q = "", cur = "";
-      const ES = { acuarela: "watercolor", neon: "neon", mapa: "map", mapas: "map", papel: "paper", madera: "woodcut", pintura: "painting oil impasto", dibujo: "drawing sketch pencil", lapiz: "pencil", tiza: "chalkboard", pizarra: "chalkboard whiteboard", anime: "anime cel", dibujos: "cartoon", animados: "cartoon", caricatura: "cartoon", retro: "vintage 1920s 80s", antiguo: "vintage 1920s", viejo: "vintage silent", cine: "film", pelicula: "film", mudo: "silent", noticias: "news", noticiero: "news", juego: "game pixel", juegos: "game pixel", pixeles: "pixel", datos: "data", grafico: "chart graph data", tinta: "ink", vidrio: "glass stained", cristal: "glass", juguete: "toy brick", ladrillos: "brick", miniatura: "miniature tilt-shift", isometrico: "isometric", plano: "blueprint", planos: "blueprint", circuito: "circuit", termico: "thermal", sombras: "shadow silhouette", sombra: "shadow silhouette", grabado: "engraving woodcut", cartel: "poster", futurista: "hologram hud sci-fi", ciudad: "city", fuego: "firefly", luz: "light", luces: "light neon", linea: "line", lineas: "lines", collage: "collage", oscuro: "dark", crayon: "crayon", color: "colored" };
-      const cname = { "3D & Miniature": "3D y miniatura", Cartoons: "Dibujos animados", "Data & Maps": "Datos y mapas", "Edit & Documentary": "Edición y documental", "Film & Tape": "Cine y cinta", Games: "Juegos", "Graphic & Type": "Gráfico y tipografía", "Instruments & Evidence": "Instrumentos", "Light & Lines": "Luz y líneas", "Line Diagrams": "Diagramas", "Painting & Illustration": "Pintura e ilustración", "Print & Printmaking": "Grabado e impresión", "Screens & Interfaces": "Pantallas", "Sketch & Board": "Boceto y pizarra", "Traditional Crafts": "Artesanía" };
-      const poster = (x) => `/api/film/poster?slug=${enc(x.slug)}`;
-      const sel = (x) => { cur = x.slug; $("#clFStyle").value = x.slug; $("#clFName").textContent = x.name + (x.film ? " · " + x.film : ""); $("#clFLine").textContent = x.line ?? "";
-        const im = $("#clFSel .lm-img"); im.innerHTML = x.hasPoster ? `<img alt="" src="${poster(x)}">` : ""; $$("#clFGrid .gu-card").forEach((c) => c.classList.toggle("on", c.dataset.slug === cur)); };
-      const draw = () => {
-        $$("#clFCats .pillbtn").forEach((b) => b.classList.toggle("on", b.dataset.c === cat));
-        const norm = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-        const terms = norm(q).split(/\s+/).filter(Boolean).map((t) => [t, ...(ES[t] ?? "").split(" ")].filter(Boolean));
-        const list = fstyles.filter((x) => { if (cat && x.category !== cat) return false; const hay = norm([x.name, x.film, x.line, x.category, x.slug].join(" ")); return terms.every((alts) => alts.some((a) => hay.includes(a))); });
-        $("#clFCount").textContent = `${list.length} de ${fstyles.length}`;
-        const grid = $("#clFGrid"); grid.innerHTML = list.length ? "" : '<p class="hint">Ningún estilo coincide.</p>';
-        for (const x of list) {
-          const c = document.createElement("button"); c.type = "button"; c.dataset.slug = x.slug; c.className = "gu-card" + (x.slug === cur ? " on" : ""); c.innerHTML = '<div class="gu-img"></div><b></b><small></small>';
-          if (x.hasPoster) { const im = document.createElement("img"); im.loading = "lazy"; im.alt = ""; im.src = poster(x); $(".gu-img", c).append(im); }
-          $("b", c).textContent = x.name; $("small", c).textContent = x.line ?? ""; c.onclick = () => sel(x); grid.append(c);
-        }
-      };
-      $("#clFCats").innerHTML = ""; for (const c of cats) { const b = document.createElement("button"); b.type = "button"; b.className = "pillbtn"; b.dataset.c = c; b.textContent = c ? (cname[c] ?? c) : "Todos"; b.onclick = () => { cat = c; draw(); }; $("#clFCats").append(b); }
-      $("#clFSearch").oninput = () => { q = $("#clFSearch").value.trim(); draw(); };
-      draw(); sel(fstyles.find((x) => x.slug === "watercolor") ?? fstyles[0]);
+      const cats = [...new Set(fstyles.map((x) => x.category))];
+      $("#clFStyle").innerHTML = cats.map((c) => `<optgroup label="${esc(c)}">${fstyles.filter((x) => x.category === c).map((x) => `<option value="${esc(x.slug)}">${esc(x.name)}${x.film ? " · " + esc(x.film) : ""}</option>`).join("")}</optgroup>`).join("");
+      const show = () => { const x = fstyles.find((y) => y.slug === $("#clFStyle").value); $("#clFLine").textContent = x?.line ?? ""; };
+      $("#clFStyle").onchange = show; show();
     } catch (e) { $("#clFLine").textContent = "⚠ " + e.message; }
   };
   $("#clSpots").onclick = () => showHotspots($("#clSpotsBox"), $("#clSpots"), $("#clTrack").value, Number($("#clDur").value) || 30, (t) => { $("#clStart").value = Math.round(t); $("#clStart").dispatchEvent(new Event("input")); });
@@ -3182,14 +3159,14 @@ async function renderGuion() {
       <div class="spots" id="guSpotsBox" hidden></div>
       <div class="row" style="margin-top:10px"><label class="field" style="flex:1;min-width:260px">Idea o tema del video <small>(opcional)</small><input id="guTopic" placeholder="Ej.: una noche de fiesta en la ciudad" /></label>
         <button class="btn primary" id="guMake" type="button" style="align-self:end">✨ Armar el guion con la IA</button></div>
-      <p class="hint" id="guSongMsg" style="margin:8px 0 0">La IA escucha el fragmento, saca la letra y propone las escenas. Después puedes corregir el guion antes de hacer la película.</p></section>
+      <p class="hint" id="guSongMsg" style="margin:8px 0 0">Codex escucha el fragmento, saca la letra y propone las escenas. Después puedes corregir el guion antes de hacer la película.</p></section>
     <section class="card2 gu-brief"><div class="wz-card-h"><h3 id="guH1">1 · Tu guion</h3><span class="hint" id="guCount"></span></div>
       <textarea id="guScript" rows="9" placeholder="Escena 1: …&#10;Escena 2: …&#10;(Cada párrafo o línea será una escena. Mejor claro y corto.)"></textarea>
       <div class="row" style="margin-top:12px"><label class="field">Cliente<select id="guClient"></select></label><label class="field">Nombre<input id="guName" placeholder="mi-pelicula" /></label>
         <label class="field">Idioma<select id="guLang"><option value="es">Español</option><option value="en">Inglés</option></select></label>
         <label class="field">Formato<select id="guFmt"><option value="v">Vertical 9:16 (redes)</option><option value="h">Horizontal 16:9</option></select></label>
         <label class="field">Duración (s)<input id="guSec" type="number" min="20" max="120" value="45" /></label>
-        <label class="field">IA directora<select id="guModel"><option value="claude:sonnet">Claude Sonnet · gasta menos (recomendada con Pro)</option><option value="claude:opus">Claude Opus · máxima calidad</option></select></label><label class="field">Esfuerzo<select id="guEffort"><option value="medium">Medio · más rápido y barato</option><option value="high">Alto · más cuidado</option></select></label><label class="check" style="align-self:end"><input type="checkbox" id="guVoice" checked /> Con narración</label></div>
+        <label class="field">IA directora<select id="guModel"><option value="claude:sonnet">Claude Sonnet · gasta menos (recomendada con Pro)</option><option value="claude:opus">Claude Opus · máxima calidad</option></select></label><label class="field">Esfuerzo<select id="guEffort"><option value="medium">Medio · más rápido y barato</option><option value="high">Alto · más cuidado</option></select></label><label class="check" style="align-self:end"><input type="checkbox" id="guVoice" checked /> Con narración</label><label class="check" style="align-self:end" title="El video sale mudo (con una pista de silencio): ideal para ponerle después un sonido o la canción desde la biblioteca de TikTok o Instagram"><input type="checkbox" id="guMute" /> <span id="guMuteLbl">Sin audio (video mudo)</span></label></div>
     </section>
     <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>2 · Elige el estilo</h3><span class="hint" id="guPick">Ninguno elegido</span></div>
       <div class="chips" id="guCats"></div><div class="gu-grid" id="guGrid"></div></section>
@@ -3210,7 +3187,10 @@ async function renderGuion() {
     gu.mode = b.dataset.m; $$("#guMode button").forEach((x) => x.classList.toggle("on", x === b));
     $("#guSong").hidden = gu.mode !== "song"; $("#guH1").textContent = gu.mode === "song" ? "B · El guion (revísalo y corrígelo)" : "1 · Tu guion";
     for (const id of ["guSec", "guVoice"]) { const l = $("#" + id).closest("label"); if (l) l.hidden = gu.mode === "song"; }
+    $("#guMuteLbl").textContent = gu.mode === "song" ? "Sin audio (sincronizado a la canción, para ponerla desde TikTok)" : "Sin audio (video mudo)";
   }));
+  // Mudo y narración se excluyen: sin audio no hay voz.
+  $("#guMute").onchange = () => { const m = $("#guMute").checked; $("#guVoice").disabled = m; if (m) $("#guVoice").checked = false; };
   const hear = new Audio();
   $("#guHear").onclick = () => {
     if (!hear.paused) { hear.pause(); $("#guHear").textContent = "▶ Escuchar el fragmento"; return; }
@@ -3225,7 +3205,7 @@ async function renderGuion() {
     hear.pause(); $("#guHear").textContent = "▶ Escuchar el fragmento";
     const btn = $("#guMake"), msg = $("#guSongMsg"); btn.disabled = true; btn.textContent = "Escuchando y escribiendo… (1–2 min)"; msg.textContent = "Recortando el fragmento, sacando la letra y escribiendo las escenas…";
     try {
-      const r = await api("/api/film/song-script", { client: $("#guClient").value, name, track: $("#guTrack").value, start: Number($("#guStart").value) || 0, duration: Number($("#guSDur").value) || 40, language: $("#guLang").value, topic: $("#guTopic").value.trim(), brand: $("#guClient").value, model: state.ai?.text });
+      const r = await api("/api/film/song-script", { client: $("#guClient").value, name, track: $("#guTrack").value, start: Number($("#guStart").value) || 0, duration: Number($("#guSDur").value) || 40, language: $("#guLang").value, topic: $("#guTopic").value.trim(), brand: $("#guClient").value, model: "codex:" });
       $("#guScript").value = r.script; $("#guScript").oninput(); gu.songName = r.name; gu.songSec = r.duration; $("#guName").value = r.name;
       msg.textContent = `Listo: ${r.scenes} escenas para ${r.duration} s${r.words ? "" : " (no se entendió letra: la IA se basó en el tema)"}. Corrige lo que quieras y elige el estilo.`;
       $("#guScript").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -3258,7 +3238,7 @@ async function startFilm() {
   $("#guGo").disabled = true; $("#guMsg").textContent = "";
   try {
     if (gu.mode === "song" && !gu.songName) { $("#guHear")?.scrollIntoView({ block: "center" }); $("#guGo").disabled = false; return toast("Primero arma el guion con la IA a partir del fragmento.", true); }
-    const { id } = await api("/api/film", { client: $("#guClient").value, name: gu.mode === "song" ? gu.songName : (name || x.film), song: gu.mode === "song", style: gu.style, script, language: $("#guLang").value, vertical: $("#guFmt").value === "v", seconds: gu.mode === "song" ? gu.songSec : (Number($("#guSec").value) || 45), voice: $("#guVoice").checked, model: $("#guModel").value, effort: $("#guEffort").value });
+    const { id } = await api("/api/film", { client: $("#guClient").value, name: gu.mode === "song" ? gu.songName : (name || x.film), song: gu.mode === "song", style: gu.style, script, language: $("#guLang").value, vertical: $("#guFmt").value === "v", seconds: gu.mode === "song" ? gu.songSec : (Number($("#guSec").value) || 45), voice: $("#guVoice").checked, mute: $("#guMute").checked, model: $("#guModel").value, effort: $("#guEffort").value });
     const box = $("#guRun"); box.hidden = false; $("#guRes").innerHTML = ""; $("#guBar").style.width = "0"; box.scrollIntoView({ behavior: "smooth", block: "nearest" });
     const r = await pollRun(id, { bar: $("#guBar"), status: $("#guSt"), time: $("#guTm"), act: $("#guAct") });
     $("#guSt").textContent = "¡Película lista!"; await loadVideos().catch(() => {});
@@ -3538,6 +3518,7 @@ function lyricsDialog(client, source, opts = {}) {
   const nets = state.platforms.map((p) => `<option value="${p.id}">${p.network} · ${p.label}</option>`).join("");
   const fonts = (state.lyricFonts ?? []).map((f) => `<option>${esc(f)}</option>`).join("");
   const pos = (state.lyricPositions ?? []).map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join("");
+  const tracks = (state.tracks ?? []).map((t) => `<option value="${esc(t.id)}">♪ ${esc(t.artist ? t.artist + " — " : "")}${esc(t.title ?? t.id)} (${mmss(t.duration)})${t.experimental ? " ⚠" : ""}</option>`).join("");
   dlg.innerHTML = `<div class="ly-head"><span class="ic">▤</span><div><h3>${opts.title ?? "Subtitular el video"}</h3><span class="hint">Video activo: <b id="lyName"></b></span></div>
       <span class="chip on">Voz local + IA a elegir</span>
       <div class="modes"><span class="hint">Idioma en pantalla</span><div class="seg2" id="lyShow"><button data-v="both" class="on">Español + Inglés</button><button data-v="es">Solo ES</button><button data-v="en">Solo EN</button></div><button class="roundbtn" id="lyX" aria-label="Cerrar">✕</button></div></div>
@@ -3551,6 +3532,11 @@ function lyricsDialog(client, source, opts = {}) {
       </div>
       <div class="row" style="margin:0"><label class="field grow">La canción está en<select id="lyLang"><option value="auto">Detectar</option><option value="es">Español</option><option value="en">Inglés</option></select></label>
         <label class="field grow">Destino<select id="lyFmt">${nets}</select></label></div>
+      <div class="row" style="margin:0;align-items:flex-end"><label class="field grow">Audio que se subtitula<select id="lyTrack"><option value="">🎬 El audio del video</option>${tracks}</select></label>
+        <label class="field" id="lyTFromL" hidden>Desde el segundo de la canción<input type="number" id="lyTFrom" min="0" step="0.5" value="0" style="width:110px" /></label></div>
+      <div class="row" id="lyTBtns" hidden style="margin:0"><button type="button" class="btn" id="lyTHear">▶ Escuchar con el video</button><button type="button" class="btn" id="lyTSpots">🔥 Sugerir los mejores segundos</button><span class="hint">El video queda mudo y suena la canción: su letra es la que se subtitula.</span></div>
+      <div class="spots" id="lyTSpotsBox" hidden></div>
+      <p class="hint" style="margin:0">¿No está la canción? <button type="button" class="linkbtn" id="lyToMusic">Descárgala en Música →</button></p>
       <div class="durbox"><div class="row" style="margin:0;align-items:flex-end"><label class="field">Duración exacta (s)<input type="number" id="lyDur" min="3" step="0.5" style="width:110px" /></label><label class="field">Empieza en el segundo<input type="number" id="lyFrom" min="0" step="0.5" value="0" style="width:110px" /></label><label class="field">IA<select id="lyAi">${aiOptionsHtml(aiDefault())}</select></label><label class="field">Calidad<select id="lyQ"><option value="draft">Borrador (rápido)</option><option value="looks" selected>Normal</option><option value="delivery">Final (lenta)</option></select></label></div>
         <div class="chips" id="lyChips" style="margin-top:10px"></div>
         <p class="hint" id="lyDurInfo" style="margin:8px 0 0"></p></div>
@@ -3602,7 +3588,10 @@ function lyricsDialog(client, source, opts = {}) {
   let vdur = 0, full = false;
   const platform = () => state.platforms.find((x) => x.id === $("#lyFmt", dlg).value);
   const fmtT = (t) => { const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(1).padStart(4, "0")}`; };
-  const maxDur = () => { const from = Math.max(0, Number($("#lyFrom", dlg).value) || 0); return Math.max(3, Math.floor(Math.min(1800, vdur ? vdur - from : 90) * 2) / 2); };
+  // Canción elegida (o null = audio del video). Con canción, el tramo tampoco puede pasar de lo que queda de ella.
+  const song = () => (state.tracks ?? []).find((t) => t.id === $("#lyTrack", dlg).value) ?? null;
+  const songLeft = () => { const t = song(); return t?.duration ? t.duration - (Number($("#lyTFrom", dlg).value) || 0) : Infinity; };
+  const maxDur = () => { const from = Math.max(0, Number($("#lyFrom", dlg).value) || 0); return Math.max(3, Math.floor(Math.min(1800, vdur ? vdur - from : 90, songLeft()) * 2) / 2); };
   const syncDur = (reset) => {
     const el = $("#lyDur", dlg), max = maxDur(), p = platform(), pmax = p?.max ?? 90;
     el.max = max;
@@ -3615,7 +3604,8 @@ function lyricsDialog(client, source, opts = {}) {
     $("#lyChips", dlg).innerHTML = chips.map(([x, label, isFull]) => `<button type="button" class="pillbtn${(isFull ? full : !full && Math.abs(x - d) < 0.01) ? " on" : ""}" data-d="${x}" data-f="${isFull ? 1 : 0}">${label}</button>`).join("");
     $$("#lyChips button", dlg).forEach((btn) => (btn.onclick = () => { el.value = btn.dataset.d; full = btn.dataset.f === "1"; syncDur(); }));
     const over = d > pmax + 0.01;
-    $("#lyDurInfo", dlg).innerHTML = `${vdur ? `El video dura ${fmtT(vdur)}. ` : ""}El reel irá de ${fmtT(from)} a ${fmtT(from + d)}.${over ? ` <b style="color:var(--warn)">⚠ Pasa del máximo de ${p.network} ${p.label} (${pmax} s): lo creamos igual, pero esa red no lo aceptará en ese formato.</b>` : ""}${d > 120 ? ` <b>Es largo: el render puede tardar bastante (calcula entre 4 y 8 s por cada segundo de video). «Borrador» va más rápido.</b>` : ""}`;
+    const s = song(), sf = Number($("#lyTFrom", dlg).value) || 0;
+    $("#lyDurInfo", dlg).innerHTML = `${vdur ? `El video dura ${fmtT(vdur)}. ` : ""}El reel irá de ${fmtT(from)} a ${fmtT(from + d)}.${s ? ` Suena <b>${esc(s.title ?? s.id)}</b> de ${fmtT(sf)} a ${fmtT(sf + d)}.` : ""}${s?.experimental ? ` <b style="color:var(--warn)">⚠ Canción experimental sin licencia: sirve para probar, no para publicar.</b>` : ""}${over ? ` <b style="color:var(--warn)">⚠ Pasa del máximo de ${p.network} ${p.label} (${pmax} s): lo creamos igual, pero esa red no lo aceptará en ese formato.</b>` : ""}${d > 120 ? ` <b>Es largo: el render puede tardar bastante (calcula entre 4 y 8 s por cada segundo de video). «Borrador» va más rápido.</b>` : ""}`;
     const q = $("#lyQ", dlg); if (d > 180 && !q.dataset.touched) q.value = "draft";
   };
   live.onloadedmetadata = () => { vdur = live.duration || 0; syncDur(true); };
@@ -3625,12 +3615,33 @@ function lyricsDialog(client, source, opts = {}) {
   $("#lyFrom", dlg).oninput = () => { syncDur(); live.currentTime = Number($("#lyFrom", dlg).value) || 0; };
   const res = () => { const p = platform(); $("#lyRes", dlg).textContent = p ? `${p.w}×${p.h}` : ""; syncDur(true); };
   $("#lyFmt", dlg).onchange = res; res(); paint();
+  // --- Canción de la biblioteca en lugar del audio del video ---
+  const hear = new Audio();
+  const stopHear = () => { hear.pause(); clearTimeout(hear._t); $("#lyTHear", dlg).textContent = "▶ Escuchar con el video"; };
+  $("#lyTrack", dlg).onchange = () => {
+    const on = !!song(); stopHear();
+    $("#lyTFromL", dlg).hidden = $("#lyTBtns", dlg).hidden = !on; $("#lyTSpotsBox", dlg).hidden = true;
+    if (on) { $("#lyTFrom", dlg).value = 0; if ($("#lyLang", dlg).value === "auto" && song().language) $("#lyLang", dlg).value = song().language; }
+    syncDur(true);
+  };
+  $("#lyTFrom", dlg).oninput = () => { stopHear(); syncDur(); };
+  $("#lyTHear", dlg).onclick = () => {
+    if (!hear.paused) return stopHear();
+    const s = song(); if (!s) return;
+    const from = Number($("#lyFrom", dlg).value) || 0, d = Number($("#lyDur", dlg).value) || 15;
+    hear.src = "/api/audio?id=" + enc(s.id); hear.currentTime = Number($("#lyTFrom", dlg).value) || 0;
+    live.currentTime = from; live.play().catch(() => {}); hear.play().catch(() => {});
+    $("#lyTHear", dlg).textContent = "⏸ Parar";
+    hear._t = setTimeout(stopHear, Math.min(d, 60) * 1000);
+  };
+  $("#lyTSpots", dlg).onclick = () => showHotspots($("#lyTSpotsBox", dlg), $("#lyTSpots", dlg), $("#lyTrack", dlg).value, Number($("#lyDur", dlg).value) || 30, (t) => { $("#lyTFrom", dlg).value = Math.round(t); stopHear(); syncDur(); });
+  $("#lyToMusic", dlg).onclick = () => { dlg.close(); go("musica"); };
   const close = () => dlg.close();
-  dlg.addEventListener("close", () => clearInterval(S.timer));
+  dlg.addEventListener("close", () => { clearInterval(S.timer); stopHear(); });
   $("#lyNo", dlg).onclick = $("#lyX", dlg).onclick = close;
   dlg.onclose = () => dlg.remove();
   $("#lyGo", dlg).onclick = async () => {
-    const b = { client, source, name: opts.name ?? `reel-${slug(String(opts.label ?? source).replace(/\.mp4$/i, ""))}`.slice(0, 50), fromOutput: !!opts.fromOutput, style: S.style, accent: S.color, show: S.show, font: S.font, position: S.pos, language: $("#lyLang", dlg).value, format: $("#lyFmt", dlg).value, from: Number($("#lyFrom", dlg).value) || 0, duration: Number($("#lyDur", dlg).value) || null, full, quality: $("#lyQ", dlg).value, model: $("#lyAi", dlg).value };
+    const b = { client, source, name: opts.name ?? `reel-${slug(String(opts.label ?? source).replace(/\.mp4$/i, ""))}`.slice(0, 50), fromOutput: !!opts.fromOutput, style: S.style, accent: S.color, show: S.show, font: S.font, position: S.pos, language: $("#lyLang", dlg).value, format: $("#lyFmt", dlg).value, from: Number($("#lyFrom", dlg).value) || 0, duration: Number($("#lyDur", dlg).value) || null, full, quality: $("#lyQ", dlg).value, model: $("#lyAi", dlg).value, track: $("#lyTrack", dlg).value || null, trackFrom: Number($("#lyTFrom", dlg).value) || 0 };
     try { const { id } = await api("/api/lyrics", b); dlg.close(); pollRuns(); if (opts.onStarted) opts.onStarted(id); else bgRun(id, "Subtítulos del video"); } catch (e) { toast(e.message, true); }
   };
   dlg.showModal();
@@ -3697,7 +3708,8 @@ async function reelFollow(id) {
 
 
 // ===================== TikTok: cuenta vinculada y envíos a la bandeja =====================
-// Los reels llegan como BORRADOR a la bandeja de la app de TikTok (permiso video.upload): ahí se elige portada, texto y se publica.
+// Con permiso video.publish se publican directo (en privado mientras la app no pase la auditoría de TikTok);
+// con solo video.upload llegan como BORRADOR a la bandeja de la app de TikTok y ahí se publican.
 const TK_LABEL = { programado: "Programado", subiendo: "Subiendo", procesando: "TikTok lo procesa", "en tu bandeja": "En tu bandeja", publicado: "Publicado", "falló": "Falló" };
 const TK_CHIP = { "en tu bandeja": "ok", publicado: "ok", "falló": "bad", subiendo: "on", procesando: "on" };
 const tkDate = (t) => new Date(t).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" });
@@ -3742,7 +3754,9 @@ async function renderTikTok(box) {
   if (s.linked) {
     if (s.user?.avatar) { const img = document.createElement("img"); img.src = s.user.avatar; img.alt = ""; img.referrerPolicy = "no-referrer"; $(".tk-av", acct).replaceWith(img); }
     $("b", acct).textContent = s.user?.name || "Cuenta vinculada";
-    $(".hint", acct).textContent = `Vinculada · permisos: ${s.grantedScopes}`;
+    $(".hint", acct).textContent = s.direct
+      ? `Vinculada · publica directo cuando TikTok lo permite (app auditada o cuenta privada); si no, lo deja en la bandeja de TikTok · permisos: ${s.grantedScopes}`
+      : `Vinculada · envía a la bandeja de TikTok · permisos: ${s.grantedScopes}. Para publicar directo, desvincula y vuelve a vincular aceptando «video.publish».`;
     btn.textContent = "Desvincular";
     btn.onclick = async () => {
       if (!confirm("¿Desvincular la cuenta de TikTok? Lo programado no se enviará hasta que vuelvas a vincular.")) return;
@@ -3778,7 +3792,7 @@ async function drawTkQueue(el) {
     const when = it.status === "programado" ? `sale el ${tkDate(it.at)}` : it.doneAt ? `enviado el ${tkDate(it.doneAt)}` : tkDate(it.at);
     $(".hint", row).textContent = [it.client, when].filter(Boolean).join(" · ");
     const chip = $(".chip", row);
-    chip.textContent = (TK_LABEL[it.status] ?? it.status) + (it.status === "subiendo" ? ` ${it.pct ?? 0}%` : "");
+    chip.textContent = (TK_LABEL[it.status] ?? it.status) + (it.status === "subiendo" ? ` ${it.pct ?? 0}%` : "") + (it.status === "publicado" && it.privacy === "SELF_ONLY" ? " · privado" : "");
     if (TK_CHIP[it.status]) chip.classList.add(TK_CHIP[it.status]);
     const act = (label, url, cls) => {
       const b = document.createElement("button"); b.className = "btn" + (cls ? " " + cls : ""); b.textContent = label;
@@ -3833,6 +3847,64 @@ async function tiktokDialog(v) {
       drawTkQueue($("#tkQueue"));
     } catch (e) { toast(e.message, true); b.disabled = false; sync(); }
   };
+  dlg.showModal();
+}
+
+// ===================== Poner una canción a un video ya hecho (se guarda como video nuevo) =====================
+function songDialog(v) {
+  const tracks = state.tracks ?? [];
+  if (!tracks.length) { toast("No tienes canciones en la biblioteca: descarga una en Música.", true); closeModal(); go("musica"); return; }
+  const dlg = document.createElement("dialog"); dlg.className = "lyr-dlg"; dlg.style.width = "min(640px, 94vw)";
+  dlg.innerHTML = `<div class="ly-head"><span class="ic">🎵</span><div><h3>Poner una canción</h3><span class="hint" id="sgName"></span></div></div>
+    <div style="padding:16px 22px;display:grid;gap:12px">
+      <div class="live" style="max-width:220px;justify-self:center"><video muted playsinline style="width:100%;border-radius:10px;background:#000"></video></div>
+      <label class="field">Canción de tu biblioteca<select id="sgTrack">${tracks.map((t) => `<option value="${esc(t.id)}">♪ ${esc(t.artist ? t.artist + " — " : "")}${esc(t.title ?? t.id)} (${mmss(t.duration)})${t.experimental ? " ⚠" : ""}</option>`).join("")}</select></label>
+      <div class="row" style="margin:0;align-items:flex-end"><label class="field">Desde el segundo de la canción<input type="number" id="sgFrom" min="0" step="0.5" value="0" style="width:120px" /></label>
+        <button type="button" class="btn" id="sgHear">▶ Escuchar con el video</button><button type="button" class="btn" id="sgSpots">🔥 Sugerir los mejores segundos</button></div>
+      <div class="spots" id="sgSpotsBox" hidden></div>
+      <label class="check" id="sgKeepL"><input type="checkbox" id="sgKeep" /> Mantener el audio original por debajo (al 25%)</label>
+      <p class="hint" id="sgInfo" style="margin:0"></p>
+      <p class="hint" style="margin:0">Se guarda como un video nuevo junto al original; el original no se toca. ¿No está la canción? <button type="button" class="linkbtn" id="sgToMusic">Descárgala en Música →</button></p>
+    </div>
+    <div class="ly-head ly-foot"><button class="btn" id="sgNo">Cancelar</button><button class="btn primary" id="sgGo">🎵 Unir y guardar</button></div>`;
+  document.body.append(dlg);
+  $("#sgName", dlg).textContent = v.name;
+  const video = $("video", dlg); video.src = videoUrl(v);
+  const hear = new Audio();
+  const song = () => tracks.find((t) => t.id === $("#sgTrack", dlg).value);
+  const fmtT = (t) => { const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(1).padStart(4, "0")}`; };
+  const info = () => {
+    const s = song(), f = Number($("#sgFrom", dlg).value) || 0, d = v.duration || 0;
+    const short = s?.duration && s.duration - f < d;
+    $("#sgInfo", dlg).innerHTML = `El video dura ${fmtT(d)}: sonará <b>${esc(s?.title ?? s?.id ?? "")}</b> de ${fmtT(f)} a ${fmtT(f + d)}.`
+      + (short ? ` <b style="color:var(--warn)">La canción se acaba antes: el final quedará en silencio.</b>` : "")
+      + (s?.experimental ? ` <b style="color:var(--warn)">⚠ Canción experimental sin licencia: sirve para probar, no para publicar.</b>` : "");
+  };
+  const stop = () => { hear.pause(); video.pause(); clearTimeout(hear._t); $("#sgHear", dlg).textContent = "▶ Escuchar con el video"; };
+  $("#sgTrack", dlg).onchange = () => { stop(); $("#sgFrom", dlg).value = 0; $("#sgSpotsBox", dlg).hidden = true; info(); };
+  $("#sgFrom", dlg).oninput = () => { stop(); info(); };
+  $("#sgHear", dlg).onclick = () => {
+    if (!hear.paused) return stop();
+    hear.src = "/api/audio?id=" + enc(song().id); hear.currentTime = Number($("#sgFrom", dlg).value) || 0;
+    video.currentTime = 0; video.play().catch(() => {}); hear.play().catch(() => {});
+    $("#sgHear", dlg).textContent = "⏸ Parar";
+    hear._t = setTimeout(stop, Math.min(v.duration || 30, 90) * 1000);
+  };
+  $("#sgSpots", dlg).onclick = () => showHotspots($("#sgSpotsBox", dlg), $("#sgSpots", dlg), song().id, Math.round(v.duration) || 30, (t) => { $("#sgFrom", dlg).value = Math.round(t); stop(); info(); });
+  $("#sgToMusic", dlg).onclick = () => { dlg.close(); closeModal(); go("musica"); };
+  $("#sgNo", dlg).onclick = () => dlg.close();
+  dlg.onclose = () => { stop(); dlg.remove(); };
+  $("#sgGo", dlg).onclick = async () => {
+    const b = $("#sgGo", dlg); b.disabled = true; b.textContent = "Uniendo…"; stop();
+    try {
+      const r = await api("/api/videos/music", { path: v.path, track: song().id, trackFrom: Number($("#sgFrom", dlg).value) || 0, keepOriginal: $("#sgKeep", dlg).checked });
+      dlg.close(); toast("Video guardado con la canción");
+      await loadVideos(); refreshVideosView();
+      const fresh = state.videos.find((x) => x.path === r.path);
+      if (fresh && !$("#modal").hidden) openModal([fresh], 0);
+    } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = "🎵 Unir y guardar"; }
+  };
+  info();
   dlg.showModal();
 }
 

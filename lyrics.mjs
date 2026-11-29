@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { askJson } from "./ai.mjs";
-import { alignOfficial, locateLyrics } from "./lyricsource.mjs";
+import { hasBin, NPX, NPX_ARGS } from "./bin.mjs";
 
 export const LYRIC_STYLES = {
   karaoke: "Relleno karaoke: la palabra se llena de color mientras suena",
@@ -70,22 +70,30 @@ export function fasterWords({ file, language, prompt }) {
 // `hyperframes transcribe`, sobre todo con una intro antes de la voz. Límite conocido: en los primeros segundos
 // del audio (y con música densa) Whisper puede estirar los tiempos; Parakeet es más fiable (ver README).
 // Devuelve null si falta el programa o el modelo (entonces se usa hyperframes, que descarga el modelo).
-export function whisperWords({ project, model, language, prompt }) {
-  const bin = ["whisper-cli", "whisper-cpp"].find((b) => spawnSync("which", [b]).status === 0);
+export function whisperWords({ project, model, language }) {
+  const bin = ["whisper-cli", "whisper-cpp"].find(hasBin);
   const modelFile = path.join(os.homedir(), ".cache", "hyperframes", "whisper", "models", `ggml-${model}.bin`);
   if (!bin || !fs.existsSync(modelFile)) return null;
   const wav = path.join(project, "assets", "audio16k.wav"), base = path.join(project, "assets", "whisper");
   spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(project, "assets", "audio.m4a"), "-ac", "1", "-ar", "16000", wav]);
-  const r = spawnSync(bin, ["-m", modelFile, "-f", wav, "-l", language, "-ml", "1", "-sow", "-ojf", "-of", base, ...(prompt ? ["--prompt", prompt] : [])], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const pass = (extra) => {
+    const r = spawnSync(bin, ["-m", modelFile, "-f", wav, "-l", language, "-ml", "1", "-sow", ...extra, "-ojf", "-of", base], { encoding: "utf8", maxBuffer: 1 << 26 });
+    if (r.status !== 0 || !fs.existsSync(base + ".json")) return null;
+    const out = [];
+    for (const seg of JSON.parse(fs.readFileSync(base + ".json", "utf8")).transcription ?? []) {
+      const text = String(seg.text ?? "").trim();
+      if (!text || /[\[\]()♪♫*]/.test(text) || !/[\p{L}\p{N}]/u.test(text)) continue;
+      const start = seg.offsets.from / 1000, end = Math.max(seg.offsets.to / 1000, start + 0.05);
+      out.push({ text, start, end });
+    }
+    return out;
+  };
+  // Con música, Whisper a veces escribe «(upbeat music)» / «[Music]» y deja de transcribir la ventana entera aunque
+  // haya voz. Si casi no sale letra, se repite suprimiendo esos tokens (-sns): saca la voz, aunque con algo menos de
+  // precisión, por eso no es la pasada por defecto.
+  let out = pass([]);
+  if (out && out.length < 3) out = pass(["-sns"]) ?? out;
   fs.rmSync(wav, { force: true });
-  if (r.status !== 0 || !fs.existsSync(base + ".json")) return null;
-  const out = [];
-  for (const seg of JSON.parse(fs.readFileSync(base + ".json", "utf8")).transcription ?? []) {
-    const text = String(seg.text ?? "").trim();
-    if (!text || /[\[\]()♪♫*]/.test(text) || !/[\p{L}\p{N}]/u.test(text)) continue;
-    const start = seg.offsets.from / 1000, end = Math.max(seg.offsets.to / 1000, start + 0.05);
-    out.push({ text, start, end });
-  }
   return out;
 }
 
@@ -438,9 +446,12 @@ export async function makeLyrics({ root, req, update, deps }) {
   const step = (phase, pct) => update({ phase, pct });
 
   step("Preparando el proyecto", 3);
-  fs.rmSync(project, { recursive: true, force: true });
+  // En Windows no se borra lo que otro proceso tiene abierto (un render anterior que quedó vivo, un reproductor,
+  // el antivirus). Node reintenta solo con maxRetries; si aun así no puede, se dice qué hacer en vez de «EPERM».
+  try { fs.rmSync(project, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); }
+  catch (e) { throw new Error(`No pude limpiar la carpeta del proyecto (${e.code}): algún programa tiene abierto un archivo de ${path.relative(root, project)}. Cierra reproductores o previews de ese video; si el render anterior se cortó, cierra en el Administrador de tareas los procesos ffmpeg / chrome-headless-shell que hayan quedado, y vuelve a intentarlo.`); }
   fs.mkdirSync(path.dirname(project), { recursive: true });
-  await run("npx", [...HF, "init", req.name, "--example", "blank", "--resolution", fmt.base === "square" ? "portrait" : fmt.base, "--non-interactive", "--skip-skills", "--skill=hyperframes"], path.dirname(project));
+  await run(NPX, [...NPX_ARGS, ...HF, "init", req.name, "--example", "blank", "--resolution", fmt.base === "square" ? "portrait" : fmt.base, "--non-interactive", "--skip-skills", "--skill=hyperframes"], path.dirname(project));
   if (!fs.existsSync(path.join(project, "index.html"))) throw new Error("hyperframes init no creó el proyecto");
   fs.mkdirSync(path.join(project, "assets"), { recursive: true });
   fs.mkdirSync(path.join(project, "compositions"), { recursive: true });
@@ -449,19 +460,38 @@ export async function makeLyrics({ root, req, update, deps }) {
   const total = probe(src);
   const from = Math.max(0, Number(req.from) || 0);
   // Sin duración elegida: hasta el máximo de la red. Con duración elegida (o «video completo»): lo que pidas, hasta 30 min.
-  const avail = total ? total - from : fmt.max;
+  let avail = total ? total - from : fmt.max;
+  // Con una canción de la biblioteca, el audio (y la letra) salen de ella: el tramo no puede pasar de lo que queda de canción.
+  let mfrom = 0;
+  if (req.music) {
+    if (!fs.existsSync(req.music.file)) throw new Error("No encuentro la canción elegida en music/");
+    const mtotal = probe(req.music.file);
+    mfrom = Math.max(0, Number(req.music.from) || 0);
+    if (mtotal && mfrom > mtotal - 3) throw new Error("La canción termina antes de ese segundo: elige un inicio más temprano");
+    if (mtotal) avail = Math.min(avail, mtotal - mfrom);
+  }
   const duration = Math.max(3, Math.min(req.full ? avail : Number(req.duration) || Math.min(fmt.max, avail), avail, 1800));
   const cut = ["-ss", String(from), "-t", String(duration), "-i", src];
+  const acut = req.music ? ["-ss", String(mfrom), "-t", String(duration), "-i", req.music.file] : cut;
   await run("ffmpeg", ["-y", "-v", "error", ...cut, "-an", "-vf", `scale=${fmt.w}:${fmt.h}:force_original_aspect_ratio=increase,crop=${fmt.w}:${fmt.h},fps=30`,
     "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-g", "30", "-pix_fmt", "yuv420p", path.join(project, "assets", "video.mp4")], root);
-  await run("ffmpeg", ["-y", "-v", "error", ...cut, "-vn", "-af", `loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:d=0.2,afade=t=out:st=${Math.max(0, duration - 0.6)}:d=0.6`, "-ar", "48000", "-c:a", "aac", "-b:a", "192k", path.join(project, "assets", "audio.m4a")], root);
+  await run("ffmpeg", ["-y", "-v", "error", ...acut, "-vn", "-af", `loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:d=0.2,afade=t=out:st=${Math.max(0, duration - 0.6)}:d=0.6`, "-ar", "48000", "-c:a", "aac", "-b:a", "192k", path.join(project, "assets", "audio.m4a")], root);
   const dur = probe(path.join(project, "assets", "audio.m4a")) || duration;
+  // Video mudo (p. ej. una película del Guion hecha «sin audio»): no hay nada que transcribir. Se avisa claro en vez de
+  // gastar tiempo en la transcripción y terminar con un «no se oye letra» que despista.
+  if (!req.music) {
+    const vd = spawnSync("ffmpeg", ["-v", "info", "-i", path.join(project, "assets", "audio.m4a"), "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
+    const peak = Number((vd.stderr ?? "").match(/max_volume: (-?[\d.]+) dB/)?.[1]);
+    if (Number.isFinite(peak) && peak < -60) throw new Error("Este video no tiene sonido (es mudo), así que no hay letra que subtitular. En «Audio que se subtitula» elige una canción de tu biblioteca.");
+  }
 
   step("Escuchando la voz y marcando el tiempo de cada palabra", 14);
   const lang = ["es", "en"].includes(req.language) ? ["--language", req.language] : [];
-  const model = lang.length && req.language === "en" ? "small.en" : "small";
+  // Siempre el multilingüe (con el idioma indicado): «small.en» con música se queda en «(upbeat music)» y no
+  // transcribe la voz que viene después; el multilingüe con -l en saca bien la letra en inglés.
+  const model = "small";
   // hyperframes instalaría whisper-cpp con Homebrew por su cuenta; aquí se exige que lo hayas instalado tú.
-  const hasWhisper = ["whisper-cli", "whisper-cpp", "whisper"].some((b) => spawnSync("which", [b]).status === 0);
+  const hasWhisper = ["whisper-cli", "whisper-cpp", "whisper"].some(hasBin);
   if (!hasWhisper) throw new Error("Falta el programa de transcripción. Instálalo una vez con: brew install whisper-cpp (y vuelve a intentarlo).");
   const language = ["es", "en"].includes(req.language) ? req.language : "auto";
   // Motor de voz: Parakeet (tiempos por cuadros de 0,08 s, más regulares y sin inventar voz en una intro) si está
@@ -491,7 +521,7 @@ export async function makeLyrics({ root, req, update, deps }) {
   if (req.official?.user && words) { const loc2 = locateLyrics({ text: req.official.lines.map((l) => l.text).join("\n"), words }); if (loc2) req.official = { ...req.official, lines: loc2.lines }; }
   if (!words && req.engine !== "whisper" && parakeetInstalled()) {
     try {
-      await run("npx", [...HF, "transcribe", "assets/audio.m4a", "--engine", "parakeet", ...lang, "--json"], project);
+      await run(NPX, [...NPX_ARGS, ...HF, "transcribe", "assets/audio.m4a", "--engine", "parakeet", ...lang, "--json"], project);
       const tfile = ["assets/transcript.json", "transcript.json"].map((f) => path.join(project, f)).find((f) => fs.existsSync(f));
       const w = tfile ? readWords(tfile) : [];
       if (w.length >= 3) { words = w; engine = "parakeet"; }
@@ -506,7 +536,7 @@ export async function makeLyrics({ root, req, update, deps }) {
     words = whisperWords({ project, model, language });
     if (!words) {
       // Primera vez: hyperframes descarga el modelo; después se usa Whisper directo (una palabra por segmento).
-      await run("npx", [...HF, "transcribe", "assets/audio.m4a", "--model", model, ...lang, "--no-runtime-install", "--json"], project);
+      await run(NPX, [...NPX_ARGS, ...HF, "transcribe", "assets/audio.m4a", "--model", model, ...lang, "--no-runtime-install", "--json"], project);
       words = whisperWords({ project, model, language });
       if (!words) {
         const tfile = ["assets/transcript.json", "transcript.json"].map((f) => path.join(project, f)).find((f) => fs.existsSync(f));
@@ -559,7 +589,7 @@ export async function makeLyrics({ root, req, update, deps }) {
   fs.writeFileSync(path.join(project, "index.html"), indexHtml({ fmt, duration: dur }));
 
   step("Comprobando la composición", 62);
-  const check = spawnSync("npx", [...HF, "check", "--json"], { cwd: project, encoding: "utf8", maxBuffer: 1 << 26 });
+  const check = spawnSync(NPX, [...NPX_ARGS, ...HF, "check", "--json"], { cwd: project, encoding: "utf8", maxBuffer: 1 << 26 });
   try {
     const report = JSON.parse(check.stdout.slice(check.stdout.indexOf("{")));
     const errors = Object.values(report).flatMap((v) => v?.findings ?? []).filter((f) => f.severity === "error" && f.code !== "contrast_aa_failure");
@@ -568,7 +598,7 @@ export async function makeLyrics({ root, req, update, deps }) {
 
   step("Renderizando", 66);
   fs.mkdirSync(path.dirname(output), { recursive: true });
-  await run("npx", [...HF, "render", "-o", output, "--quality", req.quality ?? "looks"], project, (line) => {
+  await run(NPX, [...NPX_ARGS, ...HF, "render", "-o", output, "--quality", req.quality ?? "looks"], project, (line) => {
     const m = line.match(/^@hf-progress (\{.*\})/);
     if (m) try { update({ pct: 66 + (JSON.parse(m[1]).pct ?? 0) * 0.34 }); } catch {}
   });
