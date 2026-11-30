@@ -154,8 +154,8 @@ const CSS_STYLE = {
 };
 export const LYRIC_FONTS = ["Plus Jakarta Sans", "Montserrat", "Poppins", "Outfit", "Archivo Black", "Oswald", "League Gothic", "Space Mono", "Playfair Display"];
 export const LYRIC_POSITIONS = { bottom: "Inferior", third: "Tercio inferior", center: "Centro" };
-const FONT_STYLE = { cristal: "Rajdhani", impacto: "Rajdhani", karaoke: "Poppins", pop: "Montserrat", neon: "Outfit", slam: "Archivo Black", glitch: "Space Mono" };
-const WEIGHT_STYLE = { cristal: 700, impacto: 700, karaoke: 800, pop: 800, neon: 600, slam: 400, glitch: 700 };
+const FONT_STYLE = { cristal: "Rajdhani", impacto: "Rajdhani", karaoke: "Poppins", pop: "Montserrat", neon: "Outfit", slam: "Archivo Black", glitch: "Space Mono", eco: "Montserrat" };
+const WEIGHT_STYLE = { cristal: 700, impacto: 700, karaoke: 800, pop: 800, neon: 600, slam: 400, glitch: 700, eco: 700 };
 
 function wordHtml(style, id, text, isKey) {
   const t = esc(text);
