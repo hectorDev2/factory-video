@@ -511,16 +511,25 @@ export async function makeLyrics({ root, req, update, deps }) {
     req.official = { start: 0, lines: loc.lines, user: true };
     update({ customLyricsLines: loc.lines.length });
   }
-  const hint = req.official?.lines?.length
+  let hint = req.official?.lines?.length
     ? req.official.lines.filter((l) => l.text && l.t >= (req.official.start ?? 0) - 1.2 && l.t < (req.official.start ?? 0) + dur).map((l) => l.text).join(". ").slice(0, 800)
     : "";
+  // Letra pegada: la primera pasada (sin pista) suele oír solo una parte del tramo. La pista para la segunda pasada
+  // es la letra pegada desde el primer verso encontrado en adelante, para que también se oiga el resto.
+  if (custom.length >= 10 && req.official?.user) {
+    const norm = (x) => String(x).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
+    const all = custom.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+    const first = norm(req.official.lines.find((l) => l.text)?.text ?? "");
+    const at = Math.max(0, all.findIndex((x) => first && (norm(x).includes(first.slice(0, 18)) || first.includes(norm(x).slice(0, 18)))));
+    hint = all.slice(at).join(". ").slice(0, 800) || hint;
+  }
   if (hint) {
     const fw = fasterWords({ file: path.join(project, "assets", "audio.m4a"), language: language === "auto" ? "auto" : language, prompt: hint });
     if (fw && fw.length >= 5) { words = fw; engine = "faster-whisper+letra"; }
     else { const w = whisperWords({ project, model, language, prompt: hint }); if (w && w.length >= 5) { words = w; engine = "whisper+letra"; } }
   }
   // con letra propia: los tiempos de cada verso se recalculan con la transcripción guiada por la letra (más precisa que la primera pasada)
-  if (req.official?.user && words) { const loc2 = locateLyrics({ text: req.official.lines.map((l) => l.text).join("\n"), words }); if (loc2) req.official = { ...req.official, lines: loc2.lines }; }
+  if (req.official?.user && words) { const loc2 = locateLyrics({ text: custom.length >= 10 ? custom : req.official.lines.map((l) => l.text).join("\n"), words }); if (loc2) req.official = { ...req.official, lines: loc2.lines }; }
   if (!words && req.engine !== "whisper" && parakeetInstalled()) {
     try {
       await run(NPX, [...NPX_ARGS, ...HF, "transcribe", "assets/audio.m4a", "--engine", "parakeet", ...lang, "--json"], project);
