@@ -49,7 +49,7 @@ export async function writeDirection({ brain, project, kind, material, update })
 }
 
 /** Claude mira 6 fotogramas del video y dice si hay algo grave. → { ok, issues[] } o null si no pudo revisar. */
-export async function reviewVideo({ runClaude, brain, file, project, context, update }) {
+export async function reviewVideo({ runClaude, brain, file, project, context, update, noText = false }) {
   if (!brain || !fs.existsSync(file)) return null;
   const dir = path.join(project, "_review"); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   const dur = Number(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" }).stdout) || 0;
@@ -67,6 +67,8 @@ export async function reviewVideo({ runClaude, brain, file, project, context, up
     ...frames.map((f) => `- ${f}`),
     context ? `Contexto: ${clip(context, 600)}` : "",
     "Busca solo problemas GRAVES y visibles: texto cortado o fuera de pantalla, texto ilegible o encimado, pantallas negras o vacías, elementos que tapan lo importante, imágenes deformadas.",
+    "Revisa solo lo que HAY en pantalla: nunca pidas añadir contenido nuevo (texto, letra, subtítulos, elementos) que no existe.",
+    noText ? "ESTE VIDEO NO DEBE LLEVAR TEXTO: la letra o los subtítulos se le ponen encima después. Que no haya texto es lo correcto y NO es un problema; no pidas añadirlo." : "",
     "No opines del gusto. Responde SOLO con JSON, sin nada más: {\"ok\": true|false, \"issues\": [\"problema concreto y cómo arreglarlo\"]}. ok=true si no hay nada grave.",
   ].filter(Boolean).join("\n");
   const r = await runClaude(prompt, project, () => {}, { model: parseSpec(brain).model || "sonnet", tools: ["Read"], effort: "low", timeoutMs: 6 * 60000, pctStep: 0, pctCap: 0 });
