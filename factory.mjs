@@ -823,7 +823,7 @@ function ui() {
       const name = slug(b.name || `clip-${b.track}`).slice(0, 50) || "videoclip";
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "clip", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
-        req: { client, name, audioFile: file, start, duration, beats, official, ...(lyricsText.length >= 10 ? { customLyrics: lyricsText } : {}), title: meta.title ?? name, format: FORMAT_IDS.includes(b.format) ? b.format : "instagram-reels",
+        req: { client, name, audioFile: file, start, duration, songDuration: total, beats, official, ...(lyricsText.length >= 10 ? { customLyrics: lyricsText } : {}), title: meta.title ?? name, format: FORMAT_IDS.includes(b.format) ? b.format : "instagram-reels",
                font: LYRIC_FONTS.includes(b.font) ? b.font : null, position: LYRIC_POSITIONS[b.position] ? b.position : "center", language: ["auto", "es", "en"].includes(b.language) ? b.language : "auto",
                style: LYRIC_STYLES[b.style] ? b.style : "karaoke", accent: /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : null, show: ["es", "en", "both"].includes(b.show) ? b.show : "both",
                offset: Math.max(-2, Math.min(2, Number(b.offset) || 0)),
