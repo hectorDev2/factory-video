@@ -1436,7 +1436,7 @@ const isActive = (r) => ["trabajando", "en cola"].includes(r.status);
 async function loadVideos() { state.videos = (await api("/api/videos")).videos; return state.videos; }
 
 function filteredVideos() {
-  return state.videos.filter((v) => (!state.vClient || (state.vClient === "__drive" ? !!v.drive : vKey(v) === state.vClient)) && (!state.vNet || (v.network ?? "Plantillas") === state.vNet));
+  return state.videos.filter((v) => (!state.vClient || (state.vClient === "__drive" ? !!v.drive : state.vClient === "__guion" ? v.type === "pelicula" : vKey(v) === state.vClient)) && (!state.vNet || (v.network ?? "Plantillas") === state.vNet));
 }
 
 function refreshVideosView() { if (state.tab === "videos" && $("#vGrid")) { renderVideosSide(); drawGrid(); } }
@@ -2810,6 +2810,7 @@ function renderVideosSide() {
   };
   add("Todos", null, state.videos.length);
   const nd = state.videos.filter((v) => v.drive).length; if (nd) add("☁ En Drive", "__drive", nd);
+  const ng = state.videos.filter((v) => v.type === "pelicula").length; if (ng) add("🎞 Guion", "__guion", ng);
   for (const [k, n] of Object.entries(counts).sort(([a], [b]) => a.localeCompare(b, "es"))) add(k, k, n);
 }
 
