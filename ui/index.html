@@ -2938,7 +2938,7 @@ async function renderMarketing() {
     const btn = $("#mkGen"); btn.disabled = true; btn.textContent = "Escribiendo…"; $("#mkOut").innerHTML = '<p class="hint">Pensando en 3 opciones…</p>';
     try {
       await api("/api/marketing", { client: mk.client, slots: D().slots, timezone: $("#mkTz").value, channel: $("#mkChannel").value, notes: $("#mkNotes").value, hashtags: D().hashtags });
-      const r = await api("/api/marketing/caption", { client: mk.client, title: vid.name, detail: vid.track?.title ? `${vid.track.artist ?? ""} ${vid.track.title}` : vid.styleName ?? "", language: mk.lang, tone: mk.tone, count: 3, model: state.ai?.text });
+      const r = await api("/api/marketing/caption", { client: mk.client, title: vid.name, detail: vid.track?.title ? `${vid.track.artist ?? ""} ${vid.track.title}` : vid.styleName ?? "", artists: vid.track?.artist ?? "", language: mk.lang, tone: mk.tone, count: 3, model: state.ai?.text });
       mk.bank = r.bank; const out = $("#mkOut"); out.innerHTML = '<div class="mk-opts-grid"></div>';
       r.options.forEach((o, i) => $(".mk-opts-grid", out).append(card(o, i)));
     } catch (e) { $("#mkOut").innerHTML = ""; toast(e.message, true); }

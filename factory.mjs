@@ -757,23 +757,31 @@ function ui() {
       const count = Math.max(1, Math.min(4, Number(b.count) || 3));
       const TONES = { pregunta: "una pregunta que invite a comentar", emocional: "una frase emocional, íntima, que haga sentir la canción", directo: "una frase directa y corta con la idea central", curioso: "un dato o curiosidad que despierte ganas de ver el video" };
       const tone = TONES[b.tone] ?? TONES.pregunta;
+      // Artistas de la canción: los de los datos del video, o (si no constan) los que la IA reconozca por el título. Cada pie lleva sus hashtags.
+      const artistTag = (n) => "#" + String(n).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const splitArtists = (x) => String(Array.isArray(x) ? x.join(",") : x ?? "").split(/\s*(?:,|&|\+|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\bof\b|\bx\b|\by\b)\s*/i).map((n) => n.trim()).filter((n) => n.length > 1);
+      const known = [...new Set(splitArtists(b.artists))].slice(0, 5);
       const prompt = [
         `Escribe ${count} opciones DISTINTAS de pie para un video corto de TikTok en ${lang}.`,
         `Cliente o canal: ${client}${m.channel ? ` (canal: ${m.channel})` : ""}. Video: «${String(b.title ?? "").slice(0, 120)}»${b.detail ? ` — ${String(b.detail).slice(0, 300)}` : ""}.`,
         `Enfoque: empieza con ${tone}. Máximo 110 caracteres por pie; sin inventar datos; máximo 2 emojis.`,
         `Para cada opción elige entre 3 y 5 hashtags SOLO de este banco, mezclando tipos (formato, traducción, canción o artista, marca) y sin repetir: ${JSON.stringify(bank)}.`,
-        "Evita #fyp y #viral.",
+        known.length ? `ARTISTAS de la canción: ${known.join(", ")}. Cada opción DEBE incluir sus hashtags (${known.map(artistTag).join(" ")}) además de los 3–5 del banco.` : `No consta el artista. El nombre del video suele traerlo al inicio, antes del título de la canción (por ejemplo «ian-asher-phantogram-black-out-days-stay» = artistas Ian Asher y Phantogram, canción «Black Out Days»). Devuélvelos separados en "artists" (los que reconozcas con seguridad; vacío si de verdad no se puede saber): sus hashtags se añaden a cada opción.`,
+        "Del banco, los hashtags que son de un artista o canción concretos SOLO sirven si son de ESTE video; no uses los de otras canciones. Evita #fyp y #viral.",
       ].join("\n");
-      const schema = { type: "object", properties: { options: { type: "array", items: { type: "object", properties: { caption: { type: "string" }, hashtags: { type: "array", items: { type: "string" } } }, required: ["caption", "hashtags"] } } }, required: ["options"] };
+      const schema = { type: "object", properties: { artists: { type: "array", items: { type: "string" } }, options: { type: "array", items: { type: "object", properties: { caption: { type: "string" }, hashtags: { type: "array", items: { type: "string" } } }, required: ["caption", "hashtags"] } } }, required: ["options"] };
       try {
         const r = await askJson(prompt, schema, b.model);
-        const all = new Set(Object.values(bank).flat().map((x) => x.toLowerCase()));
+        const artists = [...new Set([...known, ...(known.length ? [] : splitArtists(r.artists))])].slice(0, 5);
+        const aTags = artists.map(artistTag).filter((t) => t.length > 2);
+        const all = new Set([...Object.values(bank).flat(), ...aTags].map((x) => x.toLowerCase()));
         const options = (r.options ?? []).slice(0, count).map((o) => {
-          const tags = [...new Set((o.hashtags ?? []).map((t) => "#" + String(t).replace(/^#+/, "")))].filter((t) => all.has(t.toLowerCase())).slice(0, 5);
+          const tags = [...new Set((o.hashtags ?? []).map((t) => "#" + String(t).replace(/^#+/, "")))].filter((t) => all.has(t.toLowerCase()) && !aTags.includes(t.toLowerCase())).slice(0, 5);
+          tags.unshift(...aTags);
           return { caption: String(o.caption ?? "").trim().slice(0, 200), hashtags: tags };
         }).filter((o) => o.caption);
         if (!options.length) throw new Error("La IA no devolvió opciones");
-        json(res, { options, bank });
+        json(res, { options, bank, artists });
       } catch (e) { json(res, { error: e.message }, 500); }
     },
     // ----- Películas por guion (Lemo-Opuscar) -----
@@ -823,7 +831,7 @@ function ui() {
       const name = slug(b.name || `clip-${b.track}`).slice(0, 50) || "videoclip";
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "clip", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
-        req: { client, name, audioFile: file, start, duration, songDuration: total, beats, official, ...(lyricsText.length >= 10 ? { customLyrics: lyricsText } : {}), title: meta.title ?? name, format: FORMAT_IDS.includes(b.format) ? b.format : "instagram-reels",
+        req: { client, name, audioFile: file, start, duration, songDuration: total, beats, official, ...(lyricsText.length >= 10 ? { customLyrics: lyricsText } : {}), title: meta.title ?? name, artist: meta.artist ?? null, format: FORMAT_IDS.includes(b.format) ? b.format : "instagram-reels",
                font: LYRIC_FONTS.includes(b.font) ? b.font : null, position: LYRIC_POSITIONS[b.position] ? b.position : "center", language: ["auto", "es", "en"].includes(b.language) ? b.language : "auto",
                style: LYRIC_STYLES[b.style] ? b.style : "karaoke", accent: /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : null, show: ["es", "en", "both"].includes(b.show) ? b.show : "both",
                offset: Math.max(-2, Math.min(2, Number(b.offset) || 0)),

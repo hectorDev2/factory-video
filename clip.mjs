@@ -119,7 +119,7 @@ export async function makeClip({ root, req, update, deps }) {
 
   const lyricsReq = {
     client: req.client, name: req.name, source: baseRel, fromOutput: true, format: req.format, style: req.style, accent: req.accent, font: req.font, position: req.position,
-    language: req.language, show: req.show, title: req.title ?? req.name, from: 0, duration: dur, full: false, model: req.model, quality: req.quality, official: req.official ?? null, customLyrics: req.customLyrics ?? "", offset: req.offset ?? 0,
+    language: req.language, show: req.show, title: req.title ?? req.name, artist: req.artist ?? null, from: 0, duration: dur, full: false, model: req.model, quality: req.quality, official: req.official ?? null, customLyrics: req.customLyrics ?? "", offset: req.offset ?? 0,
   };
   if (req.engine === "lemo") {
     step(`Lemo-Opuscar diseña los escenarios (estilo ${req.filmStyleName ?? req.filmStyle})`, 3);
