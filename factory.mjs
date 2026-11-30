@@ -1101,6 +1101,18 @@ print(json.dumps(out))`, query], { encoding: "utf8", timeout: 30000 });
       if (r.status !== 0) return json(res, { error: (r.stderr || "falló la búsqueda").trim().split("\n").pop() }, 500);
       json(res, { results: JSON.parse(r.stdout) });
     },
+    // Escuchar antes de bajar: el audio del resultado se sirve en directo como mp3 (yt-dlp saca la dirección, ffmpeg lo convierte al vuelo). No guarda nada.
+    "GET /api/preview": async (req, res, q) => {
+      const videoId = q.get("videoId") ?? "";
+      if (!/^[\w-]{6,20}$/.test(videoId)) return json(res, { error: "videoId inválido" }, 400);
+      const g = await run(spotdlTool("yt-dlp"), ["-q", "--no-warnings", "--no-playlist", "--js-runtimes", `node:${process.execPath}`, "-f", "bestaudio", "-g", `https://music.youtube.com/watch?v=${videoId}`], 40000);
+      const url = g.log.trim().split("\n").filter((l) => /^https?:\/\//.test(l)).pop();
+      if (!g.ok || !url) return json(res, { error: "no pude abrir ese audio" }, 502);
+      res.writeHead(200, { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" });
+      const ff = spawn("ffmpeg", ["-v", "error", "-i", url, "-vn", "-t", "600", "-c:a", "libmp3lame", "-b:a", "128k", "-f", "mp3", "-"]);
+      ff.stdout.pipe(res); ff.on("error", () => res.end()); ff.on("close", () => res.end());
+      res.on("close", () => ff.kill());
+    },
     // Descarga directa del resultado elegido con el yt-dlp de spotDL (~3 s).
     "POST /api/download": async (req, res) => {
       const { videoId, title, artist } = await body(req);
