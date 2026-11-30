@@ -64,10 +64,10 @@ export function alignOfficial({ lines, words, start, dur, anchors, trustLines = 
   const same = (a, b) => a === b || (a.length > 4 && b.length > 4 && (a.startsWith(b) || b.startsWith(a) || lev1(a, b)));
   const n = off.length, m = heard.length, dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = same(off[i].n, heard[j].n) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-  const time = new Array(n).fill(null);
+  const time = new Array(n).fill(null), got = new Array(n).fill(false);
   let i = 0, j = 0, matched = 0;
   while (i < n && j < m) {
-    if (same(off[i].n, heard[j].n) && dp[i][j] === dp[i + 1][j + 1] + 1) { time[i] = { start: heard[j].start, end: heard[j].end }; matched++; i++; j++; }
+    if (same(off[i].n, heard[j].n) && dp[i][j] === dp[i + 1][j + 1] + 1) { time[i] = { start: heard[j].start, end: heard[j].end }; got[i] = true; matched++; i++; j++; }
     else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++;
   }
   // las que no se oyeron: se reparten DENTRO de su línea. La voz canta al comienzo de la línea (no ocupa todo el hueco hasta la siguiente),
@@ -138,7 +138,7 @@ export function alignOfficial({ lines, words, start, dur, anchors, trustLines = 
   }
   const out = off.map((w, k) => ({ text: w.raw, start: Math.max(0, time[k].start), end: Math.max(time[k].end, time[k].start + 0.08) }));
   for (let k = 1; k < out.length; k++) if (out[k].start < out[k - 1].start) out[k].start = out[k - 1].start; // nunca hacia atrás
-  return { words: out, fidelity: Math.round((matched / heard.length) * 100), coverage: Math.round((matched / off.length) * 100), matched, heard: heard.length, official: off.length };
+  return { words: out, meta: off.map((w, k) => ({ line: w.lineStart, heard: got[k] })), fidelity: Math.round((matched / heard.length) * 100), coverage: Math.round((matched / off.length) * 100), matched, heard: heard.length, official: off.length };
 }
 
 /**
