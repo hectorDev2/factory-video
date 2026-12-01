@@ -581,14 +581,17 @@ En los trabajos pesados (**Video con IA** y **Película por guion**) Claude es e
 
 ```mermaid
 flowchart LR
-  A[Brief y material] --> B["🧠 Claude<br/>escribe DIRECCION.md<br/>(8–12 decisiones)"]
+  A[Brief y material] --> B["🧠 Claude<br/>escribe el plan de rodaje<br/>DIRECCION.md: escenas con tiempos,<br/>cámara y transición"]
   B --> C["🔨 Codex<br/>construye con HyperFrames<br/>y renderiza"]
-  C --> D["🧠 Claude<br/>revisa 6 fotogramas"]
+  C --> D["🧠 Claude<br/>revisa un fotograma por escena<br/>contra el plan (nota 0–10)"]
   D -->|todo bien| E[Video final]
   D -->|problemas graves| F["🔨 Codex<br/>una ronda de corrección"]
   F --> G[Re-render] --> E
 ```
 
+- **La dirección es un plan de rodaje, no una lista de gustos:** idea y arco emocional, mirada (paleta con hex, tipografía, textura, luz), el gancho del primer segundo, escena por escena con sus segundos, cámara y transición, ritmo, cierre y lo que NO hay que hacer. Se guarda en `DIRECCION.md` (lo lee el obrero) y `direccion.json` (lo usa la revisión).
+- **La revisión compara contra ese plan:** mira el primer fotograma, uno por escena y el último, y puntúa gancho, que cada escena sea lo pedido, legibilidad, continuidad, ritmo y cierre. Si hay problemas graves, Codex los corrige en una ronda.
+- Los mismos principios de dirección (gancho, una idea por escena, curva de energía, cierre) se aplican al plan visual de los videoclips con fondo animado.
 - Si Claude no puede dirigir o revisar, el obrero sigue solo; el video sale igual.
 - Se elige en *Ajustes → Obrero* (`codex` por defecto si está conectado, o `claude` para hacerlo todo con Claude).
 - *Ajustes → «Usar una cuenta de Codex propia de la fábrica»* guarda el login en `~/.factory-codex`, separado de tu Codex personal (`CODEX_HOME=~/.factory-codex codex login`).

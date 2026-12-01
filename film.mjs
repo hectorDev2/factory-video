@@ -96,11 +96,11 @@ export async function makeFilm({ root, req, update, deps }) {
   const prompt = req.resume ? "Continúa donde lo dejaste: revisa lo que ya hay en esta carpeta (TREATMENT.md, voz, código, renders parciales), termina la película según el encargo original y deja final.mp4. No empieces de cero ni hagas preguntas." : filmPrompt({ root, req, project });
   const roles = planRoles(req.model);
   const useCodex = roles.orchestrated && !!deps.runCodex && !req.resume;
-  let workPrompt = prompt;
+  let workPrompt = prompt, direction = null;
   if (useCodex) {
     step("Claude escribe la dirección de la película", 6);
-    const dir = await writeDirection({ brain: roles.brain, project, kind: `una película de estilo «${req.styleName}»`, material: `GUION:\n${req.script}\n\nEstilo: ${req.styleName}. Formato: ${req.vertical ? "vertical 9:16" : "horizontal 16:9"}. Duración objetivo: ${req.song ? req.song.seconds : req.seconds} s. Idioma: ${req.language === "en" ? "inglés" : "español"}.`, update });
-    if (dir) workPrompt += "\n\nLee también DIRECCION.md (la dirección creativa de Claude, que dirige este trabajo): síguela salvo que choque con las guías de la biblioteca.";
+    direction = await writeDirection({ brain: roles.brain, project, kind: `una película de estilo «${req.styleName}»`, material: `GUION:\n${req.script}\n\nEstilo: ${req.styleName}. Formato: ${req.vertical ? "vertical 9:16" : "horizontal 16:9"}. Duración objetivo: ${req.song ? req.song.seconds : req.seconds} s. Idioma: ${req.language === "en" ? "inglés" : "español"}.`, update, duration: req.song ? req.song.seconds : req.seconds, format: req.vertical ? "vertical 9:16" : "horizontal 16:9" });
+    if (direction) workPrompt += "\n\nLee también DIRECCION.md (el plan de rodaje de Claude, que dirige este trabajo, con las escenas, su cámara y sus transiciones): síguela escena por escena salvo que choque con las guías de la biblioteca. Al final se revisará el resultado contra ese plan.";
     step(`ChatGPT (Codex) construye la película · Claude dirige (estilo ${req.styleName})`, 8);
   }
   const claude = useCodex ? await deps.runCodex(workPrompt, project, update, {
@@ -120,11 +120,11 @@ export async function makeFilm({ root, req, update, deps }) {
     // Claude mira unos fotogramas; si ve algo grave, Codex corrige una sola vez.
     try {
       step("Claude revisa la película", 95);
-      const rv = await reviewVideo({ runClaude: deps.runClaude, brain: roles.brain, file: found, project, context: `Película estilo «${req.styleName}», ${req.vertical ? "vertical" : "horizontal"}`, noText: !!req.noText, update });
+      const rv = await reviewVideo({ runClaude: deps.runClaude, brain: roles.brain, file: found, project, context: `Película estilo «${req.styleName}», ${req.vertical ? "vertical" : "horizontal"}`, noText: !!req.noText, update, direction });
       fs.writeFileSync(path.join(project, "REVISION.json"), JSON.stringify(rv ?? { ok: null }, null, 1));
       if (rv && !rv.ok && rv.issues.length) {
         step("Codex corrige lo que vio Claude", 95);
-        const fix = await deps.runCodex(`Un revisor vio estos problemas graves en la película (${found}):\n${rv.issues.map((x) => "- " + x).join("\n")}\nCorrígelos con cambios mínimos en el proyecto y vuelve a dejar el video final en ${final}.${req.noText ? " NO añadas texto, letra ni subtítulos: este video va sin texto en pantalla." : ""} Termina con un resumen de 2 líneas.`, project, update, { model: "", addDirs: [lib], env: { LEMO_OPUSCAR_HOME: lib }, pctStep: 0, pctCap: 95, timeoutMs: 40 * 60000 });
+        const fix = await deps.runCodex(`Un revisor (el director) comparó la película con DIRECCION.md y vio estos problemas graves (mantén todo lo que ya funciona) (${found}):\n${rv.issues.map((x) => "- " + x).join("\n")}\nCorrígelos con cambios mínimos en el proyecto y vuelve a dejar el video final en ${final}.${req.noText ? " NO añadas texto, letra ni subtítulos: este video va sin texto en pantalla." : ""} Termina con un resumen de 2 líneas.`, project, update, { model: "", addDirs: [lib], env: { LEMO_OPUSCAR_HOME: lib }, pctStep: 0, pctCap: 95, timeoutMs: 40 * 60000 });
         if (fix.ok && fs.existsSync(final)) finalFile = final;
       }
     } catch (e) { update({ activity: [`⚠ Revisión omitida: ${String(e.message).slice(0, 100)}`] }); }

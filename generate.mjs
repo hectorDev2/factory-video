@@ -148,9 +148,10 @@ export async function generate({ root, req, update }) {
   fs.writeFileSync(path.join(project, "BRIEF.md"), brief({ req, fmt, inventory, beats, accents, fadeOut, bars, plan, unused, transitions, site, sfx }));
 
   // 5 · Claude compone el video
+  let direction = null;
   if (roles.orchestrated) {
     step("Claude escribe la dirección del video", 9);
-    await writeDirection({ brain: roles.brain, project, kind: `un video de ${fmt.label} para ${req.brand || req.client}`, material: fs.readFileSync(path.join(project, "BRIEF.md"), "utf8"), update });
+    direction = await writeDirection({ brain: roles.brain, project, kind: `un video de ${fmt.label} para ${req.brand || req.client}`, material: fs.readFileSync(path.join(project, "BRIEF.md"), "utf8"), update, duration: req.duration, format: `${fmt.label} ${fmt.w}×${fmt.h}`, safe: fmt.safe });
   }
   step(agent.provider === "codex" ? (roles.orchestrated ? "ChatGPT (Codex) construye el video · Claude dirige" : "ChatGPT (Codex) está componiendo el video") : "Claude está componiendo el video", 10);
   // Claude carga las skills de HyperFrames; otros agentes leen el mismo contrato desde sus archivos.
@@ -193,11 +194,11 @@ export async function generate({ root, req, update }) {
   async function reviewAndFix() {
     try {
       step("Claude revisa el resultado", 97);
-      const rv = await reviewVideo({ runClaude, brain: roles.brain, file: output, project, context: `${fmt.label}, ${fmt.w}×${fmt.h}; zonas que tapa la app: ${JSON.stringify(fmt.safe)}`, update });
+      const rv = await reviewVideo({ runClaude, brain: roles.brain, file: output, project, context: `${fmt.label}, ${fmt.w}×${fmt.h}; zonas que tapa la app: ${JSON.stringify(fmt.safe)}`, update, direction });
       fs.writeFileSync(path.join(project, "REVISION.json"), JSON.stringify(rv ?? { ok: null }, null, 1));
       if (!rv || rv.ok || !rv.issues.length) { update({ activity: [rv?.ok ? "✅ Claude aprobó el resultado" : "• Claude no pudo revisar: se deja como está"] }); return; }
       step("Codex corrige lo que vio Claude", 97);
-      const fix = await runCodex(`Un revisor vio estos problemas graves en el video (index.html y compositions/ de este proyecto):\n${rv.issues.map((x) => "- " + x).join("\n")}\nCorrígelos con cambios mínimos, deja \`npx hyperframes check\` sin errores y termina con un resumen de 2 líneas. No renderices.`, project, update, { model: "", pctStep: 0, pctCap: 97 });
+      const fix = await runCodex(`Un revisor (el director) comparó el video con DIRECCION.md y vio estos problemas graves (index.html y compositions/ de este proyecto; mantén todo lo que ya funciona):\n${rv.issues.map((x) => "- " + x).join("\n")}\nCorrígelos con cambios mínimos, deja \`npx hyperframes check\` sin errores y termina con un resumen de 2 líneas. No renderices.`, project, update, { model: "", pctStep: 0, pctCap: 97 });
       if (!fix.ok) { update({ activity: ["⚠ Codex no pudo aplicar las correcciones: se deja el video anterior"] }); return; }
       const tmp = output.replace(/\.mp4$/, ".fix.tmp.mp4");
       await run(NPX, [...NPX_ARGS, ...HF, "render", "-o", tmp, "--quality", req.quality ?? "looks"], project, () => {});

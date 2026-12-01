@@ -5,6 +5,7 @@ import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { chromeEnv } from "./motion.mjs";
 import { askJson } from "./ai.mjs";
+import { DIRECTOR_PRINCIPLES } from "./orchestra.mjs";
 import { makeFilm, filmStatus } from "./film.mjs";
 
 const MOTIVOS = ["orbes", "anillos", "rejilla", "lineas", "estrellas", "lluvia", "barras", "sol", "ciudad", "neon", "geometria", "onda", "particulas", "haces"];
@@ -50,6 +51,7 @@ export async function planVisuals({ lines, dur, bpm, title, model, plain, contex
     `Eres director de arte de un videoclip hecho solo con motion graphics (sin fotos ni personas). La canción se llama «${title}» y el fragmento dura ${Math.round(dur)} s${bpm ? ` (~${Math.round(bpm * 60)} BPM)` : ""}.`,
     "", "LETRA CON TIEMPOS (segundos desde el inicio del fragmento):", sung, "",
     ...(context ? [context, ""] : []),
+    DIRECTOR_PRINCIPLES, "",
     `Diseña de 3 a 7 escenas que cubran de 0 a ${Math.round(dur)} s sin huecos ni solapes (cada una dura al menos 3 s; el inicio de cada escena debe coincidir con el comienzo de un verso cuando sea posible).`,
     `Para cada una elige: 'animo' (${ANIMOS.join(", ")}) según lo que dice y siente la letra; un 'motivo' principal (${MOTIVOS.join(", ")}) y, si suma, un 'motivo2' como segunda capa (o "ninguno"); y de 0 a 3 'efectos' (${EFECTOS.join(", ")}).`,
     "Guía de motivos: lluvia = tristeza o nostalgia; estrellas = viaje, sueño, infinito; sol = amor, calidez, atardecer; ciudad = noche, calle, fiesta urbana; rejilla = retro, electrónica; lineas = fluidez, mar, viento; barras = energía, ritmo fuerte, estribillo; anillos = pulso, impacto; orbes = suave, ambiental; neon = noche, ciudad, intensidad pop; geometria = moderno, electrónico, caos ordenado; onda = voz, emoción que crece; particulas = ternura, magia, recuerdos; haces = concierto, estribillo grande, épico.",
