@@ -33,12 +33,23 @@ const PLAN_SCHEMA = {
   required: ["escenas"],
 };
 
+
+/** La letra COMPLETA de la canción (oficial o pegada) y en qué punto de la canción cae el fragmento, para que la IA entienda la historia entera y no solo el tramo. */
+export function songContext(req, dur) {
+  const full = String(req.official?.fullText || req.customLyrics || "").trim();
+  if (full.length < 20) return "";
+  const total = Number(req.songDuration) || 0, st = Number(req.start) || 0;
+  const where = total > 0 ? `El fragmento va del segundo ${Math.round(st)} al ${Math.round(st + dur)} de una canción de ${Math.round(total)} s (${Math.round((st / total) * 100)} %–${Math.round(Math.min(1, (st + dur) / total) * 100)} % de la canción).` : `El fragmento empieza en el segundo ${Math.round(st)} de la canción.`;
+  return `LETRA COMPLETA DE LA CANCIÓN (úsala para entender la historia, el tono, quién habla y cómo evoluciona; ${where} Pinta SOLO el fragmento, pero que su escenario encaje con lo que viene antes y después):\n${full.slice(0, 5000)}`;
+}
+
 // La IA lee la letra y diseña el videoclip como un guion: una escena visual por tramo, con su motivo, sus colores y su energía.
-export async function planVisuals({ lines, dur, bpm, title, model, plain }) {
+export async function planVisuals({ lines, dur, bpm, title, model, plain, context }) {
   const sung = lines.length ? lines.map((l) => `[${l.t.toFixed(1)} s] ${l.text}`).join("\n") : plain ? `(letra pegada por la persona, SIN tiempos y puede ser de la canción entera: usa solo su emoción general)\n${String(plain).slice(0, 1500)}` : "(instrumental o sin letra)";
   const prompt = [
     `Eres director de arte de un videoclip hecho solo con motion graphics (sin fotos ni personas). La canción se llama «${title}» y el fragmento dura ${Math.round(dur)} s${bpm ? ` (~${Math.round(bpm * 60)} BPM)` : ""}.`,
     "", "LETRA CON TIEMPOS (segundos desde el inicio del fragmento):", sung, "",
+    ...(context ? [context, ""] : []),
     `Diseña de 3 a 7 escenas que cubran de 0 a ${Math.round(dur)} s sin huecos ni solapes (cada una dura al menos 3 s; el inicio de cada escena debe coincidir con el comienzo de un verso cuando sea posible).`,
     `Para cada una elige: 'animo' (${ANIMOS.join(", ")}) según lo que dice y siente la letra; un 'motivo' principal (${MOTIVOS.join(", ")}) y, si suma, un 'motivo2' como segunda capa (o "ninguno"); y de 0 a 3 'efectos' (${EFECTOS.join(", ")}).`,
     "Guía de motivos: lluvia = tristeza o nostalgia; estrellas = viaje, sueño, infinito; sol = amor, calidez, atardecer; ciudad = noche, calle, fiesta urbana; rejilla = retro, electrónica; lineas = fluidez, mar, viento; barras = energía, ritmo fuerte, estribillo; anillos = pulso, impacto; orbes = suave, ambiental; neon = noche, ciudad, intensidad pop; geometria = moderno, electrónico, caos ordenado; onda = voz, emoción que crece; particulas = ternura, magia, recuerdos; haces = concierto, estribillo grande, épico.",
@@ -85,6 +96,7 @@ async function lemoBase({ root, req, update, deps, dur, fmt, base }) {
     "Diseña ESCENARIOS: un lugar o mundo visual por tramo de la letra, que cuente lo que dice y sienta su emoción. Cambia de escenario en los versos, sube la intensidad en el estribillo y haz que los cortes y los golpes de imagen caigan en los beats. Sin texto en pantalla.",
     req.theme ? `IDEA DE LA PERSONA: ${req.theme}` : "",
     lines.length ? `LETRA CON TIEMPOS (segundos desde el inicio del video):\n${lines.join("\n")}` : req.customLyrics ? `LETRA (pegada por la persona, sin tiempos; puede ser de la canción entera, usa solo su emoción y sus imágenes):\n${String(req.customLyrics).slice(0, 1500)}` : "(Sin letra disponible: sigue el ritmo y la emoción de la música.)",
+    songContext(req, dur),
   ].filter(Boolean).join("\n\n");
   const fr = { client: req.client, name, style: req.filmStyle, styleName: req.filmStyleName ?? req.filmStyle, script, language: req.language === "en" ? "en" : "es", vertical: fmt.h >= fmt.w, seconds: dur,
     song: true, noText: true, voice: false, effort: req.effort === "high" ? "high" : "medium", brand: "", model: req.model, resume: req.resume ?? undefined };
@@ -107,7 +119,7 @@ export async function makeClip({ root, req, update, deps }) {
 
   const lyricsReq = {
     client: req.client, name: req.name, source: baseRel, fromOutput: true, format: req.format, style: req.style, accent: req.accent, font: req.font, position: req.position,
-    language: req.language, show: req.show, title: req.title ?? req.name, from: 0, duration: dur, full: false, model: req.model, quality: req.quality, official: req.official ?? null, customLyrics: req.customLyrics ?? "", offset: req.offset ?? 0,
+    language: req.language, show: req.show, title: req.title ?? req.name, artist: req.artist ?? null, from: 0, duration: dur, full: false, model: req.model, quality: req.quality, official: req.official ?? null, customLyrics: req.customLyrics ?? "", offset: req.offset ?? 0,
   };
   if (req.engine === "lemo") {
     step(`Lemo-Opuscar diseña los escenarios (estilo ${req.filmStyleName ?? req.filmStyle})`, 3);
@@ -129,7 +141,7 @@ export async function makeClip({ root, req, update, deps }) {
   try {
     const lines = (req.official?.lines ?? []).filter((l) => l.text && l.t - (req.official?.start ?? 0) >= -1 && l.t - (req.official?.start ?? 0) < dur).map((l) => ({ t: Math.max(0, l.t - (req.official?.start ?? 0)), text: l.text }));
     const bpm = req.beats?.length > 3 ? (req.beats.length - 1) / (req.beats.at(-1) - req.beats[0]) : null;
-    escenas = await planVisuals({ lines, dur, bpm, title: req.title ?? req.name, model: req.model, plain: req.customLyrics });
+    escenas = await planVisuals({ lines, dur, bpm, title: req.title ?? req.name, model: req.model, plain: req.customLyrics, context: songContext(req, dur) });
   } catch (e) { update({ planError: e.message }); }
   update({ visualPlan: escenas });
   const params = { formato: fmtOf(fmt), duracion: dur, beats: (req.beats ?? []).map((b) => Math.round(b * 1000) / 1000), escenas };

@@ -120,11 +120,11 @@ export async function makeFilm({ root, req, update, deps }) {
     // Claude mira unos fotogramas; si ve algo grave, Codex corrige una sola vez.
     try {
       step("Claude revisa la película", 95);
-      const rv = await reviewVideo({ runClaude: deps.runClaude, brain: roles.brain, file: found, project, context: `Película estilo «${req.styleName}», ${req.vertical ? "vertical" : "horizontal"}`, update });
+      const rv = await reviewVideo({ runClaude: deps.runClaude, brain: roles.brain, file: found, project, context: `Película estilo «${req.styleName}», ${req.vertical ? "vertical" : "horizontal"}`, noText: !!req.noText, update });
       fs.writeFileSync(path.join(project, "REVISION.json"), JSON.stringify(rv ?? { ok: null }, null, 1));
       if (rv && !rv.ok && rv.issues.length) {
         step("Codex corrige lo que vio Claude", 95);
-        const fix = await deps.runCodex(`Un revisor vio estos problemas graves en la película (${found}):\n${rv.issues.map((x) => "- " + x).join("\n")}\nCorrígelos con cambios mínimos en el proyecto y vuelve a dejar el video final en ${final}. Termina con un resumen de 2 líneas.`, project, update, { model: "", addDirs: [lib], env: { LEMO_OPUSCAR_HOME: lib }, pctStep: 0, pctCap: 95, timeoutMs: 40 * 60000 });
+        const fix = await deps.runCodex(`Un revisor vio estos problemas graves en la película (${found}):\n${rv.issues.map((x) => "- " + x).join("\n")}\nCorrígelos con cambios mínimos en el proyecto y vuelve a dejar el video final en ${final}.${req.noText ? " NO añadas texto, letra ni subtítulos: este video va sin texto en pantalla." : ""} Termina con un resumen de 2 líneas.`, project, update, { model: "", addDirs: [lib], env: { LEMO_OPUSCAR_HOME: lib }, pctStep: 0, pctCap: 95, timeoutMs: 40 * 60000 });
         if (fix.ok && fs.existsSync(final)) finalFile = final;
       }
     } catch (e) { update({ activity: [`⚠ Revisión omitida: ${String(e.message).slice(0, 100)}`] }); }

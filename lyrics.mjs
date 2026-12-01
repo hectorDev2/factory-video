@@ -12,6 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { askJson } from "./ai.mjs";
 import { alignOfficial, locateLyrics } from "./lyricsource.mjs";
+import { voiceReady, separateVoice, voiceBursts, voiceOnsets, snapToOnsets, placeUnheard } from "./voz.mjs";
 import { hasBin, NPX, NPX_ARGS } from "./bin.mjs";
 
 export const LYRIC_STYLES = {
@@ -56,10 +57,10 @@ export function parakeetInstalled() {
 }
 
 // faster-whisper (venv de Lemo-Opuscar): tiempos por palabra más finos que whisper.cpp. Devuelve null si no está instalado.
-export function fasterWords({ file, language, prompt }) {
+export function fasterWords({ file, language, prompt, model }) {
   const py = path.join(path.dirname(fileURLToPath(import.meta.url)), "vendor", "lemo-opuscar", ".venv", "bin", "python");
   if (!fs.existsSync(py)) return null;
-  const r = spawnSync(py, [path.join(path.dirname(fileURLToPath(import.meta.url)), "fwords.py"), file, language || "auto", prompt || ""], { encoding: "utf8", maxBuffer: 1 << 26, timeout: 600000 });
+  const r = spawnSync(py, [path.join(path.dirname(fileURLToPath(import.meta.url)), "fwords.py"), file, language || "auto", prompt || "", model || ""], { encoding: "utf8", maxBuffer: 1 << 26, timeout: 900000 });
   if (r.status !== 0) return null;
   try {
     const arr = JSON.parse(r.stdout.slice(r.stdout.indexOf("[")));
@@ -153,8 +154,8 @@ const CSS_STYLE = {
 };
 export const LYRIC_FONTS = ["Plus Jakarta Sans", "Montserrat", "Poppins", "Outfit", "Archivo Black", "Oswald", "League Gothic", "Space Mono", "Playfair Display"];
 export const LYRIC_POSITIONS = { bottom: "Inferior", third: "Tercio inferior", center: "Centro" };
-const FONT_STYLE = { cristal: "Rajdhani", impacto: "Rajdhani", karaoke: "Poppins", pop: "Montserrat", neon: "Outfit", slam: "Archivo Black", glitch: "Space Mono" };
-const WEIGHT_STYLE = { cristal: 700, impacto: 700, karaoke: 800, pop: 800, neon: 600, slam: 400, glitch: 700 };
+const FONT_STYLE = { cristal: "Rajdhani", impacto: "Rajdhani", karaoke: "Poppins", pop: "Montserrat", neon: "Outfit", slam: "Archivo Black", glitch: "Space Mono", eco: "Montserrat" };
+const WEIGHT_STYLE = { cristal: 700, impacto: 700, karaoke: 800, pop: 800, neon: 600, slam: 400, glitch: 700, eco: 700 };
 
 function wordHtml(style, id, text, isKey) {
   const t = esc(text);
@@ -411,7 +412,7 @@ export async function correctWords({ words, dur, model, step, official, context 
     const spec = await askJson(`Eres un editor de letras y subtítulos para videos. Abajo hay la transcripción automática (palabra por palabra, con su número de orden) de ${Math.round(words[b - 1].end - words[a].start)} s de una canción o un discurso. Puede tener errores.${parts.length > 1 ? `\nEsta es la parte ${n + 1} de ${parts.length} de una transcripción más larga${lang ? `; el idioma original ya se determinó: "${lang}"` : ""}.` : ""}
 
 Agrupa las palabras en líneas de 2 a 9 palabras seguidas (respeta los versos, las frases y las pausas naturales). Para cada línea indica "from" y "to" (números de la primera y la última palabra, ambos incluidos; las líneas van en orden y no se solapan; omite las palabras que sean ruido o claramente no sean letra). Escribe el texto de la línea en español ("es") y en inglés ("en"):
-${official ? "- La letra ya es la OFICIAL de la canción: NO cambies, quites ni añadas ninguna palabra del original (ni siquiera para corregir ortografía). Solo agrupa en líneas y traduce." : "- En el idioma original, corrige solo los errores que sean claros (palabras mal oídas, mayúsculas, puntuación mínima). No inventes letra."}
+${official ? "- La letra ya es la OFICIAL de la canción: NO cambies, quites ni añadas ninguna palabra del original (ni siquiera para corregir ortografía) y NO omitas ninguna palabra, tampoco las repetidas de los coros («away, away, away» se muestran las tres veces: cada repetición cuenta). Todas las palabras deben quedar dentro de alguna línea (from/to seguidos, sin huecos). Solo agrupa en líneas y traduce." : "- En el idioma original, corrige solo los errores que sean claros (palabras mal oídas, mayúsculas, puntuación mínima). No inventes letra."}
 - En el otro idioma, traduce con naturalidad y sentido, conservando el tono (jerga, doble sentido, romanticismo…), no palabra por palabra. Que quepa en una línea del video (máx. ~60 caracteres).
 - "lang" es el idioma original de la letra ("es", "en" u "otro"; si es otro, traduce ambos desde el original).
 - Marca "hot": true solo en las frases más importantes o impactantes (el remate, la idea clave, el gancho): como máximo 1 de cada 10 líneas; en las demás, omite "hot".
@@ -503,24 +504,37 @@ export async function makeLyrics({ root, req, update, deps }) {
   // casi todo, donde Parakeet puede oír solo una fracción (12 palabras de 50 s en una prueba real).
   // Letra pegada por la persona (sin tiempos): primero se oye el fragmento sin pista para ubicar qué versos canta; esos versos pasan a ser la «letra oficial».
   const custom = String(req.customLyrics ?? "").trim();
+  // Con letra conocida y Demucs instalado: la voz se aísla y Whisper la oye mucho mejor (y se sabe dónde se canta de verdad).
+  let vocals = null;
+  if ((req.official?.lines?.length || custom.length >= 10) && voiceReady()) { step("Aislando la voz de la música", 12); vocals = separateVoice(path.join(project, "assets", "audio.m4a"), path.join(project, "assets")); }
+  const hearFile = vocals ?? path.join(project, "assets", "audio.m4a"), hearModel = vocals ? "medium" : undefined;
   if (custom.length >= 10) {
     step("Buscando tu letra dentro del audio", 14);
-    const w1 = fasterWords({ file: path.join(project, "assets", "audio.m4a"), language: language === "auto" ? "auto" : language, prompt: "" }) ?? whisperWords({ project, model, language });
+    const w1 = fasterWords({ file: hearFile, model: hearModel, language: language === "auto" ? "auto" : language, prompt: "" }) ?? whisperWords({ project, model, language });
     const loc = w1 && locateLyrics({ text: custom, words: w1 });
     if (!loc) throw new Error("No pude encontrar tu letra en este fragmento. Revisa que sea de esta canción y que el tramo tenga voz clara.");
     req.official = { start: 0, lines: loc.lines, user: true };
     update({ customLyricsLines: loc.lines.length });
   }
-  const hint = req.official?.lines?.length
+  let hint = req.official?.lines?.length
     ? req.official.lines.filter((l) => l.text && l.t >= (req.official.start ?? 0) - 1.2 && l.t < (req.official.start ?? 0) + dur).map((l) => l.text).join(". ").slice(0, 800)
     : "";
+  // Letra pegada: la primera pasada (sin pista) suele oír solo una parte del tramo. La pista para la segunda pasada
+  // es la letra pegada desde el primer verso encontrado en adelante, para que también se oiga el resto.
+  if (custom.length >= 10 && req.official?.user) {
+    const norm = (x) => String(x).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
+    const all = custom.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+    const first = norm(req.official.lines.find((l) => l.text)?.text ?? "");
+    const at = Math.max(0, all.findIndex((x) => first && (norm(x).includes(first.slice(0, 18)) || first.includes(norm(x).slice(0, 18)))));
+    hint = all.slice(at).join(". ").slice(0, 800) || hint;
+  }
   if (hint) {
-    const fw = fasterWords({ file: path.join(project, "assets", "audio.m4a"), language: language === "auto" ? "auto" : language, prompt: hint });
+    const fw = fasterWords({ file: hearFile, model: hearModel, language: language === "auto" ? "auto" : language, prompt: hint });
     if (fw && fw.length >= 5) { words = fw; engine = "faster-whisper+letra"; }
     else { const w = whisperWords({ project, model, language, prompt: hint }); if (w && w.length >= 5) { words = w; engine = "whisper+letra"; } }
   }
   // con letra propia: los tiempos de cada verso se recalculan con la transcripción guiada por la letra (más precisa que la primera pasada)
-  if (req.official?.user && words) { const loc2 = locateLyrics({ text: req.official.lines.map((l) => l.text).join("\n"), words }); if (loc2) req.official = { ...req.official, lines: loc2.lines }; }
+  if (req.official?.user && words) { const loc2 = locateLyrics({ text: custom.length >= 10 ? custom : req.official.lines.map((l) => l.text).join("\n"), words }); if (loc2) req.official = { ...req.official, lines: loc2.lines }; }
   if (!words && req.engine !== "whisper" && parakeetInstalled()) {
     try {
       await run(NPX, [...NPX_ARGS, ...HF, "transcribe", "assets/audio.m4a", "--engine", "parakeet", ...lang, "--json"], project);
@@ -564,7 +578,19 @@ export async function makeLyrics({ root, req, update, deps }) {
         if (w.length >= 3) anchors = w;
       } catch {}
     }
-    const al = alignOfficial({ lines: req.official.lines, words, start: req.official.start ?? 0, dur, anchors, trustLines: !req.official.user });
+    const al = alignOfficial({ lines: req.official.lines, words, start: req.official.start ?? 0, dur, anchors, trustLines: !req.official.user && !vocals });
+    // Versos que Whisper no oyó (coros procesados): se colocan donde la voz aislada dice que se canta, no donde los pone la letra publicada.
+    if (vocals && al.words.length && al.meta) {
+      try {
+        const bursts = voiceBursts(vocals);
+        const placed = placeUnheard(al.words.map((w, k) => ({ ...w, ...al.meta[k] })), bursts, dur);
+        const snapped = snapToOnsets(placed.words, voiceOnsets(vocals));
+        let prev = 0;
+        // palabras que quedarían apretadas en el último instante (el verso sigue después del corte): solo parpadearían
+        al.words = snapped.filter((w) => w.start < dur - 0.4).map((w) => { const st = Math.max(w.start, prev); prev = st; return { text: w.text, start: st, end: Math.max(w.end, st + 0.08) }; });
+        update({ voiceBursts: bursts.length, placedWords: placed.moved });
+      } catch {}
+    }
     if (al.words.length >= 3 && al.matched >= 3) { words = al.words; official = true; fs.writeFileSync(path.join(project, "assets", "words.json"), JSON.stringify({ engine: engine + "+oficial", words })); }
     update({ fidelity: al.fidelity, coverage: al.coverage, officialLyrics: official });
   }

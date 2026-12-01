@@ -240,7 +240,7 @@ function ui() {
         id: `${Date.now().toString(36)}-${name}`, kind: "lyrics", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, source, fromOutput, font: LYRIC_FONTS.includes(b.font) ? b.font : null, position: LYRIC_POSITIONS[b.position] ? b.position : "bottom", title: String(b.title ?? name).slice(0, 80), format: PLATFORMS[b.format] ? b.format : "instagram-reels", show: ["both", "es", "en"].includes(b.show) ? b.show : "both",
                language: ["auto", "es", "en"].includes(b.language) ? b.language : "auto", style: LYRIC_STYLES[b.style] ? b.style : "karaoke",
-               accent: /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : null, from: Math.max(0, Number(b.from) || 0), duration: Number(b.duration) || null, full: !!b.full, music,
+               accent: /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : null, from: Math.max(0, Number(b.from) || 0), duration: Number(b.duration) || null, full: !!b.full, music, customLyrics: String(b.customLyrics ?? "").slice(0, 6000), official: b.official && Array.isArray(b.official.lines) ? { start: Number(b.official.start) || 0, lines: b.official.lines.slice(0, 400).map((l) => ({ t: Number(l.t) || 0, text: String(l.text ?? "").slice(0, 300) })) } : null,
                model: specToString(parseSpec(b.model)), quality: ["draft", "looks", "delivery"].includes(b.quality) ? b.quality : "looks" },
       };
       startRun(g);
@@ -757,23 +757,31 @@ function ui() {
       const count = Math.max(1, Math.min(4, Number(b.count) || 3));
       const TONES = { pregunta: "una pregunta que invite a comentar", emocional: "una frase emocional, íntima, que haga sentir la canción", directo: "una frase directa y corta con la idea central", curioso: "un dato o curiosidad que despierte ganas de ver el video" };
       const tone = TONES[b.tone] ?? TONES.pregunta;
+      // Artistas de la canción: los de los datos del video, o (si no constan) los que la IA reconozca por el título. Cada pie lleva sus hashtags.
+      const artistTag = (n) => "#" + String(n).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const splitArtists = (x) => String(Array.isArray(x) ? x.join(",") : x ?? "").split(/\s*(?:,|&|\+|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\bof\b|\bx\b|\by\b)\s*/i).map((n) => n.trim()).filter((n) => n.length > 1);
+      const known = [...new Set(splitArtists(b.artists))].slice(0, 5);
       const prompt = [
         `Escribe ${count} opciones DISTINTAS de pie para un video corto de TikTok en ${lang}.`,
         `Cliente o canal: ${client}${m.channel ? ` (canal: ${m.channel})` : ""}. Video: «${String(b.title ?? "").slice(0, 120)}»${b.detail ? ` — ${String(b.detail).slice(0, 300)}` : ""}.`,
         `Enfoque: empieza con ${tone}. Máximo 110 caracteres por pie; sin inventar datos; máximo 2 emojis.`,
         `Para cada opción elige entre 3 y 5 hashtags SOLO de este banco, mezclando tipos (formato, traducción, canción o artista, marca) y sin repetir: ${JSON.stringify(bank)}.`,
-        "Evita #fyp y #viral.",
+        known.length ? `ARTISTAS de la canción: ${known.join(", ")}. Cada opción DEBE incluir sus hashtags (${known.map(artistTag).join(" ")}) además de los 3–5 del banco.` : `No consta el artista. El nombre del video suele traerlo al inicio, antes del título de la canción (por ejemplo «ian-asher-phantogram-black-out-days-stay» = artistas Ian Asher y Phantogram, canción «Black Out Days»). Devuélvelos separados en "artists" (los que reconozcas con seguridad; vacío si de verdad no se puede saber): sus hashtags se añaden a cada opción.`,
+        "Del banco, los hashtags que son de un artista o canción concretos SOLO sirven si son de ESTE video; no uses los de otras canciones. Evita #fyp y #viral.",
       ].join("\n");
-      const schema = { type: "object", properties: { options: { type: "array", items: { type: "object", properties: { caption: { type: "string" }, hashtags: { type: "array", items: { type: "string" } } }, required: ["caption", "hashtags"] } } }, required: ["options"] };
+      const schema = { type: "object", properties: { artists: { type: "array", items: { type: "string" } }, options: { type: "array", items: { type: "object", properties: { caption: { type: "string" }, hashtags: { type: "array", items: { type: "string" } } }, required: ["caption", "hashtags"] } } }, required: ["options"] };
       try {
         const r = await askJson(prompt, schema, b.model);
-        const all = new Set(Object.values(bank).flat().map((x) => x.toLowerCase()));
+        const artists = [...new Set([...known, ...(known.length ? [] : splitArtists(r.artists))])].slice(0, 5);
+        const aTags = artists.map(artistTag).filter((t) => t.length > 2);
+        const all = new Set([...Object.values(bank).flat(), ...aTags].map((x) => x.toLowerCase()));
         const options = (r.options ?? []).slice(0, count).map((o) => {
-          const tags = [...new Set((o.hashtags ?? []).map((t) => "#" + String(t).replace(/^#+/, "")))].filter((t) => all.has(t.toLowerCase())).slice(0, 5);
+          const tags = [...new Set((o.hashtags ?? []).map((t) => "#" + String(t).replace(/^#+/, "")))].filter((t) => all.has(t.toLowerCase()) && !aTags.includes(t.toLowerCase())).slice(0, 5);
+          tags.unshift(...aTags);
           return { caption: String(o.caption ?? "").trim().slice(0, 200), hashtags: tags };
         }).filter((o) => o.caption);
         if (!options.length) throw new Error("La IA no devolvió opciones");
-        json(res, { options, bank });
+        json(res, { options, bank, artists });
       } catch (e) { json(res, { error: e.message }, 500); }
     },
     // ----- Películas por guion (Lemo-Opuscar) -----
@@ -823,7 +831,7 @@ function ui() {
       const name = slug(b.name || `clip-${b.track}`).slice(0, 50) || "videoclip";
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "clip", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
-        req: { client, name, audioFile: file, start, duration, beats, official, ...(lyricsText.length >= 10 ? { customLyrics: lyricsText } : {}), title: meta.title ?? name, format: FORMAT_IDS.includes(b.format) ? b.format : "instagram-reels",
+        req: { client, name, audioFile: file, start, duration, songDuration: total, beats, official, ...(lyricsText.length >= 10 ? { customLyrics: lyricsText } : {}), title: meta.title ?? name, artist: meta.artist ?? null, format: FORMAT_IDS.includes(b.format) ? b.format : "instagram-reels",
                font: LYRIC_FONTS.includes(b.font) ? b.font : null, position: LYRIC_POSITIONS[b.position] ? b.position : "center", language: ["auto", "es", "en"].includes(b.language) ? b.language : "auto",
                style: LYRIC_STYLES[b.style] ? b.style : "karaoke", accent: /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : null, show: ["es", "en", "both"].includes(b.show) ? b.show : "both",
                offset: Math.max(-2, Math.min(2, Number(b.offset) || 0)),
@@ -1093,6 +1101,18 @@ print(json.dumps(out))`, query], { encoding: "utf8", timeout: 30000 });
       if (r.status !== 0) return json(res, { error: (r.stderr || "falló la búsqueda").trim().split("\n").pop() }, 500);
       json(res, { results: JSON.parse(r.stdout) });
     },
+    // Escuchar antes de bajar: el audio del resultado se sirve en directo como mp3 (yt-dlp saca la dirección, ffmpeg lo convierte al vuelo). No guarda nada.
+    "GET /api/preview": async (req, res, q) => {
+      const videoId = q.get("videoId") ?? "";
+      if (!/^[\w-]{6,20}$/.test(videoId)) return json(res, { error: "videoId inválido" }, 400);
+      const g = await run(spotdlTool("yt-dlp"), ["-q", "--no-warnings", "--no-playlist", "--js-runtimes", `node:${process.execPath}`, "-f", "bestaudio", "-g", `https://music.youtube.com/watch?v=${videoId}`], 40000);
+      const url = g.log.trim().split("\n").filter((l) => /^https?:\/\//.test(l)).pop();
+      if (!g.ok || !url) return json(res, { error: "no pude abrir ese audio" }, 502);
+      res.writeHead(200, { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" });
+      const ff = spawn("ffmpeg", ["-v", "error", "-i", url, "-vn", "-t", "600", "-c:a", "libmp3lame", "-b:a", "128k", "-f", "mp3", "-"]);
+      ff.stdout.pipe(res); ff.on("error", () => res.end()); ff.on("close", () => res.end());
+      res.on("close", () => ff.kill());
+    },
     // Descarga directa del resultado elegido con el yt-dlp de spotDL (~3 s).
     "POST /api/download": async (req, res) => {
       const { videoId, title, artist } = await body(req);
@@ -1226,7 +1246,7 @@ function listVideos() {
     const info = videoInfo(file);
     const project = meta.project ?? (ia && fs.existsSync(path.join(ROOT, "projects", parts[1], path.basename(file, ".mp4"), "index.html")) ? `projects/${parts[1]}/${path.basename(file, ".mp4")}` : null);
     return {
-      path: parts.join("/"), name: path.basename(file, ".mp4"), kind: ia ? "ia" : "plantilla",
+      path: parts.join("/"), type: meta.kind ?? (parts[0] === "film" ? "pelicula" : null), name: path.basename(file, ".mp4"), kind: ia ? "ia" : "plantilla",
       client: meta.client ?? (ia ? parts[1] : null), network: platform ? `${platform.network} ${platform.label}` : null, format: meta.format ?? null,
       track: meta.track ?? null, start: meta.start ?? null, brand: meta.brand ?? null, cta: meta.cta ?? null, model: meta.model ?? null,
       drive: sent[parts.join("/")] ?? null, experimental: !!meta.experimental, project, createdAt: meta.createdAt ?? st.mtimeMs, mtime: st.mtimeMs, size: st.size, ...info,
