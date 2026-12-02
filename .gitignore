@@ -24,3 +24,6 @@ Kit de edición · Reels con Claude/
 /*.mp4
 .venv-voz/
 ai-uso.jsonl
+.insforge/
+.env.local
+Overview_*.zip
