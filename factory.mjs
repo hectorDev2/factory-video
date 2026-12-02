@@ -894,7 +894,7 @@ function ui() {
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "film", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, style: style.slug, styleName: style.name, script, language: b.language === "en" ? "en" : "es", vertical: b.vertical !== false,
-               seconds: Math.min(120, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, voice: b.song || b.mute ? false : b.voice !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
+               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, voice: b.song || b.mute ? false : b.voice !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
       };
       startRun(g);
       json(res, { id: g.id });
