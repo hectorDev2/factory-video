@@ -106,6 +106,15 @@ export async function makeFilm({ root, req, update, deps }) {
     if (direction) workPrompt += "\n\nLee también DIRECCION.md (el plan de rodaje de Claude, que dirige este trabajo, con las escenas, su cámara y sus transiciones): síguela escena por escena salvo que choque con las guías de la biblioteca. Al final se revisará el resultado contra ese plan.";
     // Voz local: si se eligió VoiceStudio y responde, el obrero usa su herramienta en vez de edge-tts.
     const vc = vozConfig();
+    if (vc.proveedor === "supertonic" && req.voice && !req.song) {
+      const est = await vozEstado(vc);
+      if (est.ok) {
+        const here = path.dirname(fileURLToPath(import.meta.url));
+        fs.mkdirSync(path.join(project, "voice"), { recursive: true });
+        fs.copyFileSync(path.join(here, "tools", "supertonic_tts.py"), path.join(project, "voice", "supertonic_tts.py"));
+        workPrompt += `\n\nVOZ: la narración se locuta con SUPERTONIC 3 (local, 44,1 kHz), NO con edge-tts. Escribe voice/lines.tsv (clave, inicio, fin, rol, texto; separado por tabuladores; inicio y fin son el hueco de la escena) y ejecuta:\n  SUPERTONIC_HOME=${here}/vendor/supertonic LEMO_PY=${lib}/.venv/bin/python FWORDS=${here}/fwords.py ${here}/vendor/supertonic/.venv/bin/python voice/supertonic_tts.py voice/lines.tsv --voices '{"n":"M5", ...}' --out voice\nDeja <clave>.wav y <clave>.json ([[inicio, duración, frase], ...]) como siempre. El NARRADOR (rol "n") es siempre M5. Para cada personaje elige UNA voz distinta y fija de M1…M4 (masculinas) o F1…F5 (femeninas) según su carácter y no la cambies. La herramienta acelera sola (hasta speed 1.15, en el propio modelo) cuando una frase no cabe en su hueco: si avisa «NO CABE», acorta la pausa o el texto, nunca estires el audio con atempo. Menciona en CREDITS que la voz es de Supertonic 3 (Supertone Inc., licencia OpenRAIL-M).`;
+      } else update?.({ activity: ["⚠ Supertonic no está disponible: se usa la voz de siempre (" + est.error + ")"] });
+    }
     if (vc.proveedor === "voicestudio" && req.voice && !req.song) {
       const est = await vozEstado(vc);
       if (est.ok) {

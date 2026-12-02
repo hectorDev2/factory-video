@@ -732,16 +732,16 @@ function ui() {
     },
     "GET /api/budget": (req, res) => json(res, budgetSummary()),
     // ----- Voz: edge-tts (Microsoft, en línea) o VoiceStudio (local) -----
-    "GET /api/voz/status": async (req, res) => { const c = vozConfig(); json(res, { config: { ...c, apiKey: "", keySet: !!c.apiKey }, estado: c.proveedor === "voicestudio" ? await vozEstado(c) : null }); },
+    "GET /api/voz/status": async (req, res) => { const c = vozConfig(); json(res, { config: { ...c, apiKey: "", keySet: !!c.apiKey }, estado: c.proveedor !== "edge" ? await vozEstado(c) : null }); },
     "POST /api/voz/config": async (req, res) => {
       const b = await body(req), cur = vozConfig(), next = { ...cur };
-      if (b.proveedor === "edge" || b.proveedor === "voicestudio") next.proveedor = b.proveedor;
+      if (["edge", "voicestudio", "supertonic"].includes(b.proveedor)) next.proveedor = b.proveedor;
       if (typeof b.url === "string") { const u = b.url.trim().replace(/\/+$/, ""); if (!urlSegura(u)) return json(res, { error: "La dirección debe ser local (http://127.0.0.1:3900) o https://…" }, 400); next.url = u; }
       if (typeof b.voz === "string") next.voz = b.voz.trim().slice(0, 120);
       if (typeof b.idioma === "string") next.idioma = b.idioma.trim().slice(0, 12) || "es";
       if (typeof b.apiKey === "string") next.apiKey = b.apiKey.trim().slice(0, 200);
       saveConfig({ voz: next });
-      json(res, { ok: true, config: { ...next, apiKey: "", keySet: !!next.apiKey }, estado: next.proveedor === "voicestudio" ? await vozEstado(next) : null });
+      json(res, { ok: true, config: { ...next, apiKey: "", keySet: !!next.apiKey }, estado: next.proveedor !== "edge" ? await vozEstado(next) : null });
     },
     "POST /api/voz/test": async (req, res) => {
       const b = await body(req), cfg = vozConfig(), t0 = Date.now();

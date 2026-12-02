@@ -3576,7 +3576,7 @@ async function renderAjustes() {
         <p class="hint" style="margin:10px 0 0">«Video con IA» necesita una IA que escriba archivos y ejecute comandos: <b>Claude Code</b> (recomendada) o <b>ChatGPT (Codex)</b> (experimental). Gemini solo responde preguntas cortas por ahora.</p></section>
       <section class="card2"><div class="wz-card-h"><h3>Voz de las películas</h3><span class="hint" id="vzNote"></span></div>
         <p class="hint" style="margin:0 0 12px">Quién locuta la narración. <b>edge-tts</b> usa las voces en línea de Microsoft (lo de siempre). <b>VoiceStudio</b> es una app local y gratis (puerto 3900): sin internet y con voces que puedes elegir o clonar con permiso de su dueño. Revisa la licencia del modelo que uses en VoiceStudio si vas a publicar para clientes.</p>
-        <label class="field">Proveedor<select id="vzProv"><option value="edge">edge-tts (Microsoft, en línea)</option><option value="voicestudio">VoiceStudio (local)</option></select></label>
+        <label class="field">Proveedor<select id="vzProv"><option value="edge">edge-tts (Microsoft, en línea)</option><option value="voicestudio">VoiceStudio (local, no comercial)</option><option value="supertonic">Supertonic 3 (local, ligero, comercial)</option></select></label>
         <div id="vzVs" hidden>
           <label class="field" style="margin-top:10px">Dirección<input id="vzUrl" placeholder="http://127.0.0.1:3900" /></label>
           <label class="field" style="margin-top:10px">Voz<select id="vzVoz"><option value="">La predeterminada</option></select></label>
@@ -3625,7 +3625,7 @@ async function renderAjustes() {
     const sel = $("#vzVoz"); sel.innerHTML = '<option value="">La predeterminada</option>';
     for (const v of d.estado?.voces ?? []) { const o = document.createElement("option"); o.value = v.id; o.textContent = v.nombre; sel.append(o); }
     sel.value = c.voz;
-    $("#vzNote").textContent = c.proveedor !== "voicestudio" ? "Usando edge-tts" : d.estado?.ok ? `✅ VoiceStudio responde (${d.estado.voces.length} voces)` : "⚠ " + (d.estado?.error ?? "");
+    $("#vzNote").textContent = c.proveedor === "edge" ? "Usando edge-tts" : d.estado?.ok ? `✅ ${c.proveedor === "supertonic" ? "Supertonic" : "VoiceStudio"} listo (${d.estado.voces.length} voces)` : "⚠ " + (d.estado?.error ?? "");
   };
   const vzBody = () => ({ proveedor: $("#vzProv").value, url: $("#vzUrl").value, voz: $("#vzVoz").value, idioma: $("#vzLang").value });
   try { drawVoz(await api("/api/voz/status")); } catch (e) { $("#vzNote").textContent = e.message; }

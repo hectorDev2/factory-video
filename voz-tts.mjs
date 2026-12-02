@@ -15,7 +15,7 @@ export const VOZ_DEFAULT = { proveedor: "edge", url: "http://127.0.0.1:3900", vo
 export function vozConfig() {
   let c = {}; try { c = JSON.parse(fs.readFileSync(CONFIG, "utf8")).voz ?? {}; } catch {}
   const out = { ...VOZ_DEFAULT, ...c };
-  out.proveedor = out.proveedor === "voicestudio" ? "voicestudio" : "edge";
+  out.proveedor = ["voicestudio", "supertonic"].includes(out.proveedor) ? out.proveedor : "edge";
   out.url = String(out.url || VOZ_DEFAULT.url).replace(/\/+$/, "");
   return out;
 }
@@ -32,6 +32,7 @@ const withTimeout = (ms) => AbortSignal.timeout(ms);
 
 /** ¿Responde VoiceStudio? → { ok, voces?, error? } */
 export async function vozEstado(cfg = vozConfig()) {
+  if (cfg.proveedor === "supertonic") { const ok = fs.existsSync(path.join(ROOT, "vendor", "supertonic", "assets", "onnx")) && fs.existsSync(path.join(ROOT, "vendor", "supertonic", ".venv", "bin", "python")); return ok ? { ok: true, voces: ["M1","M2","M3","M4","M5","F1","F2","F3","F4","F5"].map((v) => ({ id: v, nombre: v })) } : { ok: false, error: "Supertonic no está instalado en vendor/supertonic." }; }
   if (!urlSegura(cfg.url)) return { ok: false, error: "La dirección debe ser local (http://127.0.0.1:3900) o https." };
   try {
     const r = await fetch(`${cfg.url}/health`, { headers: headers(cfg), signal: withTimeout(4000) });
