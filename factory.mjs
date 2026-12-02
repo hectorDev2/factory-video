@@ -30,7 +30,7 @@ import { findOfficial } from "./lyricsource.mjs";
 import { createTikTok } from "./tiktok.mjs";
 import { resumen as budgetSummary, DEFAULT_LIMITS } from "./presupuesto.mjs";
 import { vozConfig, vozEstado, vozSintetiza, urlSegura } from "./voz-tts.mjs";
-import { syncStatus, syncAll } from "./insforge-sync.mjs";
+import { syncStatus, syncAll, syncTodo, registrarPublicacion, importarTikTok } from "./insforge-sync.mjs";
 import { findBin, hasBin, NPX, NPX_ARGS } from "./bin.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -142,7 +142,7 @@ function ui() {
   process.once("SIGTERM", shutdown);
   // La URL de redirección tiene que coincidir EXACTA con la registrada en TikTok for Developers (Login Kit → Desktop).
   const motion = createMotion({ root: ROOT, output: OUTPUT });
-  const tiktok = createTikTok({ dir: path.join(ROOT, "social"), outputDir: OUTPUT, redirectUri: `http://localhost:${port}/api/tiktok/callback/` });
+  const tiktok = createTikTok({ dir: path.join(ROOT, "social"), outputDir: OUTPUT, redirectUri: `http://localhost:${port}/api/tiktok/callback/`, onDone: (it) => registrarPublicacion({ video_name: it.name, video_path: it.video, platform: "tiktok", published_at: it.at, source: "app", notes: it.status === "publicado" ? "Publicado desde la app" : "Enviado como borrador a la bandeja de TikTok" }) });
   const tiktokCallback = async (req, res, q) => {
     let ok = true, msg;
     try { const u = await tiktok.callback(q); msg = `Cuenta vinculada${u?.name ? `: ${u.name}` : ""}.`; }
@@ -735,7 +735,26 @@ function ui() {
     // ----- Fichas de video en InsForge -----
     "GET /api/sync/status": (req, res) => json(res, syncStatus()),
     "POST /api/sync/config": async (req, res) => { const b = await body(req); const cur = loadConfig().sync ?? {}; saveConfig({ sync: { ...cur, enabled: b.enabled !== false } }); json(res, syncStatus()); },
-    "POST /api/sync/run": async (req, res) => { const st = syncStatus(); if (!st.active) return json(res, { error: st.linked ? "La sincronización está desactivada." : "Este proyecto no está vinculado a InsForge (npx @insforge/cli link)." }, 400); json(res, await syncAll()); },
+    // Publicaciones: lo que subiste, dónde y cuándo (para unirlo con las estadísticas).
+    "POST /api/publicaciones": async (req, res) => {
+      const b = await body(req), st = syncStatus();
+      if (!st.active) return json(res, { error: "InsForge no está activo (Ajustes → Fichas en InsForge)." }, 400);
+      const lista = Array.isArray(b.items) ? b.items : [b];
+      let ok = 0; const fallos = [];
+      for (const it of lista.slice(0, 200)) {
+        const hashtags = (Array.isArray(it.hashtags) ? it.hashtags : String(it.hashtags ?? "").split(/[\s,]+/)).filter(Boolean).map((h) => "#" + String(h).replace(/^#+/, ""));
+        const r = await registrarPublicacion({ video_name: it.video_name ?? it.name, platform: it.platform, published_at: it.published_at, url: it.url, caption: it.caption, hashtags, source: "manual", notes: it.notes });
+        r.ok ? ok++ : fallos.push(`${it.video_name ?? it.name}: ${r.error}`);
+      }
+      json(res, { ok: !fallos.length, registradas: ok, fallos });
+    },
+    // Estadísticas de TikTok Studio (.xlsx, .csv o .zip): diarias (Overview) o por video (Content).
+    "POST /api/tiktok/stats/import": async (req, res, q) => {
+      if (!syncStatus().active) return json(res, { error: "InsForge no está activo (Ajustes → Fichas en InsForge)." }, 400);
+      try { const r = await importarTikTok(await rawBody(req), String(q.get("file") ?? "datos.xlsx")); r.ok ? json(res, r) : json(res, { error: r.error }, 400); }
+      catch (e) { json(res, { error: e.message }, 400); }
+    },
+    "POST /api/sync/run": async (req, res) => { const st = syncStatus(); if (!st.active) return json(res, { error: st.linked ? "La sincronización está desactivada." : "Este proyecto no está vinculado a InsForge (npx @insforge/cli link)." }, 400); const t = await syncTodo(); json(res, { total: t.videos.total, subidos: t.videos.subidos, fallos: [...t.videos.fallos, ...["musica", "uso", "trabajos"].filter((k) => !t[k].ok).map((k) => `${k}: ${t[k].error}`)], musica: t.musica.n ?? 0, trabajos: t.trabajos.n ?? 0, uso: t.uso.n ?? 0 }); },
     // ----- Voz: edge-tts (Microsoft, en línea) o VoiceStudio (local) -----
     "GET /api/voz/status": async (req, res) => { const c = vozConfig(); json(res, { config: { ...c, apiKey: "", keySet: !!c.apiKey }, estado: c.proveedor !== "edge" ? await vozEstado(c) : null }); },
     "POST /api/voz/config": async (req, res) => {

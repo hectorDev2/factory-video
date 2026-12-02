@@ -3585,9 +3585,9 @@ async function renderAjustes() {
         <div class="row" style="margin:12px 0 0"><button class="btn primary" id="vzSave" type="button">Guardar</button><button class="btn" id="vzTest" type="button">▶ Probar la voz</button><span class="hint" id="vzOut"></span></div>
       </section>
       <section class="card2"><div class="wz-card-h"><h3>Fichas en InsForge</h3><span class="hint" id="syNote"></span></div>
-        <p class="hint" style="margin:0 0 12px">Cada video terminado sube su <b>ficha</b> (nombre, tipo, canción, estilo, duración, control de calidad, licencia de la voz) a la tabla privada <code>videos</code> de tu proyecto InsForge. <b>No se suben</b> los archivos de video, ni el guion, ni la letra, ni claves.</p>
+        <p class="hint" style="margin:0 0 12px">Cada video terminado sube su <b>ficha</b> (nombre, tipo, canción, estilo, duración, control de calidad, licencia de la voz) a la tabla privada <code>videos</code> de tu proyecto InsForge, y cada trabajo, el uso de IA y el catálogo de música suben su resumen. <b>No se suben</b> los archivos de video, ni el guion, ni la letra, ni claves.</p>
         <label class="check"><input type="checkbox" id="syOn" /> Subir la ficha de cada video al terminarlo</label>
-        <div class="row" style="margin:12px 0 0"><button class="btn" id="syRun" type="button">Subir las fichas de los videos que ya tengo</button><span class="hint" id="syOut"></span></div>
+        <div class="row" style="margin:12px 0 0"><button class="btn" id="syRun" type="button">Subir todo lo que ya tengo (fichas, trabajos, música y uso de IA)</button><span class="hint" id="syOut"></span></div>
       </section>
       <section class="card2"><div class="wz-card-h"><h3>Presupuesto de IA</h3><span class="hint" id="bgNote"></span></div>
         <p class="hint" style="margin:0 0 12px">Topes por día para no gastar de más. Antes de cada llamada la fábrica mira el tope y, si ya se alcanzó, no la lanza y te lo dice. <b>0 = sin tope.</b> Los USD son el «precio de API equivalente» que informa Claude: una medida relativa, no lo que cobra tu plan.</p>
@@ -3649,7 +3649,7 @@ async function renderAjustes() {
   const drawSync = (d) => { $("#syOn").checked = d.enabled; $("#syOn").disabled = !d.linked; $("#syRun").disabled = !d.active; $("#syNote").textContent = !d.linked ? "⚠ No vinculado: ejecuta npx @insforge/cli link" : d.enabled ? `✅ Activo${d.project?.name ? " · " + d.project.name : ""}` : "Desactivado"; };
   try { drawSync(await api("/api/sync/status")); } catch (e) { $("#syNote").textContent = e.message; }
   $("#syOn").onchange = async () => { try { drawSync(await api("/api/sync/config", { enabled: $("#syOn").checked })); } catch (e) { toast(e.message, true); } };
-  $("#syRun").onclick = async () => { const b = $("#syRun"); b.disabled = true; $("#syOut").textContent = "Subiendo…"; try { const r = await api("/api/sync/run", {}); $("#syOut").textContent = r.fallos.length ? `✓ ${r.subidos} de ${r.total}; falló: ${r.fallos[0]}` : `✓ ${r.subidos} ficha${r.subidos === 1 ? "" : "s"} subida${r.subidos === 1 ? "" : "s"}`; } catch (e) { $("#syOut").textContent = "✕ " + e.message; } b.disabled = false; };
+  $("#syRun").onclick = async () => { const b = $("#syRun"); b.disabled = true; $("#syOut").textContent = "Subiendo…"; try { const r = await api("/api/sync/run", {}); const rs = `${r.subidos} fichas · ${r.trabajos} trabajos · ${r.musica} canciones · ${r.uso} usos de IA`; $("#syOut").textContent = r.fallos.length ? `✓ ${rs}; falló: ${r.fallos[0]}` : `✓ ${rs}`; } catch (e) { $("#syOut").textContent = "✕ " + e.message; } b.disabled = false; };
   const drawBudget = (b) => {
     const rows = $("#bgRows"); rows.innerHTML = "";
     for (const f of b.filas.concat([{ clave: "largasPorTrabajo", etiqueta: b.etiquetas.largasPorTrabajo, usado: b.trabajoMasUsado?.sesiones ?? 0, tope: b.limites.largasPorTrabajo, pct: b.limites.largasPorTrabajo > 0 ? Math.min(100, Math.round(((b.trabajoMasUsado?.sesiones ?? 0) / b.limites.largasPorTrabajo) * 100)) : null }])) {
@@ -3858,8 +3858,34 @@ async function renderHacer() {
 async function renderTikTokView() {
   const v = $("#v-tiktok");
   v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Publicar</span><h1>TikTok</h1><p class="hint" style="margin:6px 0 0;max-width:660px">Vincula tu cuenta y mira la cola de envíos. Para mandar un video, abre su tarjeta en Biblioteca y pulsa «Enviar a TikTok».</p></div></div>
-    <section class="card2 tk-box" id="tkBox"><p class="hint">Cargando TikTok…</p></section>`;
+    <section class="card2 tk-box" id="tkBox"><p class="hint">Cargando TikTok…</p></section>
+    <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>Estadísticas de TikTok</h3><span class="hint" id="stOut"></span></div>
+      <p class="hint" style="margin:0 0 10px">Importa el archivo de <b>TikTok Studio → Analytics</b> (el resumen diario <i>Overview</i> o la tabla por video <i>Content</i>; sirve .xlsx, .csv o el .zip tal como lo descargas). Se guarda en tu base de InsForge para el estudio de qué publicar.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input type="file" id="stFile" accept=".xlsx,.csv,.zip" /><button class="btn primary" id="stGo" type="button">Importar</button></div></section>
+    <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>Lo que ya publiqué</h3><span class="hint" id="pbOut"></span></div>
+      <p class="hint" style="margin:0 0 10px">Anota qué subiste y cuándo, para poder unirlo con las estadísticas. Una línea por publicación: <code>título | plataforma | AAAA-MM-DD HH:MM</code> (la plataforma y la fecha son opcionales: por defecto TikTok y ahora).</p>
+      <textarea id="pbText" rows="5" style="width:100%" placeholder="Before I Lose My Mind | tiktok | 2026-11-29 18:30&#10;Airplanes | tiktok | 2026-11-30 12:00"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn primary" id="pbGo" type="button">Anotar</button></div></section>`;
   renderTikTok($("#tkBox"));
+  $("#stGo").onclick = async () => {
+    const f = $("#stFile").files[0]; if (!f) return toast("Elige primero el archivo.", true);
+    const b = $("#stGo"); b.disabled = true; $("#stOut").textContent = "Importando…";
+    try {
+      const r = await fetch("/api/tiktok/stats/import?file=" + enc(f.name), { method: "POST", body: await f.arrayBuffer() }), j = await r.json();
+      if (!r.ok) throw new Error(j.error || "falló");
+      $("#stOut").textContent = `✓ ${j.filas} fila${j.filas === 1 ? "" : "s"} (${j.tipo})`; toast(`Importadas ${j.filas} filas de TikTok (${j.tipo})`);
+    } catch (e) { $("#stOut").textContent = "✕ " + e.message; toast(e.message, true); }
+    b.disabled = false;
+  };
+  $("#pbGo").onclick = async () => {
+    const items = $("#pbText").value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const [t, p, d] = l.split("|").map((x) => x.trim()); return { video_name: t, platform: p || "tiktok", published_at: d ? new Date(d.replace(" ", "T")).toISOString() : new Date().toISOString() }; }).filter((x) => x.video_name);
+    if (!items.length) return toast("Escribe al menos una línea.", true);
+    if (items.some((x) => x.published_at === "Invalid Date")) return toast("Revisa las fechas (AAAA-MM-DD HH:MM).", true);
+    const b = $("#pbGo"); b.disabled = true; $("#pbOut").textContent = "Guardando…";
+    try { const r = await api("/api/publicaciones", { items }); $("#pbOut").textContent = `✓ ${r.registradas} anotada${r.registradas === 1 ? "" : "s"}${r.fallos.length ? "; fallaron " + r.fallos.length : ""}`; if (!r.fallos.length) $("#pbText").value = ""; }
+    catch (e) { $("#pbOut").textContent = "✕ " + e.message; }
+    b.disabled = false;
+  };
 }
 
 // ===================== Reel con subtítulos (producto 1) =====================

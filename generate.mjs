@@ -792,5 +792,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
     Object.assign(state, { status: "falló", error: e.message, finishedAt: Date.now(), project: e.project ?? state.project, claudeSession: e.session ?? state.claudeSession, limit: e.limit ?? null });
   }
   flush();
+  // Resumen del trabajo y uso de IA en InsForge (si está vinculado). Nunca hace fallar nada.
+  try { const { syncRun } = await import("./insforge-sync.mjs"); await Promise.race([syncRun(state), new Promise((ok) => setTimeout(ok, 90000))]); } catch {}
   try { if (Number(fs.readFileSync(lock, "utf8")) === process.pid) fs.rmSync(lock); } catch {}
 }

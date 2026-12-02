@@ -545,7 +545,7 @@ La interfaz solo muestra como «en proceso» lo que **de verdad está vivo** o q
 
 ### Fichas de video en InsForge
 
-Cada video terminado sube su **ficha** (nombre, tipo, cliente, canción y artista, estilo, duración, control de calidad, licencia de la voz) a la tabla privada `videos` de un proyecto [InsForge](https://insforge.dev). **No se suben** los MP4, ni el guion, ni la letra, ni claves. Se vincula una vez con `npx @insforge/cli login` y `npx @insforge/cli link --project-id <id>`; se enciende o apaga en *Ajustes → Fichas en InsForge*, que también sube las de los videos que ya existían. La carpeta `.insforge/` (con la clave del proyecto) está en `.gitignore`, y el esquema de la tabla está en `migrations/`.
+Cada video terminado sube su **ficha** (nombre, tipo, cliente, canción y artista, estilo, duración, control de calidad, licencia de la voz) a la tabla privada `videos` de un proyecto [InsForge](https://insforge.dev). **No se suben** los MP4, ni el guion, ni la letra, ni claves. Se vincula una vez con `npx @insforge/cli login` y `npx @insforge/cli link --project-id <id>`; se enciende o apaga en *Ajustes → Fichas en InsForge*, que también sube las de los videos que ya existían. También se guardan, en tablas privadas del mismo proyecto: los **trabajos** (resumen, sin guiones ni letras), el **uso de IA**, el **catálogo de música** (sin audio), las **publicaciones** (qué subiste, dónde y cuándo) y las **estadísticas de TikTok** (resumen diario y por video; se importan en *Publicar → TikTok*). La carpeta `.insforge/` (con la clave del proyecto) está en `.gitignore`, y el esquema de la tabla está en `migrations/`.
 
 ### Qué hace cada archivo
 
