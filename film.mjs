@@ -2,10 +2,12 @@
 // La fábrica solo prepara el encargo (guion + estilo + medidas) y deja que Claude siga las guías de la biblioteca
 // (AGENTS.md, DIRECTOR.md, TECHNIQUE.md y el STYLE.md del estilo) dentro de la carpeta films/<cliente>/<nombre>/.
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { parseSpec } from "./ai.mjs";
 import { planRoles, writeDirection, reviewVideo } from "./orchestra.mjs";
+import { vozConfig, vozEstado } from "./voz-tts.mjs";
 import { hasBin } from "./bin.mjs";
 
 // Duración de un audio (sin importar song.mjs: ese módulo importa generate.mjs y haría un ciclo).
@@ -101,6 +103,16 @@ export async function makeFilm({ root, req, update, deps }) {
     step("Claude escribe la dirección de la película", 6);
     direction = await writeDirection({ brain: roles.brain, project, kind: `una película de estilo «${req.styleName}»`, material: `GUION:\n${req.script}\n\nEstilo: ${req.styleName}. Formato: ${req.vertical ? "vertical 9:16" : "horizontal 16:9"}. Duración objetivo: ${req.song ? req.song.seconds : req.seconds} s. Idioma: ${req.language === "en" ? "inglés" : "español"}.`, update, duration: req.song ? req.song.seconds : req.seconds, format: req.vertical ? "vertical 9:16" : "horizontal 16:9" });
     if (direction) workPrompt += "\n\nLee también DIRECCION.md (el plan de rodaje de Claude, que dirige este trabajo, con las escenas, su cámara y sus transiciones): síguela escena por escena salvo que choque con las guías de la biblioteca. Al final se revisará el resultado contra ese plan.";
+    // Voz local: si se eligió VoiceStudio y responde, el obrero usa su herramienta en vez de edge-tts.
+    const vc = vozConfig();
+    if (vc.proveedor === "voicestudio" && req.voice && !req.song) {
+      const est = await vozEstado(vc);
+      if (est.ok) {
+        fs.mkdirSync(path.join(project, "voice"), { recursive: true });
+        fs.copyFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "tools", "voicestudio_tts.py"), path.join(project, "voice", "voicestudio_tts.py"));
+        workPrompt += `\n\nVOZ: la narración se locuta con VoiceStudio (local), NO con edge-tts. Escribe voice/lines.tsv (clave, inicio, fin, rol, texto; separado por tabuladores) y ejecuta:\n  VOICESTUDIO_URL=${vc.url} VOICESTUDIO_VOICE=${vc.voz || "default"} VOICESTUDIO_LANG=${vc.idioma} python3 voice/voicestudio_tts.py voice/lines.tsv --out voice\nDeja <clave>.wav y <clave>.json ([[inicio, duración, frase], ...]) como siempre. Si hay varios personajes, pasa --voices '{"rol":"<id de voz>"}' (ids en ${vc.url}/elevenlabs/v1/voices). Menciona en CREDITS que la voz es de VoiceStudio.`;
+      } else update?.({ activity: ["⚠ VoiceStudio no responde: se usa la voz de siempre (" + est.error + ")"] });
+    }
     step(`ChatGPT (Codex) construye la película · Claude dirige (estilo ${req.styleName})`, 8);
   }
   const claude = useCodex ? await deps.runCodex(workPrompt, project, update, {

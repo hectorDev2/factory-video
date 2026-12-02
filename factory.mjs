@@ -29,6 +29,7 @@ import { songScript } from "./song.mjs";
 import { findOfficial } from "./lyricsource.mjs";
 import { createTikTok } from "./tiktok.mjs";
 import { resumen as budgetSummary, DEFAULT_LIMITS } from "./presupuesto.mjs";
+import { vozConfig, vozEstado, vozSintetiza, urlSegura } from "./voz-tts.mjs";
 import { findBin, hasBin, NPX, NPX_ARGS } from "./bin.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -730,6 +731,25 @@ function ui() {
       json(res, { ok: true, ai: aiStatus(), budget: budgetSummary() });
     },
     "GET /api/budget": (req, res) => json(res, budgetSummary()),
+    // ----- Voz: edge-tts (Microsoft, en línea) o VoiceStudio (local) -----
+    "GET /api/voz/status": async (req, res) => { const c = vozConfig(); json(res, { config: { ...c, apiKey: "", keySet: !!c.apiKey }, estado: c.proveedor === "voicestudio" ? await vozEstado(c) : null }); },
+    "POST /api/voz/config": async (req, res) => {
+      const b = await body(req), cur = vozConfig(), next = { ...cur };
+      if (b.proveedor === "edge" || b.proveedor === "voicestudio") next.proveedor = b.proveedor;
+      if (typeof b.url === "string") { const u = b.url.trim().replace(/\/+$/, ""); if (!urlSegura(u)) return json(res, { error: "La dirección debe ser local (http://127.0.0.1:3900) o https://…" }, 400); next.url = u; }
+      if (typeof b.voz === "string") next.voz = b.voz.trim().slice(0, 120);
+      if (typeof b.idioma === "string") next.idioma = b.idioma.trim().slice(0, 12) || "es";
+      if (typeof b.apiKey === "string") next.apiKey = b.apiKey.trim().slice(0, 200);
+      saveConfig({ voz: next });
+      json(res, { ok: true, config: { ...next, apiKey: "", keySet: !!next.apiKey }, estado: next.proveedor === "voicestudio" ? await vozEstado(next) : null });
+    },
+    "POST /api/voz/test": async (req, res) => {
+      const b = await body(req), cfg = vozConfig(), t0 = Date.now();
+      try {
+        const r = await vozSintetiza(String(b.texto || "Dicen que, bajo las aguas de una laguna en Puno, duerme un tesoro inca.").slice(0, 400), { cfg, voz: b.voz });
+        json(res, { ok: true, ms: Date.now() - t0, audio: r.audio.toString("base64"), palabras: r.palabras.length, oraciones: r.oraciones.length, aviso: r.aviso ?? null });
+      } catch (e) { json(res, { error: e.message }, 502); }
+    },
     "POST /api/ai/test": async (req, res) => {
       const { spec } = await body(req);
       json(res, await testAi(spec));

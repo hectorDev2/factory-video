@@ -3560,6 +3560,16 @@ async function renderAjustes() {
         <label class="field" style="margin-top:14px">Clave de Junie <small>(token de junie.jetbrains.com/cli; se guarda solo en tu equipo)</small>
           <span class="gs-seed"><input id="jnKey" type="password" placeholder="${state.ai?.providers?.find((p) => p.id === "junie")?.keySet ? "••••••••  (guardada)" : "perm-…"}" autocomplete="off" style="flex:1" /><button class="btn" id="jnKeySave" type="button">Guardar</button><button class="btn" id="jnKeyDel" type="button">Quitar</button></span></label>
         <p class="hint" style="margin:10px 0 0">«Video con IA» necesita una IA que escriba archivos y ejecute comandos: <b>Claude Code</b> (recomendada) o <b>ChatGPT (Codex)</b> (experimental). Gemini solo responde preguntas cortas por ahora.</p></section>
+      <section class="card2"><div class="wz-card-h"><h3>Voz de las películas</h3><span class="hint" id="vzNote"></span></div>
+        <p class="hint" style="margin:0 0 12px">Quién locuta la narración. <b>edge-tts</b> usa las voces en línea de Microsoft (lo de siempre). <b>VoiceStudio</b> es una app local y gratis (puerto 3900): sin internet y con voces que puedes elegir o clonar con permiso de su dueño. Revisa la licencia del modelo que uses en VoiceStudio si vas a publicar para clientes.</p>
+        <label class="field">Proveedor<select id="vzProv"><option value="edge">edge-tts (Microsoft, en línea)</option><option value="voicestudio">VoiceStudio (local)</option></select></label>
+        <div id="vzVs" hidden>
+          <label class="field" style="margin-top:10px">Dirección<input id="vzUrl" placeholder="http://127.0.0.1:3900" /></label>
+          <label class="field" style="margin-top:10px">Voz<select id="vzVoz"><option value="">La predeterminada</option></select></label>
+          <label class="field" style="margin-top:10px">Idioma<input id="vzLang" placeholder="es" style="max-width:90px" /></label>
+        </div>
+        <div class="row" style="margin:12px 0 0"><button class="btn primary" id="vzSave" type="button">Guardar</button><button class="btn" id="vzTest" type="button">▶ Probar la voz</button><span class="hint" id="vzOut"></span></div>
+      </section>
       <section class="card2"><div class="wz-card-h"><h3>Presupuesto de IA</h3><span class="hint" id="bgNote"></span></div>
         <p class="hint" style="margin:0 0 12px">Topes por día para no gastar de más. Antes de cada llamada la fábrica mira el tope y, si ya se alcanzó, no la lanza y te lo dice. <b>0 = sin tope.</b> Los USD son el «precio de API equivalente» que informa Claude: una medida relativa, no lo que cobra tu plan.</p>
         <div id="bgRows"></div>
@@ -3595,6 +3605,28 @@ async function renderAjustes() {
   $("#aiCodexOwn").onchange = async () => { try { const r = await api("/api/ai/config", { codexAccount: $("#aiCodexOwn").checked ? "factory" : "default" }); state.ai = r.ai; codexHint(); } catch (e) { toast(e.message, true); } };
   codexHint();
   $("#aiText").onchange = async () => { try { const r = await api("/api/ai/config", { text: $("#aiText").value }); state.ai = r.ai; toast("IA por defecto guardada"); } catch (e) { toast(e.message, true); } };
+  const drawVoz = (d) => {
+    const c = d.config; $("#vzProv").value = c.proveedor; $("#vzUrl").value = c.url; $("#vzLang").value = c.idioma;
+    $("#vzVs").hidden = c.proveedor !== "voicestudio";
+    const sel = $("#vzVoz"); sel.innerHTML = '<option value="">La predeterminada</option>';
+    for (const v of d.estado?.voces ?? []) { const o = document.createElement("option"); o.value = v.id; o.textContent = v.nombre; sel.append(o); }
+    sel.value = c.voz;
+    $("#vzNote").textContent = c.proveedor !== "voicestudio" ? "Usando edge-tts" : d.estado?.ok ? `✅ VoiceStudio responde (${d.estado.voces.length} voces)` : "⚠ " + (d.estado?.error ?? "");
+  };
+  const vzBody = () => ({ proveedor: $("#vzProv").value, url: $("#vzUrl").value, voz: $("#vzVoz").value, idioma: $("#vzLang").value });
+  try { drawVoz(await api("/api/voz/status")); } catch (e) { $("#vzNote").textContent = e.message; }
+  $("#vzProv").onchange = () => ($("#vzVs").hidden = $("#vzProv").value !== "voicestudio");
+  $("#vzSave").onclick = async () => { try { drawVoz(await api("/api/voz/config", vzBody())); $("#vzOut").textContent = "✓ Guardado"; setTimeout(() => ($("#vzOut").textContent = ""), 2500); } catch (e) { toast(e.message, true); } };
+  $("#vzTest").onclick = async () => {
+    const b = $("#vzTest"); b.disabled = true; $("#vzOut").textContent = "Generando…";
+    try {
+      await api("/api/voz/config", vzBody());
+      const r = await api("/api/voz/test", { voz: $("#vzVoz").value });
+      $("#vzOut").textContent = `✓ ${(r.ms / 1000).toFixed(1)} s · ${r.palabras} palabras con tiempo${r.aviso ? " (" + r.aviso + ")" : ""}`;
+      new Audio("data:audio/mpeg;base64," + r.audio).play().catch(() => {});
+    } catch (e) { $("#vzOut").textContent = "✕ " + e.message; }
+    b.disabled = false;
+  };
   const drawBudget = (b) => {
     const rows = $("#bgRows"); rows.innerHTML = "";
     for (const f of b.filas.concat([{ clave: "largasPorTrabajo", etiqueta: b.etiquetas.largasPorTrabajo, usado: b.trabajoMasUsado?.sesiones ?? 0, tope: b.limites.largasPorTrabajo, pct: b.limites.largasPorTrabajo > 0 ? Math.min(100, Math.round(((b.trabajoMasUsado?.sesiones ?? 0) / b.limites.largasPorTrabajo) * 100)) : null }])) {
