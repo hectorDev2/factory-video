@@ -491,6 +491,17 @@ flowchart TD
 
 ## Arquitectura
 
+Vista general de la fábrica: tú pides desde la interfaz, Claude dirige, Codex construye, y el render, el audio y las salidas pasan por las herramientas locales.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/arquitectura/fabrica-dark.png">
+  <img src="docs/arquitectura/fabrica.png" alt="Diagrama de la fábrica de video: en tu equipo la interfaz Video Factory pide el guion a Claude, que dirige, y Codex construye; HyperFrames renderiza con la voz, ffmpeg monta y Whisper subtitula con la voz aislada por Demucs y la letra oficial de LRCLIB; el resultado se exporta a Google Drive y TikTok" width="100%">
+</picture>
+
+<sub>Generado con la skill [stack-diagram](https://github.com/caru-ini/stack-diagram) (MIT). La fuente editable está en [`docs/arquitectura/fabrica.html`](docs/arquitectura/fabrica.html) (ábrela en el navegador; funciona sin internet).</sub>
+
+El detalle de cada flujo, módulo por módulo:
+
 ```mermaid
 flowchart LR
   UI["🖥️ Navegador<br/>ui/index.html<br/>una sola página"] <-->|"JSON"| API["⚙️ Servidor local<br/>factory.mjs<br/>puerto 4600"]
