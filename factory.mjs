@@ -885,7 +885,7 @@ function ui() {
       const client = safeName(b.client ?? "");
       const style = filmStyles(ROOT).find((x) => x.slug === b.style);
       if (!style) return json(res, { error: "elige un estilo de la lista" }, 400);
-      const script = String(b.script ?? "").trim().slice(0, 6000);
+      const script = String(b.script ?? "").trim().slice(0, 9000);
       if (script.length < 30) return json(res, { error: "escribe el guion (al menos un par de frases)" }, 400);
       const st = filmStatus(ROOT);
       if (!st.ready) return json(res, { error: st.hint }, 400);
