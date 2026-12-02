@@ -30,6 +30,7 @@ import { findOfficial } from "./lyricsource.mjs";
 import { createTikTok } from "./tiktok.mjs";
 import { resumen as budgetSummary, DEFAULT_LIMITS } from "./presupuesto.mjs";
 import { vozConfig, vozEstado, vozSintetiza, urlSegura } from "./voz-tts.mjs";
+import { syncStatus, syncAll } from "./insforge-sync.mjs";
 import { findBin, hasBin, NPX, NPX_ARGS } from "./bin.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -731,6 +732,10 @@ function ui() {
       json(res, { ok: true, ai: aiStatus(), budget: budgetSummary() });
     },
     "GET /api/budget": (req, res) => json(res, budgetSummary()),
+    // ----- Fichas de video en InsForge -----
+    "GET /api/sync/status": (req, res) => json(res, syncStatus()),
+    "POST /api/sync/config": async (req, res) => { const b = await body(req); const cur = loadConfig().sync ?? {}; saveConfig({ sync: { ...cur, enabled: b.enabled !== false } }); json(res, syncStatus()); },
+    "POST /api/sync/run": async (req, res) => { const st = syncStatus(); if (!st.active) return json(res, { error: st.linked ? "La sincronización está desactivada." : "Este proyecto no está vinculado a InsForge (npx @insforge/cli link)." }, 400); json(res, await syncAll()); },
     // ----- Voz: edge-tts (Microsoft, en línea) o VoiceStudio (local) -----
     "GET /api/voz/status": async (req, res) => { const c = vozConfig(); json(res, { config: { ...c, apiKey: "", keySet: !!c.apiKey }, estado: c.proveedor !== "edge" ? await vozEstado(c) : null }); },
     "POST /api/voz/config": async (req, res) => {

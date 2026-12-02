@@ -14,6 +14,7 @@ import { buildSfx } from "./sfx.mjs";
 import { parseSpec, codexEnv } from "./ai.mjs";
 import { planRoles, writeDirection, reviewVideo } from "./orchestra.mjs";
 import { revisa, apunta } from "./presupuesto.mjs";
+import { vozConfig } from "./voz-tts.mjs";
 
 const HF_VERSION = "0.9.79";
 export const HF = ["--yes", `hyperframes@${HF_VERSION}`];
@@ -757,7 +758,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
     Object.assign(state, { status: "listo", outputs: [path.relative(path.join(root, "output"), output)], project: path.relative(root, project), finishedAt: Date.now() });
     if (state.kind === "film") {
       const r = state.req;
-      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, kind: "pelicula", style: r.style, styleName: r.styleName, language: r.language, model: r.model, project: path.relative(root, project), createdAt: Date.now() }, null, 1));
+      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, kind: "pelicula", style: r.style, styleName: r.styleName, language: r.language, model: r.model, ...(r.voice && !r.mute && !r.song ? { vozProveedor: vozConfig().proveedor, noComercial: vozConfig().proveedor === "voicestudio" } : {}), project: path.relative(root, project), createdAt: Date.now() }, null, 1));
     } else if (state.kind === "lyrics" || state.kind === "clip") {
       const r = state.req;
       fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, format: r.format, kind: state.kind === "clip" ? "videoclip" : "letra", fidelity: state.fidelity ?? null, officialLyrics: !!state.officialLyrics, track: r.music ? { id: r.music.id, artist: r.music.artist, title: r.music.title } : { title: r.title ?? r.name, ...(r.artist ? { artist: r.artist } : {}) }, ...(r.music ? { start: r.music.from } : {}), duration: r.duration, project: path.relative(root, project), createdAt: Date.now() }, null, 1));
@@ -780,6 +781,13 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
         state.qa = { ok: q.ok, warnings: q.warnings };
       } catch {}
     }
+    // Ficha del video en InsForge (solo datos; se omite si no está vinculado o se apagó en Ajustes). Nunca hace fallar el trabajo.
+    try {
+      const { syncVideo } = await import("./insforge-sync.mjs");
+      const rel = path.relative(path.join(root, "output"), output).split(path.sep).join("/");
+      const sy = await Promise.race([syncVideo(rel), new Promise((ok) => setTimeout(() => ok({ ok: false, error: "tiempo agotado" }), 90000))]);
+      state.sync = sy.ok ? "ok" : sy.skipped ? null : sy.error;
+    } catch {}
   } catch (e) {
     Object.assign(state, { status: "falló", error: e.message, finishedAt: Date.now(), project: e.project ?? state.project, claudeSession: e.session ?? state.claudeSession, limit: e.limit ?? null });
   }

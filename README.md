@@ -543,6 +543,10 @@ stateDiagram-v2
 
 La interfaz solo muestra como «en proceso» lo que **de verdad está vivo** o quedó a medias: si el proceso murió se marca como fallido, y lo fallido se oculta solo cuando ya existe el video o hay una ejecución más nueva.
 
+### Fichas de video en InsForge
+
+Cada video terminado sube su **ficha** (nombre, tipo, cliente, canción y artista, estilo, duración, control de calidad, licencia de la voz) a la tabla privada `videos` de un proyecto [InsForge](https://insforge.dev). **No se suben** los MP4, ni el guion, ni la letra, ni claves. Se vincula una vez con `npx @insforge/cli login` y `npx @insforge/cli link --project-id <id>`; se enciende o apaga en *Ajustes → Fichas en InsForge*, que también sube las de los videos que ya existían. La carpeta `.insforge/` (con la clave del proyecto) está en `.gitignore`, y el esquema de la tabla está en `migrations/`.
+
 ### Qué hace cada archivo
 
 | Archivo | Responsabilidad |
