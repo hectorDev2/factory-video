@@ -5,6 +5,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import os from "node:os";
+import { spawnSync } from "node:child_process";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG = path.join(ROOT, "ai-config.json");
@@ -32,48 +34,74 @@ const withTimeout = (ms) => AbortSignal.timeout(ms);
 export async function vozEstado(cfg = vozConfig()) {
   if (!urlSegura(cfg.url)) return { ok: false, error: "La dirección debe ser local (http://127.0.0.1:3900) o https." };
   try {
-    const r = await fetch(`${cfg.url}/.well-known/voicestudio-speech`, { headers: headers(cfg), signal: withTimeout(4000) });
+    const r = await fetch(`${cfg.url}/health`, { headers: headers(cfg), signal: withTimeout(4000) });
     if (!r.ok) return { ok: false, error: `VoiceStudio respondió ${r.status}` };
   } catch { return { ok: false, error: "No responde. Abre la app VoiceStudio (usa el puerto 3900) y vuelve a probar." }; }
   try {
-    const v = await (await fetch(`${cfg.url}/elevenlabs/v1/voices`, { headers: headers(cfg), signal: withTimeout(6000) })).json();
-    const voces = (v.voices ?? []).map((x) => ({ id: x.voice_id, nombre: x.name ?? x.voice_id })).slice(0, 200);
+    const v = await (await fetch(`${cfg.url}/v1/audio/voices`, { headers: headers(cfg), signal: withTimeout(6000) })).json();
+    const voces = (v.voices ?? []).filter((x) => x.type !== "openai_alias").map((x) => ({ id: x.voice_id ?? x.id, nombre: x.name ?? x.voice_id })).slice(0, 200);
     return { ok: true, voces };
   } catch { return { ok: true, voces: [] }; }
 }
 
+async function falla(r) {
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {}
+  const code = j?.error?.code ?? j?.detail?.code;
+  if (code === "model_licence_required") throw new Error("VoiceStudio pide aceptar la licencia del modelo: ábrelo, entra en Model Catalogue, lee la licencia del modelo y acéptala (o elige otro modelo).");
+  throw new Error(`VoiceStudio falló (${r.status}): ${(j?.error?.message ?? j?.detail?.message ?? t).toString().slice(0, 200)}`);
+}
+
 /**
- * Locuta un texto. → { audio: Buffer (mp3), palabras: [{texto, ini, fin}], oraciones: [[ini, dur, texto]], aviso? }
- * Los tiempos salen de /with-timestamps (por carácter); si el motor no los trae, se estiman repartiendo la duración.
+ * Locuta un texto con la API compatible con OpenAI de VoiceStudio (/v1/audio/speech).
+ * → { audio: Buffer (mp3), palabras: [{texto, ini, fin}], oraciones: [[ini, dur, texto]], aviso? }
+ * La voz no trae tiempos: se piden a su propio Whisper (/v1/audio/transcriptions, por palabra) y, si falla, se estiman.
  */
 export async function vozSintetiza(texto, { cfg = vozConfig(), voz, idioma } = {}) {
   if (!urlSegura(cfg.url)) throw new Error("La dirección de VoiceStudio no es segura.");
-  const id = encodeURIComponent(voz || cfg.voz || "default");
-  const r = await fetch(`${cfg.url}/elevenlabs/v1/text-to-speech/${id}/with-timestamps?output_format=mp3_44100_128`, {
-    method: "POST", headers: headers(cfg), signal: withTimeout(180000),
-    body: JSON.stringify({ text: String(texto), model_id: "eleven_multilingual_v2", language_code: idioma || cfg.idioma || undefined }),
+  const r = await fetch(`${cfg.url}/v1/audio/speech`, {
+    method: "POST", headers: headers(cfg), signal: withTimeout(300000),
+    body: JSON.stringify({ model: cfg.modelo || "omnivoice", input: String(texto), voice: voz || cfg.voz || "default", language: idioma || cfg.idioma || undefined, response_format: "mp3" }),
   });
-  if (!r.ok) throw new Error(`VoiceStudio falló (${r.status}): ${(await r.text()).slice(0, 160)}`);
-  const j = await r.json();
-  const audio = Buffer.from(j.audio_base64 ?? "", "base64");
-  if (!audio.length) throw new Error("VoiceStudio no devolvió audio.");
-  const al = j.alignment ?? j.normalized_alignment ?? null;
-  return { audio, ...tiempos(String(texto), al), aviso: al ? undefined : "sin tiempos del motor: se estimaron" };
+  if (!r.ok) await falla(r);
+  const audio = Buffer.from(await r.arrayBuffer());
+  if (audio.length < 1000) throw new Error("VoiceStudio no devolvió audio.");
+  let palabras = [], aviso;
+  palabras = palabrasLocal(audio, idioma || cfg.idioma || "es");           // faster-whisper de Lemo: sin descargar nada más
+  if (!palabras.length) try {
+    const fd = new FormData();
+    fd.append("file", new Blob([audio], { type: "audio/mpeg" }), "voz.mp3"); fd.append("model", "whisper-1");
+    fd.append("language", (idioma || cfg.idioma || "es").slice(0, 2)); fd.append("response_format", "verbose_json"); fd.append("timestamp_granularities[]", "word");
+    const t = await fetch(`${cfg.url}/v1/audio/transcriptions`, { method: "POST", headers: cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {}, body: fd, signal: withTimeout(180000) });
+    if (t.ok) palabras = ((await t.json()).words ?? []).map((w) => ({ texto: String(w.word).trim(), ini: Number(w.start), fin: Number(w.end) })).filter((w) => w.texto);
+  } catch {}
+  if (!palabras.length) aviso = "sin tiempos de palabra: hay que estimarlos";
+  return { audio, palabras, oraciones: oraciones(String(texto), palabras), aviso };
 }
 
-/** Del alineamiento por carácter a palabras y oraciones. */
-export function tiempos(texto, al) {
-  const ch = al?.characters, st = al?.character_start_times_seconds, en = al?.character_end_times_seconds;
-  if (!Array.isArray(ch) || !st?.length) return { palabras: [], oraciones: [] };
-  const palabras = []; let ini = null, buf = "", fin = 0;
-  for (let i = 0; i < ch.length; i++) {
-    if (/\s/.test(ch[i])) { if (buf) { palabras.push({ texto: buf, ini, fin }); buf = ""; ini = null; } continue; }
-    if (ini == null) ini = st[i];
-    buf += ch[i]; fin = en?.[i] ?? st[i];
-  }
-  if (buf) palabras.push({ texto: buf, ini, fin });
-  const oraciones = []; let o = [];
-  for (const p of palabras) { o.push(p); if (/[.!?…]["»”)]*$/.test(p.texto)) { oraciones.push([o[0].ini, o.at(-1).fin - o[0].ini, o.map((x) => x.texto).join(" ")]); o = []; } }
-  if (o.length) oraciones.push([o[0].ini, o.at(-1).fin - o[0].ini, o.map((x) => x.texto).join(" ")]);
-  return { palabras, oraciones };
+/** Reparte las palabras con tiempo entre las frases del texto (por número de palabras de cada frase). */
+export function oraciones(texto, palabras) {
+  if (!palabras.length) return [];
+  const frases = texto.match(/[^.!?…]+[.!?…]*["»”)]*/g)?.map((x) => x.trim()).filter(Boolean) ?? [texto];
+  const cuenta = (f) => (f.match(/[\p{L}\p{N}]+/gu) ?? []).length || 1;
+  const total = frases.reduce((n, f) => n + cuenta(f), 0), out = [];
+  let i = 0;
+  frases.forEach((f, k) => {
+    const n = k === frases.length - 1 ? palabras.length - i : Math.max(1, Math.round((cuenta(f) / total) * palabras.length));
+    const trozo = palabras.slice(i, i + n); i += n;
+    if (trozo.length) out.push([trozo[0].ini, trozo.at(-1).fin - trozo[0].ini, f]);
+  });
+  return out;
+}
+
+/** Tiempos por palabra con el faster-whisper de Lemo (el mismo de los subtítulos). [] si no está instalado. */
+export function palabrasLocal(audio, idioma = "es") {
+  const py = path.join(ROOT, "vendor", "lemo-opuscar", ".venv", "bin", "python"), fw = path.join(ROOT, "fwords.py");
+  if (!fs.existsSync(py) || !fs.existsSync(fw)) return [];
+  const tmp = path.join(os.tmpdir(), `voz-${process.pid}-${Date.now()}.mp3`);
+  try {
+    fs.writeFileSync(tmp, audio);
+    const r = spawnSync(py, [fw, tmp, String(idioma).slice(0, 2), "", "small"], { encoding: "utf8", maxBuffer: 1 << 26, timeout: 300000 });
+    if (r.status !== 0) return [];
+    return JSON.parse(r.stdout.slice(r.stdout.indexOf("["))).map(([texto, ini, fin]) => ({ texto: String(texto).trim(), ini, fin })).filter((w) => w.texto);
+  } catch { return []; } finally { fs.rmSync(tmp, { force: true }); }
 }

@@ -5,45 +5,61 @@
 
 lines.tsv: una fila por línea, separada por tabuladores:  clave  inicio  fin  rol  texto
 Escribe, por cada fila, <clave>.wav (24 kHz, mono) y <clave>.json con [[inicio_en_el_wav, duración, frase], ...] (una entrada por frase).
-Configuración por entorno: VOICESTUDIO_URL (por defecto http://127.0.0.1:3900), VOICESTUDIO_VOICE (voz por defecto),
-VOICESTUDIO_LANG (por defecto es), OMNIVOICE_API_KEY (si la app tiene clave). Solo biblioteca estándar + ffmpeg.
+Configuración por entorno: VOICESTUDIO_URL (por defecto http://127.0.0.1:3900), VOICESTUDIO_VOICE (voz por defecto), VOICESTUDIO_MODEL (omnivoice),
+VOICESTUDIO_LANG (por defecto es), OMNIVOICE_API_KEY (si la app tiene clave). Biblioteca estándar + ffmpeg; para los tiempos usa faster-whisper si el python que lo ejecuta lo tiene (el de Lemo: <lib>/.venv/bin/python).
 """
-import base64, csv, json, os, re, subprocess, sys, tempfile, urllib.request, urllib.parse
+import csv, json, os, re, subprocess, sys, tempfile, urllib.request, urllib.error
 from pathlib import Path
 
 URL = os.environ.get("VOICESTUDIO_URL", "http://127.0.0.1:3900").rstrip("/")
 VOICE = os.environ.get("VOICESTUDIO_VOICE", "default")
 LANG = os.environ.get("VOICESTUDIO_LANG", "es")
 KEY = os.environ.get("OMNIVOICE_API_KEY", "")
+MODEL = os.environ.get("VOICESTUDIO_MODEL", "omnivoice")
 
 
 def llama(texto, voz):
+    """Locuta con la API compatible con OpenAI de VoiceStudio. Devuelve los bytes del mp3."""
     cab = {"content-type": "application/json"}
     if KEY:
         cab["authorization"] = "Bearer " + KEY
-        cab["xi-api-key"] = KEY
-    cuerpo = json.dumps({"text": texto, "model_id": "eleven_multilingual_v2", "language_code": LANG}).encode()
-    req = urllib.request.Request(f"{URL}/elevenlabs/v1/text-to-speech/{urllib.parse.quote(voz)}/with-timestamps?output_format=mp3_44100_128",
-                                 data=cuerpo, headers=cab, method="POST")
-    with urllib.request.urlopen(req, timeout=180) as r:
-        return json.load(r)
+    cuerpo = json.dumps({"model": MODEL, "input": texto, "voice": voz, "language": LANG, "response_format": "mp3"}).encode()
+    req = urllib.request.Request(f"{URL}/v1/audio/speech", data=cuerpo, headers=cab, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        cuerpo = e.read().decode("utf-8", "replace")
+        if "model_licence_required" in cuerpo:
+            sys.exit("VoiceStudio pide aceptar la licencia del modelo (Model Catalogue). Avisa a la persona; no uses otra voz sin decirlo.")
+        sys.exit(f"VoiceStudio falló ({e.code}): {cuerpo[:200]}")
 
 
-def frases(texto, al):
-    """Alineamiento por carácter -> [[inicio, duración, frase], ...] (una por frase). Si no hay tiempos, una sola entrada."""
-    ch, st, en = (al or {}).get("characters"), (al or {}).get("character_start_times_seconds"), (al or {}).get("character_end_times_seconds")
-    if not ch or not st:
+def palabras_con_tiempo(mp3, texto):
+    """[(palabra, inicio, fin)] con faster-whisper si está instalado (usa el python de Lemo: <lib>/.venv/bin/python); si no, None."""
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
         return None
-    out, ini, buf, ult = [], None, "", 0.0
-    for i, c in enumerate(ch):
-        if ini is None and not c.isspace():
-            ini = st[i]
-        buf += c
-        ult = en[i] if en else st[i]
-        if re.match(r"[.!?…]", c) and (i + 1 >= len(ch) or ch[i + 1].isspace() or ch[i + 1] in "\"»”)"):
-            out.append([round(ini or 0, 3), round(ult - (ini or 0), 3), buf.strip()]); ini, buf = None, ""
-    if buf.strip():
-        out.append([round(ini or 0, 3), round(ult - (ini or 0), 3), buf.strip()])
+    m = WhisperModel("small", device="cpu", compute_type="int8")
+    segs, _ = m.transcribe(mp3, language=LANG[:2], word_timestamps=True, vad_filter=False, condition_on_previous_text=False, beam_size=5, temperature=0.0)
+    return [(w.word.strip(), w.start, w.end) for s in segs for w in s.words if w.word.strip()]
+
+
+def frases(texto, palabras, dur):
+    """Reparte las palabras con tiempo entre las frases del texto -> [[inicio, duración, frase], ...]. Sin tiempos: por proporción de letras."""
+    fr = [x.strip() for x in re.findall(r"[^.!?…]+[.!?…]*[\"»”)]*", texto) if x.strip()] or [texto]
+    n = lambda f: len(re.findall(r"\w+", f)) or 1
+    if palabras:
+        out, i, total = [], 0, sum(n(f) for f in fr)
+        for k, f in enumerate(fr):
+            c = len(palabras) - i if k == len(fr) - 1 else max(1, round(n(f) / total * len(palabras)))
+            t = palabras[i:i + c]; i += c
+            if t: out.append([round(t[0][1], 3), round(t[-1][2] - t[0][1], 3), f])
+        return out
+    tot, t0, out = sum(len(f) for f in fr), 0.0, []
+    for f in fr:
+        d = dur * len(f) / tot; out.append([round(t0, 3), round(d, 3), f]); t0 += d
     return out
 
 
@@ -60,13 +76,12 @@ def main():
         clave, _ini, _fin, rol, texto = fila[0], fila[1], fila[2], fila[3], "\t".join(fila[4:])
         wav = salida / f"{clave}.wav"
         if wav.exists(): continue
-        r = llama(texto, voces.get(rol) or VOICE)
-        with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as t:
-            t.write(base64.b64decode(r["audio_base64"])); mp3 = t.name
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", mp3, "-ac", "1", "-ar", "24000", str(wav)], check=True)
-        os.unlink(mp3)
+        mp3 = Path(tempfile.mkstemp(suffix=".mp3")[1])
+        mp3.write_bytes(llama(texto, voces.get(rol) or VOICE))
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(mp3), "-ac", "1", "-ar", "24000", str(wav)], check=True)
         dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(wav)], capture_output=True, text=True).stdout or 0)
-        fr = frases(texto, r.get("alignment") or r.get("normalized_alignment")) or [[0.0, round(dur, 3), texto]]
+        fr = frases(texto, palabras_con_tiempo(str(mp3), texto), dur)
+        mp3.unlink(missing_ok=True)
         (salida / f"{clave}.json").write_text(json.dumps(fr, ensure_ascii=False))
         print(f"{clave}: {dur:.1f} s, {len(fr)} frases")
 
