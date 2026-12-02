@@ -13,6 +13,7 @@ import path from "node:path";
 import { buildSfx } from "./sfx.mjs";
 import { parseSpec, codexEnv } from "./ai.mjs";
 import { planRoles, writeDirection, reviewVideo } from "./orchestra.mjs";
+import { revisa, apunta } from "./presupuesto.mjs";
 
 const HF_VERSION = "0.9.79";
 export const HF = ["--yes", `hyperframes@${HF_VERSION}`];
@@ -300,7 +301,7 @@ function runAgent(prompt, cwd, update, { resume, model } = {}) {
 
 // Codex (ChatGPT) como agente: escribe en la carpeta del proyecto y puede usar internet (hyperframes carga sus librerías).
 // Sin tu configuración personal (servidores MCP, instrucciones propias) y sin guardar la sesión.
-export function runCodex(prompt, cwd, update, { model, addDirs, env, effort, timeoutMs, pctStep, pctCap } = {}) {
+function runCodex0(prompt, cwd, update, { model, addDirs, env, effort, timeoutMs, pctStep, pctCap } = {}) {
   return new Promise((resolve) => {
     const args = ["exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true",
       // npx y hyperframes guardan su caché en estas dos carpetas; sin poder escribir ahí, cada comando se vuelve lento o falla
@@ -351,7 +352,7 @@ export function runCodex(prompt, cwd, update, { model, addDirs, env, effort, tim
   });
 }
 
-export function runClaude(prompt, cwd, update, { resume, model, tools, effort, timeoutMs, addDirs, env, pctStep, pctCap } = {}) {
+function runClaude0(prompt, cwd, update, { resume, model, tools, effort, timeoutMs, addDirs, env, pctStep, pctCap } = {}) {
   return new Promise((resolve) => {
     const args = ["-p", prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits"];
     if (resume) args.push("--resume", resume);
@@ -402,6 +403,22 @@ export function runClaude(prompt, cwd, update, { resume, model, tools, effort, t
     });
   });
 }
+
+// Con presupuesto: antes de cada sesión larga se mira el tope del día y del trabajo, y después se apunta lo gastado.
+function conPresupuesto(provider, inner) {
+  return (prompt, cwd, update, opts = {}) => {
+    const job = String(cwd ?? ""), tope = revisa(provider, "larga", job);
+    if (!tope.ok) { update?.({ activity: ["⛔ " + tope.error] }); return Promise.resolve({ ok: false, error: tope.error, budget: true }); }
+    const t0 = Date.now();
+    return inner(prompt, cwd, update, opts).then((r) => {
+      const tokens = r?.usage ? (Number(r.usage.input_tokens) || 0) + (Number(r.usage.output_tokens) || 0) : null;
+      apunta({ provider, tipo: "larga", job, model: String(opts.model ?? ""), ms: Date.now() - t0, usd: r?.costUsd ?? null, tokens, ok: !!r?.ok });
+      return r;
+    });
+  };
+}
+export const runClaude = conPresupuesto("claude", runClaude0);
+export const runCodex = conPresupuesto("codex", runCodex0);
 
 function describeTool({ name, input = {} }) {
   const file = (p) => (p ? path.basename(p) : "");

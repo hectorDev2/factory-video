@@ -3557,6 +3557,11 @@ async function renderAjustes() {
         <label class="field" style="margin-top:14px">Clave de Junie <small>(token de junie.jetbrains.com/cli; se guarda solo en tu equipo)</small>
           <span class="gs-seed"><input id="jnKey" type="password" placeholder="${state.ai?.providers?.find((p) => p.id === "junie")?.keySet ? "••••••••  (guardada)" : "perm-…"}" autocomplete="off" style="flex:1" /><button class="btn" id="jnKeySave" type="button">Guardar</button><button class="btn" id="jnKeyDel" type="button">Quitar</button></span></label>
         <p class="hint" style="margin:10px 0 0">«Video con IA» necesita una IA que escriba archivos y ejecute comandos: <b>Claude Code</b> (recomendada) o <b>ChatGPT (Codex)</b> (experimental). Gemini solo responde preguntas cortas por ahora.</p></section>
+      <section class="card2"><div class="wz-card-h"><h3>Presupuesto de IA</h3><span class="hint" id="bgNote"></span></div>
+        <p class="hint" style="margin:0 0 12px">Topes por día para no gastar de más. Antes de cada llamada la fábrica mira el tope y, si ya se alcanzó, no la lanza y te lo dice. <b>0 = sin tope.</b> Los USD son el «precio de API equivalente» que informa Claude: una medida relativa, no lo que cobra tu plan.</p>
+        <div id="bgRows"></div>
+        <div class="row" style="margin:12px 0 0"><button class="btn primary" id="bgSave" type="button">Guardar topes</button><button class="btn" id="bgDef" type="button">Valores por defecto</button><span class="hint" id="bgOut"></span></div>
+      </section>
       <section class="card2"><div class="wz-card-h"><h3>Herramientas</h3></div>
         ${line("Claude Code", "claude", "compone los videos y la música")}${line("ffmpeg", "ffmpeg", "corta audio y video")}${line("whisper", "whisper", "transcribe la letra")}${line("yt-dlp", "ytdlp", "descarga de enlaces")}
         <div class="tool-line"><i class="${state.sfx?.earshot ? "dot-ok" : "dot-bad"}"></i><b>Earshot</b><span class="hint">efectos de sonido generados</span><code>${state.sfx?.earshot ? "instalado" : "uv tool install earshot"}</code></div>
@@ -3587,6 +3592,21 @@ async function renderAjustes() {
   $("#aiCodexOwn").onchange = async () => { try { const r = await api("/api/ai/config", { codexAccount: $("#aiCodexOwn").checked ? "factory" : "default" }); state.ai = r.ai; codexHint(); } catch (e) { toast(e.message, true); } };
   codexHint();
   $("#aiText").onchange = async () => { try { const r = await api("/api/ai/config", { text: $("#aiText").value }); state.ai = r.ai; toast("IA por defecto guardada"); } catch (e) { toast(e.message, true); } };
+  const drawBudget = (b) => {
+    const rows = $("#bgRows"); rows.innerHTML = "";
+    for (const f of b.filas.concat([{ clave: "largasPorTrabajo", etiqueta: b.etiquetas.largasPorTrabajo, usado: b.trabajoMasUsado?.sesiones ?? 0, tope: b.limites.largasPorTrabajo, pct: b.limites.largasPorTrabajo > 0 ? Math.min(100, Math.round(((b.trabajoMasUsado?.sesiones ?? 0) / b.limites.largasPorTrabajo) * 100)) : null }])) {
+      const r = document.createElement("div"); r.style.cssText = "display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center;margin:0 0 10px";
+      const warn = f.pct != null && f.pct >= 100 ? "var(--err, #ef4444)" : f.pct != null && f.pct >= 80 ? "#f59e0b" : "var(--accent, #8b5cf6)";
+      r.innerHTML = `<div><div style="display:flex;justify-content:space-between;font-size:13px"><span></span><b></b></div><div style="height:7px;border-radius:5px;background:rgba(255,255,255,.08);margin-top:5px;overflow:hidden"><i style="display:block;height:100%;width:${f.pct ?? 0}%;background:${warn}"></i></div></div><input type="number" min="0" step="any" data-k="${f.clave}" style="width:92px" />`;
+      $("span", r).textContent = f.etiqueta; $("b", r).textContent = f.tope > 0 ? `${f.usado} / ${f.tope}` : `${f.usado} · sin tope`;
+      $("input", r).value = f.tope; rows.append(r);
+    }
+    $("#bgNote").textContent = b.avisos.length ? "⚠ " + b.avisos.join(" · ") : "Hoy, dentro de los topes";
+  };
+  try { drawBudget(await api("/api/budget")); } catch (e) { $("#bgRows").innerHTML = '<p class="hint"></p>'; $("#bgRows p").textContent = e.message; }
+  const saveBudget = async (vals) => { try { const r = await api("/api/ai/config", { limites: vals }); drawBudget(r.budget); $("#bgOut").textContent = "✓ Guardado"; setTimeout(() => ($("#bgOut").textContent = ""), 2500); } catch (e) { toast(e.message, true); } };
+  $("#bgSave").onclick = () => { const v = {}; $$("#bgRows input").forEach((i) => (v[i.dataset.k] = Number(i.value) || 0)); saveBudget(v); };
+  $("#bgDef").onclick = async () => { const b = await api("/api/budget"); saveBudget(b.porDefecto); };
   $("#aiTest").onclick = async () => {
     const out = $("#aiTestOut"), btn = $("#aiTest"); btn.disabled = true; out.textContent = "Probando…";
     try { const r = await api("/api/ai/test", { spec: $("#aiText").value }); out.textContent = r.ok ? `✓ Responde bien (${(r.ms / 1000).toFixed(1)} s)` : `✕ ${r.error}`; out.style.color = r.ok ? "var(--ok)" : "var(--warn)"; } catch (e) { out.textContent = `✕ ${e.message}`; }

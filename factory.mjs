@@ -28,6 +28,7 @@ import { filmStyles, filmStatus } from "./film.mjs";
 import { songScript } from "./song.mjs";
 import { findOfficial } from "./lyricsource.mjs";
 import { createTikTok } from "./tiktok.mjs";
+import { resumen as budgetSummary, DEFAULT_LIMITS } from "./presupuesto.mjs";
 import { findBin, hasBin, NPX, NPX_ARGS } from "./bin.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -720,9 +721,15 @@ function ui() {
       if (b.codexAccount === "factory") patch.codexHome = FACTORY_CODEX_HOME; else if (b.codexAccount === "default") patch.codexHome = "";
       if (typeof b.geminiKey === "string") patch.geminiKey = b.geminiKey.trim().slice(0, 200);
       if (typeof b.junieKey === "string") patch.junieKey = b.junieKey.trim().slice(0, 300);
+      if (b.limites && typeof b.limites === "object") {
+        const cur = loadConfig().limites ?? {}, next = { ...cur };
+        for (const k of Object.keys(DEFAULT_LIMITS)) if (b.limites[k] !== undefined) { const n = Number(b.limites[k]); if (Number.isFinite(n) && n >= 0) next[k] = Math.min(100000, Math.round(n * 100) / 100); }
+        patch.limites = next;
+      }
       saveConfig(patch);
-      json(res, { ok: true, ai: aiStatus() });
+      json(res, { ok: true, ai: aiStatus(), budget: budgetSummary() });
     },
+    "GET /api/budget": (req, res) => json(res, budgetSummary()),
     "POST /api/ai/test": async (req, res) => {
       const { spec } = await body(req);
       json(res, await testAi(spec));

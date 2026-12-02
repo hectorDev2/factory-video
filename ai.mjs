@@ -12,6 +12,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { revisa, apunta } from "./presupuesto.mjs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -253,8 +254,14 @@ const RUN = { claude: viaClaude, codex: viaCodex, gemini: viaGemini, junie: viaJ
 // Pregunta con respuesta JSON validada. spec: «claude:sonnet», «codex:», «gemini:», «sonnet» o vacío (la configurada).
 export async function askJsonFull(prompt, schema, spec) {
   const s = parseSpec(spec);
-  const { data, cost } = await RUN[s.provider](prompt, schema, s.model);
-  return { data: repair(schema, data, `${PROVIDERS[s.provider].label}`), cost, provider: s.provider, spec: specToString(s) };
+  const tope = revisa(s.provider, "corta");
+  if (!tope.ok) throw new Error(tope.error);
+  const t0 = Date.now();
+  let res;
+  try { res = await RUN[s.provider](prompt, schema, s.model); }
+  catch (e) { apunta({ provider: s.provider, tipo: "corta", model: s.model, ms: Date.now() - t0, ok: false }); throw e; }
+  apunta({ provider: s.provider, tipo: "corta", model: s.model, ms: Date.now() - t0, usd: res.cost });
+  return { data: repair(schema, res.data, `${PROVIDERS[s.provider].label}`), cost: res.cost, provider: s.provider, spec: specToString(s) };
 }
 export async function askJson(prompt, schema, spec) { return (await askJsonFull(prompt, schema, spec)).data; }
 
