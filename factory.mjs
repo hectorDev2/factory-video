@@ -1256,7 +1256,7 @@ function listVideos() {
       path: parts.join("/"), type: meta.kind ?? (parts[0] === "film" ? "pelicula" : null), name: path.basename(file, ".mp4"), kind: ia ? "ia" : "plantilla",
       client: meta.client ?? (ia ? parts[1] : null), network: platform ? `${platform.network} ${platform.label}` : null, format: meta.format ?? null,
       track: meta.track ?? null, start: meta.start ?? null, brand: meta.brand ?? null, cta: meta.cta ?? null, model: meta.model ?? null,
-      drive: sent[parts.join("/")] ?? null, experimental: !!meta.experimental, project, createdAt: meta.createdAt ?? st.mtimeMs, mtime: st.mtimeMs, size: st.size, ...info,
+      drive: sent[parts.join("/")] ?? null, qa: meta.qa ?? null, experimental: !!meta.experimental, project, createdAt: meta.createdAt ?? st.mtimeMs, mtime: st.mtimeMs, size: st.size, ...info,
     };
   }).sort((a, b) => (a.kind === "ia" ? 0 : 1) - (b.kind === "ia" ? 0 : 1) || b.mtime - a.mtime);
 }

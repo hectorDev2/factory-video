@@ -769,6 +769,17 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
         brand: r.brand, cta: r.cta, model: r.model, quality: r.quality, project: path.relative(root, project), experimental: !!state.experimental, createdAt: Date.now(),
       }, null, 1));
     }
+    // Control de calidad del máster (negros, congelados, duración, volumen): se guarda junto al video y la galería lo muestra.
+    if (state.kind !== "rerender") {
+      try {
+        const { qaVideo } = await import("./qa.mjs");
+        const r = state.req, q = qaVideo(output, { expectDur: Number(r.duration || r.seconds) || undefined, audio: !(r.mute) });
+        const side = output.replace(/\.mp4$/, ".json"), j = JSON.parse(fs.readFileSync(side, "utf8"));
+        j.qa = { ok: q.ok, warnings: q.warnings, checks: q.checks.filter((c) => c.level !== "ok"), stats: q.stats, at: Date.now() };
+        fs.writeFileSync(side, JSON.stringify(j, null, 1));
+        state.qa = { ok: q.ok, warnings: q.warnings };
+      } catch {}
+    }
   } catch (e) {
     Object.assign(state, { status: "falló", error: e.message, finishedAt: Date.now(), project: e.project ?? state.project, claudeSession: e.session ?? state.claudeSession, limit: e.limit ?? null });
   }

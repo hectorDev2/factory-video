@@ -697,6 +697,8 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
 .ai-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--bg); border-radius: 8px; font-size: 12px; }
 .ai-row b { min-width: 74px; font-size: 13px; }
 .dot-warn { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+.qa { position: absolute; right: 8px; bottom: 8px; z-index: 2; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(245,158,11,.95); color: #1a1205; cursor: help; }
+.qa.bad { background: rgba(239,68,68,.95); color: #fff; }
 .dv { position: absolute; left: 8px; bottom: 8px; z-index: 2; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(66,133,244,.92); color: #fff; }
 
 .mo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 14px 0 22px; }
@@ -1470,11 +1472,12 @@ function drawGrid() {
 
 function videoCard(v, onOpen) {
   const b = document.createElement("button"); b.className = "vcard" + (v.w / v.h > 1.2 ? " wide" : "");
-  b.innerHTML = `<div class="vthumb"><img loading="lazy" alt=""><span class="exp" hidden>exp</span><span class="pill l"></span><span class="pill r"></span><span class="dv" hidden title="Ya está en Drive">☁ Drive</span><span class="play-ico">▶</span></div><div class="vmeta"><b></b><small></small></div>`;
+  b.innerHTML = `<div class="vthumb"><img loading="lazy" alt=""><span class="exp" hidden>exp</span><span class="pill l"></span><span class="pill r"></span><span class="dv" hidden title="Ya está en Drive">☁ Drive</span><span class="qa" hidden></span><span class="play-ico">▶</span></div><div class="vmeta"><b></b><small></small></div>`;
   const thumb = $(".vthumb", b);
   thumb.style.setProperty("--ar", v.w && v.h ? v.w / v.h : 0.5625);
   const img = $("img", b); img.src = posterUrl(v); img.onerror = () => (img.style.display = "none");
   $(".exp", b).hidden = !v.experimental; $(".dv", b).hidden = !v.drive;
+  { const q = $(".qa", b), c = v.qa?.checks ?? []; q.hidden = !c.length; if (c.length) { q.textContent = `${v.qa.ok ? "⚠" : "✕"} ${c.length}`; q.classList.toggle("bad", !v.qa.ok); q.title = "Control de calidad:\n" + c.map((x) => `• ${x.label}${x.detail ? " (" + x.detail + ")" : ""}`).join("\n"); } }
   $(".pill.l", b).textContent = v.network ?? "Plantilla";
   $(".pill.r", b).textContent = mmss(v.duration);
   $("b", b).textContent = v.name;
