@@ -659,7 +659,13 @@ export function run(cmd, args, cwd, onLine) {
     child.stdout.on("data", on);
     child.stderr.on("data", on);
     child.on("error", reject);
-    child.on("close", (code) => (code === 0 ? resolve(log) : reject(new Error(`${cmd} ${args.find((a) => !a.startsWith("-") && a !== "--yes" && !a.startsWith("hyperframes@")) ?? ""} falló: ${log.trim().split("\n").filter((l) => !l.startsWith("@hf")).slice(-2).join(" ")}`))));
+    // hyperframes cierra con avisos (p. ej. «upgrade --project») que tapan el error real: si hay líneas «✗», se muestran esas con su detalle
+    const why = () => {
+      const lines = log.trim().split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("@hf"));
+      const i = lines.findIndex((l) => l.startsWith("✗"));
+      return (i >= 0 ? [...new Set(lines.slice(i, i + 3))] : lines.slice(-2)).join(" ");
+    };
+    child.on("close", (code) => (code === 0 ? resolve(log) : reject(new Error(`${cmd} ${args.find((a) => !a.startsWith("-") && a !== "--yes" && !a.startsWith("hyperframes@")) ?? ""} falló: ${why()}`))));
   });
 }
 

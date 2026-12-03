@@ -4150,9 +4150,10 @@ function songDialog(v) {
 function confirmDelete(videos, onDone) {
   const dlg = document.createElement("dialog"); dlg.className = "lyr-dlg"; dlg.style.width = "min(520px, 92vw)";
   const withProject = videos.some((v) => v.project);
-  dlg.innerHTML = `<div class="ly-head"><span class="ic" style="background:rgba(255,94,98,.15)">🗑</span><div><h3>${videos.length === 1 ? "Eliminar este video" : `Eliminar ${videos.length} videos`}</h3><span class="hint">Se mueven a la papelera de macOS: puedes recuperarlos de ahí.</span></div></div>
+  dlg.innerHTML = `<div class="ly-head"><span class="ic" style="background:rgba(255,94,98,.15)">🗑</span><div><h3>${videos.length === 1 ? "Eliminar este video" : `Eliminar ${videos.length} videos`}</h3><span class="hint" id="delHint">Se mueven a la papelera: puedes recuperarlos de ahí.</span></div></div>
     <div style="padding:16px 22px"><ul class="delist"></ul>
-      ${withProject ? '<label class="check"><input type="checkbox" id="delProj" /> También el proyecto editable de cada uno <span class="hint">(si lo quitas, ya no podrás editar sus textos)</span></label>' : ""}</div>
+      ${withProject ? '<label class="check"><input type="checkbox" id="delProj" /> También el proyecto editable de cada uno <span class="hint">(si lo quitas, ya no podrás editar sus textos)</span></label>' : ""}
+      <label class="check"><input type="checkbox" id="delAll" /> Borrar TODO lo creado para ${videos.length === 1 ? "este video" : "estos videos"} <span class="hint">(video, proyecto, película base, miniaturas y registros) — definitivo, libera espacio en disco</span></label></div>
     <div class="ly-head ly-foot"><button class="btn" id="delNo">Cancelar</button><button class="btn danger" id="delGo">Eliminar ${videos.length === 1 ? "el video" : `los ${videos.length} videos`}</button></div>`;
   const ul = $(".delist", dlg);
   for (const v of videos.slice(0, 6)) { const li = document.createElement("li"); li.textContent = `${v.client ?? "plantillas"} · ${v.name}`; ul.append(li); }
@@ -4160,12 +4161,21 @@ function confirmDelete(videos, onDone) {
   document.body.append(dlg);
   $("#delNo", dlg).onclick = () => dlg.close();
   dlg.onclose = () => dlg.remove();
+  const goLabel = $("#delGo", dlg).textContent;
+  $("#delAll", dlg).onchange = (e) => {
+    const all = e.target.checked, proj = $("#delProj", dlg);
+    if (proj) { proj.disabled = all; if (all) proj.checked = true; }
+    $("#delHint", dlg).textContent = all ? "Se borra para siempre: no se puede recuperar." : "Se mueven a la papelera: puedes recuperarlos de ahí.";
+    $("#delGo", dlg).textContent = all ? "Borrar todo para siempre" : goLabel;
+  };
   $("#delGo", dlg).onclick = async () => {
     const btn = $("#delGo", dlg); btn.disabled = true; btn.textContent = "Eliminando…";
+    const all = $("#delAll", dlg).checked;
     try {
-      const r = await api("/api/videos/delete", { paths: videos.map((v) => v.path), project: !!$("#delProj", dlg)?.checked });
+      const r = await api("/api/videos/delete", { paths: videos.map((v) => v.path), project: !!$("#delProj", dlg)?.checked, all });
       dlg.close();
-      toast(`${r.videos} video${r.videos === 1 ? "" : "s"} movido${r.videos === 1 ? "" : "s"} a ${r.trash}${r.projects ? ` (y ${r.projects} proyecto${r.projects === 1 ? "" : "s"})` : ""}`);
+      if (all) toast(`${r.videos} video${r.videos === 1 ? "" : "s"} borrado${r.videos === 1 ? "" : "s"} con todo lo suyo · ${(r.freed / 1048576).toFixed(0)} MB liberados${r.skipped ? ` · ${r.skipped} sigue${r.skipped === 1 ? "" : "n"} generándose y no se tocó` : ""}`);
+      else toast(`${r.videos} video${r.videos === 1 ? "" : "s"} movido${r.videos === 1 ? "" : "s"} a ${r.trash}${r.projects ? ` (y ${r.projects} proyecto${r.projects === 1 ? "" : "s"})` : ""}`);
       await onDone?.();
     } catch (e) { toast(e.message, true); btn.disabled = false; btn.textContent = "Reintentar"; }
   };

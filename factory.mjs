@@ -1103,9 +1103,21 @@ function ui() {
       json(res, { ok: true, path: path.relative(OUTPUT, out).split(path.sep).join("/") });
     },
     "POST /api/videos/delete": async (req, res) => {
-      const { paths, project } = await body(req);
+      const { paths, project, all } = await body(req);
       if (!Array.isArray(paths) || !paths.length) return json(res, { error: "elige al menos un video" }, 400);
       let videos = 0, projects = 0, where = "la papelera de macOS";
+      // «Todo»: borrado definitivo de todo lo que se generó para el video (libera espacio de verdad; la papelera no lo hace)
+      if (all) {
+        let freed = 0, skipped = 0;
+        for (const rel of paths.slice(0, 300)) {
+          const file = path.resolve(OUTPUT, String(rel));
+          if (!file.startsWith(OUTPUT + path.sep) || !file.endsWith(".mp4") || !fs.existsSync(file)) continue;
+          const r = purgeVideo(file);
+          if (r.busy) { skipped++; continue; }
+          freed += r.bytes; videos++; projects += r.projects;
+        }
+        return json(res, { ok: true, videos, projects, freed, skipped, permanent: true });
+      }
       for (const rel of paths.slice(0, 300)) {
         const file = path.resolve(OUTPUT, String(rel));
         if (!file.startsWith(OUTPUT + path.sep) || !file.endsWith(".mp4") || !fs.existsSync(file)) continue;
@@ -1681,6 +1693,44 @@ function toTrash(file) {
   if (fs.existsSync(dest)) dest = path.join(trash, `${stamp} ${path.basename(file)}`);
   try { fs.renameSync(file, dest); } catch { fs.cpSync(file, dest, { recursive: true }); fs.rmSync(file, { recursive: true, force: true }); }
   return trash.startsWith(path.join(os.homedir(), ".Trash")) ? "la papelera de macOS" : "output/.papelera";
+}
+// Borra para siempre un video y todo lo que se creó para él. Nunca toca nada fuera de output/, projects/, films/, motion/_clips/ ni runs/.
+function purgeVideo(file) {
+  const side = file.replace(/\.mp4$/, ".json");
+  let meta = {}; try { meta = JSON.parse(fs.readFileSync(side, "utf8")); } catch {}
+  const client = safeName(meta.client ?? path.basename(path.dirname(file)));
+  const name = safeName(meta.name ?? path.basename(file, ".mp4"));
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  // sus generaciones (runs/<id>.json) — si alguna sigue en marcha, no se borra nada
+  const runs = [];
+  for (const f of fs.existsSync(RUNS) ? fs.readdirSync(RUNS).filter((f) => f.endsWith(".json")) : []) {
+    try {
+      const g = JSON.parse(fs.readFileSync(path.join(RUNS, f), "utf8"));
+      if (g.req?.client !== client || g.req?.name !== name) continue;
+      if (["trabajando", "en cola"].includes(g.status) && g.pid && alive(g.pid)) return { busy: true };
+      runs.push(path.join(RUNS, f), path.join(RUNS, f.replace(/\.json$/, ".log")));
+    } catch {}
+  }
+  const inside = (p, base) => p.startsWith(base + path.sep);
+  const targets = new Set([file, side, file.replace(/\.mp4$/, ".srt"), ...runs]);
+  try { const st = fs.statSync(file); const rel = path.relative(OUTPUT, file).split(path.sep).join("/"); targets.add(path.join(OUTPUT, ".posters", `${createHash("sha1").update(`${rel}:${st.mtimeMs}:${st.size}`).digest("hex").slice(0, 16)}.jpg`)); } catch {}
+  let projects = 0;
+  if (meta.project) {
+    const dir = path.resolve(ROOT, meta.project);
+    if ((inside(dir, path.join(ROOT, "projects")) || inside(dir, path.join(ROOT, "films"))) && fs.existsSync(dir)) { targets.add(dir); projects++; }
+  }
+  // videoclip con Lemo: la película base, su copia en .clipbase y el fondo animado
+  if (meta.kind === "videoclip") {
+    for (const p of [path.join(ROOT, "films", client, `clip-${name}`), path.join(OUTPUT, ".clipbase", client, `${name}.mp4`), path.join(ROOT, "motion", "_clips", `${client}-${name}`)])
+      if (fs.existsSync(p)) { targets.add(p); projects++; }
+  }
+  let bytes = 0;
+  for (const t of targets) {
+    if (!fs.existsSync(t)) continue;
+    bytes += fs.statSync(t).isDirectory() ? countFiles(t).bytes : fs.statSync(t).size;
+    fs.rmSync(t, { recursive: true, force: true });
+  }
+  return { bytes, projects };
 }
 function countFiles(dir, re) {
   let n = 0, bytes = 0;
