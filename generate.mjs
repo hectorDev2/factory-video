@@ -13,6 +13,8 @@ import path from "node:path";
 import { buildSfx } from "./sfx.mjs";
 import { parseSpec, codexEnv } from "./ai.mjs";
 import { planRoles, writeDirection, reviewVideo } from "./orchestra.mjs";
+import { revisa, apunta } from "./presupuesto.mjs";
+import { vozConfig } from "./voz-tts.mjs";
 
 const HF_VERSION = "0.9.79";
 export const HF = ["--yes", `hyperframes@${HF_VERSION}`];
@@ -148,9 +150,10 @@ export async function generate({ root, req, update }) {
   fs.writeFileSync(path.join(project, "BRIEF.md"), brief({ req, fmt, inventory, beats, accents, fadeOut, bars, plan, unused, transitions, site, sfx }));
 
   // 5 · Claude compone el video
+  let direction = null;
   if (roles.orchestrated) {
     step("Claude escribe la dirección del video", 9);
-    await writeDirection({ brain: roles.brain, project, kind: `un video de ${fmt.label} para ${req.brand || req.client}`, material: fs.readFileSync(path.join(project, "BRIEF.md"), "utf8"), update });
+    direction = await writeDirection({ brain: roles.brain, project, kind: `un video de ${fmt.label} para ${req.brand || req.client}`, material: fs.readFileSync(path.join(project, "BRIEF.md"), "utf8"), update, duration: req.duration, format: `${fmt.label} ${fmt.w}×${fmt.h}`, safe: fmt.safe });
   }
   step(agent.provider === "codex" ? (roles.orchestrated ? "ChatGPT (Codex) construye el video · Claude dirige" : "ChatGPT (Codex) está componiendo el video") : "Claude está componiendo el video", 10);
   // Claude carga las skills de HyperFrames; otros agentes leen el mismo contrato desde sus archivos.
@@ -193,11 +196,11 @@ export async function generate({ root, req, update }) {
   async function reviewAndFix() {
     try {
       step("Claude revisa el resultado", 97);
-      const rv = await reviewVideo({ runClaude, brain: roles.brain, file: output, project, context: `${fmt.label}, ${fmt.w}×${fmt.h}; zonas que tapa la app: ${JSON.stringify(fmt.safe)}`, update });
+      const rv = await reviewVideo({ runClaude, brain: roles.brain, file: output, project, context: `${fmt.label}, ${fmt.w}×${fmt.h}; zonas que tapa la app: ${JSON.stringify(fmt.safe)}`, update, direction });
       fs.writeFileSync(path.join(project, "REVISION.json"), JSON.stringify(rv ?? { ok: null }, null, 1));
       if (!rv || rv.ok || !rv.issues.length) { update({ activity: [rv?.ok ? "✅ Claude aprobó el resultado" : "• Claude no pudo revisar: se deja como está"] }); return; }
       step("Codex corrige lo que vio Claude", 97);
-      const fix = await runCodex(`Un revisor vio estos problemas graves en el video (index.html y compositions/ de este proyecto):\n${rv.issues.map((x) => "- " + x).join("\n")}\nCorrígelos con cambios mínimos, deja \`npx hyperframes check\` sin errores y termina con un resumen de 2 líneas. No renderices.`, project, update, { model: "", pctStep: 0, pctCap: 97 });
+      const fix = await runCodex(`Un revisor (el director) comparó el video con DIRECCION.md y vio estos problemas graves (index.html y compositions/ de este proyecto; mantén todo lo que ya funciona):\n${rv.issues.map((x) => "- " + x).join("\n")}\nCorrígelos con cambios mínimos, deja \`npx hyperframes check\` sin errores y termina con un resumen de 2 líneas. No renderices.`, project, update, { model: "", pctStep: 0, pctCap: 97 });
       if (!fix.ok) { update({ activity: ["⚠ Codex no pudo aplicar las correcciones: se deja el video anterior"] }); return; }
       const tmp = output.replace(/\.mp4$/, ".fix.tmp.mp4");
       await run(NPX, [...NPX_ARGS, ...HF, "render", "-o", tmp, "--quality", req.quality ?? "looks"], project, () => {});
@@ -299,7 +302,7 @@ function runAgent(prompt, cwd, update, { resume, model } = {}) {
 
 // Codex (ChatGPT) como agente: escribe en la carpeta del proyecto y puede usar internet (hyperframes carga sus librerías).
 // Sin tu configuración personal (servidores MCP, instrucciones propias) y sin guardar la sesión.
-export function runCodex(prompt, cwd, update, { model, addDirs, env, effort, timeoutMs, pctStep, pctCap } = {}) {
+function runCodex0(prompt, cwd, update, { model, addDirs, env, effort, timeoutMs, pctStep, pctCap } = {}) {
   return new Promise((resolve) => {
     const cli = resolveBin("codex");
     if (!cli.executable) return resolve({ ok: false, error: "no encuentro la herramienta `codex`" });
@@ -354,7 +357,7 @@ export function runCodex(prompt, cwd, update, { model, addDirs, env, effort, tim
   });
 }
 
-export function runClaude(prompt, cwd, update, { resume, model, tools, effort, timeoutMs, addDirs, env, pctStep, pctCap } = {}) {
+function runClaude0(prompt, cwd, update, { resume, model, tools, effort, timeoutMs, addDirs, env, pctStep, pctCap } = {}) {
   return new Promise((resolve) => {
     const cli = resolveBin("claude");
     if (!cli.executable) return resolve({ ok: false, error: "no encuentro la herramienta `claude`" });
@@ -407,6 +410,22 @@ export function runClaude(prompt, cwd, update, { resume, model, tools, effort, t
     });
   });
 }
+
+// Con presupuesto: antes de cada sesión larga se mira el tope del día y del trabajo, y después se apunta lo gastado.
+function conPresupuesto(provider, inner) {
+  return (prompt, cwd, update, opts = {}) => {
+    const job = String(cwd ?? ""), tope = revisa(provider, "larga", job);
+    if (!tope.ok) { update?.({ activity: ["⛔ " + tope.error] }); return Promise.resolve({ ok: false, error: tope.error, budget: true }); }
+    const t0 = Date.now();
+    return inner(prompt, cwd, update, opts).then((r) => {
+      const tokens = r?.usage ? (Number(r.usage.input_tokens) || 0) + (Number(r.usage.output_tokens) || 0) : null;
+      apunta({ provider, tipo: "larga", job, model: String(opts.model ?? ""), ms: Date.now() - t0, usd: r?.costUsd ?? null, tokens, ok: !!r?.ok });
+      return r;
+    });
+  };
+}
+export const runClaude = conPresupuesto("claude", runClaude0);
+export const runCodex = conPresupuesto("codex", runCodex0);
 
 function describeTool({ name, input = {} }) {
   const file = (p) => (p ? path.basename(p) : "");
@@ -745,7 +764,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
     Object.assign(state, { status: "listo", outputs: [path.relative(path.join(root, "output"), output)], project: path.relative(root, project), finishedAt: Date.now() });
     if (state.kind === "film") {
       const r = state.req;
-      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, kind: "pelicula", style: r.style, styleName: r.styleName, language: r.language, model: r.model, project: path.relative(root, project), createdAt: Date.now() }, null, 1));
+      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, kind: "pelicula", style: r.style, styleName: r.styleName, language: r.language, model: r.model, ...(r.voice && !r.mute && !r.song ? { vozProveedor: vozConfig().proveedor, noComercial: vozConfig().proveedor === "voicestudio" } : {}), project: path.relative(root, project), createdAt: Date.now() }, null, 1));
     } else if (state.kind === "lyrics" || state.kind === "clip") {
       const r = state.req;
       fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, format: r.format, kind: state.kind === "clip" ? "videoclip" : "letra", fidelity: state.fidelity ?? null, officialLyrics: !!state.officialLyrics, track: r.music ? { id: r.music.id, artist: r.music.artist, title: r.music.title } : { title: r.title ?? r.name, ...(r.artist ? { artist: r.artist } : {}) }, ...(r.music ? { start: r.music.from } : {}), duration: r.duration, project: path.relative(root, project), createdAt: Date.now() }, null, 1));
@@ -757,9 +776,29 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
         brand: r.brand, cta: r.cta, model: r.model, quality: r.quality, project: path.relative(root, project), experimental: !!state.experimental, createdAt: Date.now(),
       }, null, 1));
     }
+    // Control de calidad del máster (negros, congelados, duración, volumen): se guarda junto al video y la galería lo muestra.
+    if (state.kind !== "rerender") {
+      try {
+        const { qaVideo } = await import("./qa.mjs");
+        const r = state.req, q = qaVideo(output, { expectDur: Number(r.duration || r.seconds) || undefined, audio: !(r.mute) });
+        const side = output.replace(/\.mp4$/, ".json"), j = JSON.parse(fs.readFileSync(side, "utf8"));
+        j.qa = { ok: q.ok, warnings: q.warnings, checks: q.checks.filter((c) => c.level !== "ok"), stats: q.stats, at: Date.now() };
+        fs.writeFileSync(side, JSON.stringify(j, null, 1));
+        state.qa = { ok: q.ok, warnings: q.warnings };
+      } catch {}
+    }
+    // Ficha del video en InsForge (solo datos; se omite si no está vinculado o se apagó en Ajustes). Nunca hace fallar el trabajo.
+    try {
+      const { syncVideo } = await import("./insforge-sync.mjs");
+      const rel = path.relative(path.join(root, "output"), output).split(path.sep).join("/");
+      const sy = await Promise.race([syncVideo(rel), new Promise((ok) => setTimeout(() => ok({ ok: false, error: "tiempo agotado" }), 90000))]);
+      state.sync = sy.ok ? "ok" : sy.skipped ? null : sy.error;
+    } catch {}
   } catch (e) {
     Object.assign(state, { status: "falló", error: e.message, finishedAt: Date.now(), project: e.project ?? state.project, claudeSession: e.session ?? state.claudeSession, limit: e.limit ?? null });
   }
   flush();
+  // Resumen del trabajo y uso de IA en InsForge (si está vinculado). Nunca hace fallar nada.
+  try { const { syncRun } = await import("./insforge-sync.mjs"); await Promise.race([syncRun(state), new Promise((ok) => setTimeout(ok, 90000))]); } catch {}
   try { if (Number(fs.readFileSync(lock, "utf8")) === process.pid) fs.rmSync(lock); } catch {}
 }

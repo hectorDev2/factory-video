@@ -340,6 +340,16 @@ body { overflow: hidden; }
 .menu button { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; border-radius: 8px; padding: 8px; cursor: pointer; color: var(--ink); text-align: left; }
 .menu button:hover, .menu button.on { background: var(--panel-2); }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+.subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 18px; padding: 4px; background: var(--panel-2); border-radius: 12px; width: fit-content; max-width: 100%; }
+.subtabs button { background: none; border: 0; padding: 8px 14px; border-radius: 9px; color: var(--dim); font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.subtabs button:hover { color: var(--ink); }
+.subtabs button.on { background: var(--panel, #1c1f27); color: var(--ink); box-shadow: 0 1px 0 rgba(255,255,255,.06), 0 0 0 1px var(--line, rgba(255,255,255,.08)); }
+.hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 18px; }
+.hub-card { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 20px; border-radius: var(--r-lg, 16px); background: var(--panel-2); border: 1px solid var(--line, rgba(255,255,255,.08)); color: var(--ink); cursor: pointer; transition: transform .12s, border-color .12s; }
+.hub-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+.hub-card .hub-ic { font-size: 26px; }
+.hub-card b { font-size: 16px; }
+.hub-card small { color: var(--dim); font-size: 13px; line-height: 1.45; }
 .nav2 { display: flex; flex-direction: column; gap: 2px; }
 .nav2 button { display: flex; align-items: center; gap: 12px; background: none; border: 0; border-radius: var(--r-md); padding: 10px 12px; cursor: pointer; color: var(--dim); font-weight: 500; font-size: 14px; text-align: left; }
 .nav2 button:hover { background: var(--panel-2); color: var(--ink); }
@@ -697,6 +707,8 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
 .ai-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--bg); border-radius: 8px; font-size: 12px; }
 .ai-row b { min-width: 74px; font-size: 13px; }
 .dot-warn { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+.qa { position: absolute; right: 8px; bottom: 8px; z-index: 2; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(245,158,11,.95); color: #1a1205; cursor: help; }
+.qa.bad { background: rgba(239,68,68,.95); color: #fff; }
 .dv { position: absolute; left: 8px; bottom: 8px; z-index: 2; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(66,133,244,.92); color: #fff; }
 
 .mo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 14px 0 22px; }
@@ -771,17 +783,10 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
     <div class="menu" id="clientMenu" hidden></div>
     <nav class="nav2" aria-label="Secciones">
       <button data-tab="inicio"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Inicio</button>
-      <button data-tab="reel"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9 15.5h6M9 18h4"/><path d="M10.5 7.5v4l3.2-2z"/></svg>Reels<span class="tagnew">nuevo</span></button>
+      <button data-tab="hacer"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2.5"/><path d="M3 9h18M8 5l2 4M14 5l2 4"/></svg>Crear</button>
+      <button data-tab="biblioteca"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg>Biblioteca</button>
+      <button data-tab="publicar"><svg viewBox="0 0 24 24"><path d="M3 11v3a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>Publicar</button>
       <button data-tab="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18.5 14.5c1.6.8 2.5 2.6 2.5 5.5"/></svg>Clientes</button>
-      <button data-tab="crear"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2.5"/><path d="M3 9h18M8 5l2 4M14 5l2 4"/></svg>Crear</button>
-      <button data-tab="videos"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg>Videos</button>
-      <button data-tab="motion"><svg viewBox="0 0 24 24"><path d="M4 18c3-9 6-9 8-3s5 6 8-9"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/></svg>Motion</button>
-      <button data-tab="guion"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 15.5h7M9 19h4"/></svg>Guion</button>
-      <button data-tab="clip"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 15.5l2.2-5 2.3 3.5 1.7-2.5 2.8 4"/></svg>Videoclip</button>
-      <button data-tab="drive"><svg viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 7.97"/><path d="M12 11v8M9 16l3 3 3-3"/></svg>Drive</button>
-      <button data-tab="descargas"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>Descargas</button>
-      <button data-tab="marketing"><svg viewBox="0 0 24 24"><path d="M3 11v3a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>Marketing</button>
-      <button data-tab="musica"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>Música</button>
       <button data-tab="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</button>
     </nav>
     <div class="side-foot" id="sideFoot"></div>
@@ -963,6 +968,8 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
       <section class="view" id="v-clip" hidden></section>
       <section class="view" id="v-drive" hidden></section>
       <section class="view" id="v-descargas" hidden></section>
+      <section class="view" id="v-hacer" hidden></section>
+      <section class="view" id="v-tiktok" hidden></section>
       <section class="view" id="v-marketing" hidden></section>
       <section class="view" id="v-musica" hidden></section>
       <!-- AJUSTES -->
@@ -1470,11 +1477,12 @@ function drawGrid() {
 
 function videoCard(v, onOpen) {
   const b = document.createElement("button"); b.className = "vcard" + (v.w / v.h > 1.2 ? " wide" : "");
-  b.innerHTML = `<div class="vthumb"><img loading="lazy" alt=""><span class="exp" hidden>exp</span><span class="pill l"></span><span class="pill r"></span><span class="dv" hidden title="Ya está en Drive">☁ Drive</span><span class="play-ico">▶</span></div><div class="vmeta"><b></b><small></small></div>`;
+  b.innerHTML = `<div class="vthumb"><img loading="lazy" alt=""><span class="exp" hidden>exp</span><span class="pill l"></span><span class="pill r"></span><span class="dv" hidden title="Ya está en Drive">☁ Drive</span><span class="qa" hidden></span><span class="play-ico">▶</span></div><div class="vmeta"><b></b><small></small></div>`;
   const thumb = $(".vthumb", b);
   thumb.style.setProperty("--ar", v.w && v.h ? v.w / v.h : 0.5625);
   const img = $("img", b); img.src = posterUrl(v); img.onerror = () => (img.style.display = "none");
   $(".exp", b).hidden = !v.experimental; $(".dv", b).hidden = !v.drive;
+  { const q = $(".qa", b), c = v.qa?.checks ?? []; q.hidden = !c.length; if (c.length) { q.textContent = `${v.qa.ok ? "⚠" : "✕"} ${c.length}`; q.classList.toggle("bad", !v.qa.ok); q.title = "Control de calidad:\n" + c.map((x) => `• ${x.label}${x.detail ? " (" + x.detail + ")" : ""}`).join("\n"); } }
   $(".pill.l", b).textContent = v.network ?? "Plantilla";
   $(".pill.r", b).textContent = mmss(v.duration);
   $("b", b).textContent = v.name;
@@ -2148,8 +2156,15 @@ async function upload(items, slotId) {
 // ===================== Navegación y estructura (diseño de Stitch) =====================
 const enc = encodeURIComponent;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const VIEWS = ["inicio", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "clip", "drive", "descargas", "marketing", "musica", "ajustes"];
-const NAVMAP = { inicio: "inicio", reel: "reel", clientes: "clientes", cliente: "clientes", crear: "crear", videos: "videos", motion: "motion", guion: "guion", clip: "clip", drive: "drive", descargas: "descargas", marketing: "marketing", musica: "musica", ajustes: "ajustes" };
+const VIEWS = ["inicio", "hacer", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "clip", "drive", "descargas", "tiktok", "marketing", "musica", "ajustes"];
+// Cada pantalla pertenece a una de las 6 entradas del menú; las demás se alcanzan por sus pestañas internas.
+const NAVMAP = { inicio: "inicio", hacer: "hacer", reel: "hacer", crear: "hacer", motion: "hacer", guion: "hacer", clip: "hacer", videos: "biblioteca", drive: "biblioteca", descargas: "biblioteca", musica: "biblioteca", marketing: "publicar", tiktok: "publicar", clientes: "clientes", cliente: "clientes", ajustes: "ajustes" };
+const ALIAS = { biblioteca: "videos", publicar: "marketing" };   // lo que abre cada entrada del menú que no es una pantalla
+const SUBTABS = {
+  hacer: [["reel", "Subtitular un reel"], ["crear", "Video con música e imágenes"], ["motion", "Motion graphics"], ["guion", "Película por guion"], ["clip", "Videoclip con letra"]],
+  biblioteca: [["videos", "Videos"], ["drive", "Drive"], ["descargas", "Descargas"], ["musica", "Música"]],
+  publicar: [["marketing", "Marketing"], ["tiktok", "TikTok"]],
+};
 const initials = (s) => String(s ?? "?").split(/[\s-_]+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 
 function closeMenus() { $("#clientMenu").hidden = true; $("#gRes").hidden = true; $$(".dropmenu .menu").forEach((m) => (m.hidden = true)); }
@@ -2159,6 +2174,7 @@ addEventListener("click", (e) => { if (!e.target.closest(".menu, #sbClient, #top
 function showTab(t) { go({ songs: "crear", clients: state.client ? "cliente" : "clientes" }[t] ?? t); }
 
 function go(view, arg) {
+  view = ALIAS[view] ?? view;
   if (!VIEWS.includes(view)) view = "inicio";
   state.tab = view; stop(); closeMenus();
   $$(".view").forEach((v) => (v.hidden = v.id !== "v-" + view));
@@ -2166,7 +2182,8 @@ function go(view, arg) {
   const hash = view === "cliente" && state.client ? `#/cliente/${enc(state.client)}` : `#/${view}`;
   if (location.hash !== hash) history.replaceState(null, "", hash);
   $("#main").scrollTop = 0;
-  ({ inicio: renderHome, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, clip: renderClip, drive: renderDrive, descargas: renderDescargas, marketing: renderMarketing, musica: renderMusica, ajustes: renderAjustes })[view](arg);
+  watchSubTabs(view);
+  ({ inicio: renderHome, hacer: renderHacer, tiktok: renderTikTokView, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, clip: renderClip, drive: renderDrive, descargas: renderDescargas, marketing: renderMarketing, musica: renderMusica, ajustes: renderAjustes })[view](arg);
 }
 $$(".nav2 button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go); });
@@ -3249,7 +3266,7 @@ async function renderGuion() {
       <div class="row" style="margin-top:12px"><label class="field">Cliente<select id="guClient"></select></label><label class="field">Nombre<input id="guName" placeholder="mi-pelicula" /></label>
         <label class="field">Idioma<select id="guLang"><option value="es">Español</option><option value="en">Inglés</option></select></label>
         <label class="field">Formato<select id="guFmt"><option value="v">Vertical 9:16 (redes)</option><option value="h">Horizontal 16:9</option></select></label>
-        <label class="field">Duración (s)<input id="guSec" type="number" min="20" max="120" value="45" /></label>
+        <label class="field">Duración (s)<input id="guSec" type="number" min="20" max="180" value="45" /></label>
         <label class="field">IA directora<select id="guModel"><option value="claude:sonnet">Claude Sonnet · gasta menos (recomendada con Pro)</option><option value="claude:opus">Claude Opus · máxima calidad</option></select></label><label class="field">Esfuerzo<select id="guEffort"><option value="medium">Medio · más rápido y barato</option><option value="high">Alto · más cuidado</option></select></label><label class="check" style="align-self:end"><input type="checkbox" id="guVoice" checked /> Con narración</label><label class="check" style="align-self:end" title="El video sale mudo (con una pista de silencio): ideal para ponerle después un sonido o la canción desde la biblioteca de TikTok o Instagram"><input type="checkbox" id="guMute" /> <span id="guMuteLbl">Sin audio (video mudo)</span></label></div>
     </section>
     <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>2 · Elige el estilo</h3><span class="hint" id="guPick">Ninguno elegido</span></div>
@@ -3557,6 +3574,26 @@ async function renderAjustes() {
         <label class="field" style="margin-top:14px">Clave de Junie <small>(token de junie.jetbrains.com/cli; se guarda solo en tu equipo)</small>
           <span class="gs-seed"><input id="jnKey" type="password" placeholder="${state.ai?.providers?.find((p) => p.id === "junie")?.keySet ? "••••••••  (guardada)" : "perm-…"}" autocomplete="off" style="flex:1" /><button class="btn" id="jnKeySave" type="button">Guardar</button><button class="btn" id="jnKeyDel" type="button">Quitar</button></span></label>
         <p class="hint" style="margin:10px 0 0">«Video con IA» necesita una IA que escriba archivos y ejecute comandos: <b>Claude Code</b> (recomendada) o <b>ChatGPT (Codex)</b> (experimental). Gemini solo responde preguntas cortas por ahora.</p></section>
+      <section class="card2"><div class="wz-card-h"><h3>Voz de las películas</h3><span class="hint" id="vzNote"></span></div>
+        <p class="hint" style="margin:0 0 12px">Quién locuta la narración. <b>edge-tts</b> usa las voces en línea de Microsoft (lo de siempre). <b>VoiceStudio</b> es una app local y gratis (puerto 3900): sin internet y con voces que puedes elegir o clonar con permiso de su dueño. Revisa la licencia del modelo que uses en VoiceStudio si vas a publicar para clientes.</p>
+        <label class="field">Proveedor<select id="vzProv"><option value="edge">edge-tts (Microsoft, en línea)</option><option value="voicestudio">VoiceStudio (local, no comercial)</option><option value="supertonic">Supertonic 3 (local, ligero, comercial)</option></select></label>
+        <div id="vzVs" hidden>
+          <label class="field" style="margin-top:10px">Dirección<input id="vzUrl" placeholder="http://127.0.0.1:3900" /></label>
+          <label class="field" style="margin-top:10px">Voz<select id="vzVoz"><option value="">La predeterminada</option></select></label>
+          <label class="field" style="margin-top:10px">Idioma<input id="vzLang" placeholder="es" style="max-width:90px" /></label>
+        </div>
+        <div class="row" style="margin:12px 0 0"><button class="btn primary" id="vzSave" type="button">Guardar</button><button class="btn" id="vzTest" type="button">▶ Probar la voz</button><span class="hint" id="vzOut"></span></div>
+      </section>
+      <section class="card2"><div class="wz-card-h"><h3>Fichas en InsForge</h3><span class="hint" id="syNote"></span></div>
+        <p class="hint" style="margin:0 0 12px">Cada video terminado sube su <b>ficha</b> (nombre, tipo, canción, estilo, duración, control de calidad, licencia de la voz) a la tabla privada <code>videos</code> de tu proyecto InsForge, y cada trabajo, el uso de IA y el catálogo de música suben su resumen. <b>No se suben</b> los archivos de video, ni el guion, ni la letra, ni claves.</p>
+        <label class="check"><input type="checkbox" id="syOn" /> Subir la ficha de cada video al terminarlo</label>
+        <div class="row" style="margin:12px 0 0"><button class="btn" id="syRun" type="button">Subir todo lo que ya tengo (fichas, trabajos, música y uso de IA)</button><span class="hint" id="syOut"></span></div>
+      </section>
+      <section class="card2"><div class="wz-card-h"><h3>Presupuesto de IA</h3><span class="hint" id="bgNote"></span></div>
+        <p class="hint" style="margin:0 0 12px">Topes por día para no gastar de más. Antes de cada llamada la fábrica mira el tope y, si ya se alcanzó, no la lanza y te lo dice. <b>0 = sin tope.</b> Los USD son el «precio de API equivalente» que informa Claude: una medida relativa, no lo que cobra tu plan.</p>
+        <div id="bgRows"></div>
+        <div class="row" style="margin:12px 0 0"><button class="btn primary" id="bgSave" type="button">Guardar topes</button><button class="btn" id="bgDef" type="button">Valores por defecto</button><span class="hint" id="bgOut"></span></div>
+      </section>
       <section class="card2"><div class="wz-card-h"><h3>Herramientas</h3></div>
         ${line("Claude Code", "claude", "compone los videos y la música")}${line("ffmpeg", "ffmpeg", "corta audio y video")}${line("whisper", "whisper", "transcribe la letra")}${line("yt-dlp", "ytdlp", "descarga de enlaces")}
         <div class="tool-line"><i class="${state.sfx?.earshot ? "dot-ok" : "dot-bad"}"></i><b>Earshot</b><span class="hint">efectos de sonido generados</span><code>${state.sfx?.earshot ? "instalado" : "uv tool install earshot"}</code></div>
@@ -3587,6 +3624,47 @@ async function renderAjustes() {
   $("#aiCodexOwn").onchange = async () => { try { const r = await api("/api/ai/config", { codexAccount: $("#aiCodexOwn").checked ? "factory" : "default" }); state.ai = r.ai; codexHint(); } catch (e) { toast(e.message, true); } };
   codexHint();
   $("#aiText").onchange = async () => { try { const r = await api("/api/ai/config", { text: $("#aiText").value }); state.ai = r.ai; toast("IA por defecto guardada"); } catch (e) { toast(e.message, true); } };
+  const drawVoz = (d) => {
+    const c = d.config; $("#vzProv").value = c.proveedor; $("#vzUrl").value = c.url; $("#vzLang").value = c.idioma;
+    $("#vzVs").hidden = c.proveedor !== "voicestudio";
+    const sel = $("#vzVoz"); sel.innerHTML = '<option value="">La predeterminada</option>';
+    for (const v of d.estado?.voces ?? []) { const o = document.createElement("option"); o.value = v.id; o.textContent = v.nombre; sel.append(o); }
+    sel.value = c.voz;
+    $("#vzNote").textContent = c.proveedor === "edge" ? "Usando edge-tts" : d.estado?.ok ? `✅ ${c.proveedor === "supertonic" ? "Supertonic" : "VoiceStudio"} listo (${d.estado.voces.length} voces)` : "⚠ " + (d.estado?.error ?? "");
+  };
+  const vzBody = () => ({ proveedor: $("#vzProv").value, url: $("#vzUrl").value, voz: $("#vzVoz").value, idioma: $("#vzLang").value });
+  try { drawVoz(await api("/api/voz/status")); } catch (e) { $("#vzNote").textContent = e.message; }
+  $("#vzProv").onchange = () => ($("#vzVs").hidden = $("#vzProv").value !== "voicestudio");
+  $("#vzSave").onclick = async () => { try { drawVoz(await api("/api/voz/config", vzBody())); $("#vzOut").textContent = "✓ Guardado"; setTimeout(() => ($("#vzOut").textContent = ""), 2500); } catch (e) { toast(e.message, true); } };
+  $("#vzTest").onclick = async () => {
+    const b = $("#vzTest"); b.disabled = true; $("#vzOut").textContent = "Generando…";
+    try {
+      await api("/api/voz/config", vzBody());
+      const r = await api("/api/voz/test", { voz: $("#vzVoz").value });
+      $("#vzOut").textContent = `✓ ${(r.ms / 1000).toFixed(1)} s · ${r.palabras} palabras con tiempo${r.aviso ? " (" + r.aviso + ")" : ""}`;
+      new Audio("data:audio/mpeg;base64," + r.audio).play().catch(() => {});
+    } catch (e) { $("#vzOut").textContent = "✕ " + e.message; }
+    b.disabled = false;
+  };
+  const drawSync = (d) => { $("#syOn").checked = d.enabled; $("#syOn").disabled = !d.linked; $("#syRun").disabled = !d.active; $("#syNote").textContent = !d.linked ? "⚠ No vinculado: ejecuta npx @insforge/cli link" : d.enabled ? `✅ Activo${d.project?.name ? " · " + d.project.name : ""}` : "Desactivado"; };
+  try { drawSync(await api("/api/sync/status")); } catch (e) { $("#syNote").textContent = e.message; }
+  $("#syOn").onchange = async () => { try { drawSync(await api("/api/sync/config", { enabled: $("#syOn").checked })); } catch (e) { toast(e.message, true); } };
+  $("#syRun").onclick = async () => { const b = $("#syRun"); b.disabled = true; $("#syOut").textContent = "Subiendo…"; try { const r = await api("/api/sync/run", {}); const rs = `${r.subidos} fichas · ${r.trabajos} trabajos · ${r.musica} canciones · ${r.uso} usos de IA`; $("#syOut").textContent = r.fallos.length ? `✓ ${rs}; falló: ${r.fallos[0]}` : `✓ ${rs}`; } catch (e) { $("#syOut").textContent = "✕ " + e.message; } b.disabled = false; };
+  const drawBudget = (b) => {
+    const rows = $("#bgRows"); rows.innerHTML = "";
+    for (const f of b.filas.concat([{ clave: "largasPorTrabajo", etiqueta: b.etiquetas.largasPorTrabajo, usado: b.trabajoMasUsado?.sesiones ?? 0, tope: b.limites.largasPorTrabajo, pct: b.limites.largasPorTrabajo > 0 ? Math.min(100, Math.round(((b.trabajoMasUsado?.sesiones ?? 0) / b.limites.largasPorTrabajo) * 100)) : null }])) {
+      const r = document.createElement("div"); r.style.cssText = "display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center;margin:0 0 10px";
+      const warn = f.pct != null && f.pct >= 100 ? "var(--err, #ef4444)" : f.pct != null && f.pct >= 80 ? "#f59e0b" : "var(--accent, #8b5cf6)";
+      r.innerHTML = `<div><div style="display:flex;justify-content:space-between;font-size:13px"><span></span><b></b></div><div style="height:7px;border-radius:5px;background:rgba(255,255,255,.08);margin-top:5px;overflow:hidden"><i style="display:block;height:100%;width:${f.pct ?? 0}%;background:${warn}"></i></div></div><input type="number" min="0" step="any" data-k="${f.clave}" style="width:92px" />`;
+      $("span", r).textContent = f.etiqueta; $("b", r).textContent = f.tope > 0 ? `${f.usado} / ${f.tope}` : `${f.usado} · sin tope`;
+      $("input", r).value = f.tope; rows.append(r);
+    }
+    $("#bgNote").textContent = b.avisos.length ? "⚠ " + b.avisos.join(" · ") : "Hoy, dentro de los topes";
+  };
+  try { drawBudget(await api("/api/budget")); } catch (e) { $("#bgRows").innerHTML = '<p class="hint"></p>'; $("#bgRows p").textContent = e.message; }
+  const saveBudget = async (vals) => { try { const r = await api("/api/ai/config", { limites: vals }); drawBudget(r.budget); $("#bgOut").textContent = "✓ Guardado"; setTimeout(() => ($("#bgOut").textContent = ""), 2500); } catch (e) { toast(e.message, true); } };
+  $("#bgSave").onclick = () => { const v = {}; $$("#bgRows input").forEach((i) => (v[i.dataset.k] = Number(i.value) || 0)); saveBudget(v); };
+  $("#bgDef").onclick = async () => { const b = await api("/api/budget"); saveBudget(b.porDefecto); };
   $("#aiTest").onclick = async () => {
     const out = $("#aiTestOut"), btn = $("#aiTest"); btn.disabled = true; out.textContent = "Probando…";
     try { const r = await api("/api/ai/test", { spec: $("#aiText").value }); out.textContent = r.ok ? `✓ Responde bien (${(r.ms / 1000).toFixed(1)} s)` : `✕ ${r.error}`; out.style.color = r.ok ? "var(--ok)" : "var(--warn)"; } catch (e) { out.textContent = `✕ ${e.message}`; }
@@ -3744,6 +3822,72 @@ function lyricsDialog(client, source, opts = {}) {
 }
 
 
+
+// ===================== Pestañas internas y centro «Crear» =====================
+// Las pantallas de un mismo grupo (Crear, Biblioteca, Publicar) comparten una barra de pestañas arriba, en vez de una entrada de menú cada una.
+function subTabsHtml(view) {
+  const group = NAVMAP[view], tabs = SUBTABS[group];
+  if (!tabs || !tabs.some(([k]) => k === view)) return "";
+  return `<nav class="subtabs" aria-label="${esc(group)}">${tabs.map(([k, l]) => `<button type="button" data-go="${k}" class="${k === view ? "on" : ""}">${esc(l)}</button>`).join("")}</nav>`;
+}
+const subTabWatchers = new Map();
+function watchSubTabs(view) {
+  const sec = $("#v-" + view); if (!sec) return;
+  const put = () => {
+    const first = sec.firstElementChild, html = subTabsHtml(view);
+    if (!html) return;
+    if (first?.classList?.contains("subtabs")) return;
+    sec.querySelectorAll(":scope > .subtabs").forEach((x) => x.remove());
+    sec.insertAdjacentHTML("afterbegin", html);
+  };
+  put();
+  if (!subTabWatchers.has(view)) { const mo = new MutationObserver(() => { mo.disconnect(); put(); mo.observe(sec, { childList: true }); }); mo.observe(sec, { childList: true }); subTabWatchers.set(view, mo); }
+}
+const PRODUCTOS = [
+  ["reel", "🎬", "Subtitular un reel", "Trae un video por enlace, elige el tramo y se subtitula con efectos en español, inglés o ambos."],
+  ["crear", "🎞", "Video con música e imágenes", "Monta un video de un cliente con su música, sus fotos y sus clips, con los cortes al ritmo."],
+  ["motion", "✨", "Motion graphics", "Plantillas animadas con tus textos y cifras: intros, ofertas, frases, antes y después."],
+  ["guion", "📖", "Película por guion", "Escribe un guion, elige uno de 99 estilos y la IA dirige, dibuja, narra y musicaliza."],
+  ["clip", "🎶", "Videoclip con letra", "Una canción con escenarios animados y su letra dinámica encima, sincronizada con la voz."],
+];
+async function renderHacer() {
+  const v = $("#v-hacer");
+  v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Estudio</span><h1>¿Qué quieres crear?</h1><p class="hint" style="margin:6px 0 0;max-width:640px">Elige un tipo de video. Todos usan tu cliente activo y salen en tu Biblioteca.</p></div></div>
+    <div class="hub-grid">${PRODUCTOS.map(([k, ic, t, d]) => `<button type="button" class="hub-card" data-go="${k}"><span class="hub-ic">${ic}</span><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join("")}</div>`;
+}
+async function renderTikTokView() {
+  const v = $("#v-tiktok");
+  v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Publicar</span><h1>TikTok</h1><p class="hint" style="margin:6px 0 0;max-width:660px">Vincula tu cuenta y mira la cola de envíos. Para mandar un video, abre su tarjeta en Biblioteca y pulsa «Enviar a TikTok».</p></div></div>
+    <section class="card2 tk-box" id="tkBox"><p class="hint">Cargando TikTok…</p></section>
+    <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>Estadísticas de TikTok</h3><span class="hint" id="stOut"></span></div>
+      <p class="hint" style="margin:0 0 10px">Importa el archivo de <b>TikTok Studio → Analytics</b> (el resumen diario <i>Overview</i> o la tabla por video <i>Content</i>; sirve .xlsx, .csv o el .zip tal como lo descargas). Se guarda en tu base de InsForge para el estudio de qué publicar.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input type="file" id="stFile" accept=".xlsx,.csv,.zip" /><button class="btn primary" id="stGo" type="button">Importar</button></div></section>
+    <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>Lo que ya publiqué</h3><span class="hint" id="pbOut"></span></div>
+      <p class="hint" style="margin:0 0 10px">Anota qué subiste y cuándo, para poder unirlo con las estadísticas. Una línea por publicación: <code>título | plataforma | AAAA-MM-DD HH:MM</code> (la plataforma y la fecha son opcionales: por defecto TikTok y ahora).</p>
+      <textarea id="pbText" rows="5" style="width:100%" placeholder="Before I Lose My Mind | tiktok | 2026-11-29 18:30&#10;Airplanes | tiktok | 2026-11-30 12:00"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn primary" id="pbGo" type="button">Anotar</button></div></section>`;
+  renderTikTok($("#tkBox"));
+  $("#stGo").onclick = async () => {
+    const f = $("#stFile").files[0]; if (!f) return toast("Elige primero el archivo.", true);
+    const b = $("#stGo"); b.disabled = true; $("#stOut").textContent = "Importando…";
+    try {
+      const r = await fetch("/api/tiktok/stats/import?file=" + enc(f.name), { method: "POST", body: await f.arrayBuffer() }), j = await r.json();
+      if (!r.ok) throw new Error(j.error || "falló");
+      $("#stOut").textContent = `✓ ${j.filas} fila${j.filas === 1 ? "" : "s"} (${j.tipo})`; toast(`Importadas ${j.filas} filas de TikTok (${j.tipo})`);
+    } catch (e) { $("#stOut").textContent = "✕ " + e.message; toast(e.message, true); }
+    b.disabled = false;
+  };
+  $("#pbGo").onclick = async () => {
+    const items = $("#pbText").value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const [t, p, d] = l.split("|").map((x) => x.trim()); return { video_name: t, platform: p || "tiktok", published_at: d ? new Date(d.replace(" ", "T")).toISOString() : new Date().toISOString() }; }).filter((x) => x.video_name);
+    if (!items.length) return toast("Escribe al menos una línea.", true);
+    if (items.some((x) => x.published_at === "Invalid Date")) return toast("Revisa las fechas (AAAA-MM-DD HH:MM).", true);
+    const b = $("#pbGo"); b.disabled = true; $("#pbOut").textContent = "Guardando…";
+    try { const r = await api("/api/publicaciones", { items }); $("#pbOut").textContent = `✓ ${r.registradas} anotada${r.registradas === 1 ? "" : "s"}${r.fallos.length ? "; fallaron " + r.fallos.length : ""}`; if (!r.fallos.length) $("#pbText").value = ""; }
+    catch (e) { $("#pbOut").textContent = "✕ " + e.message; }
+    b.disabled = false;
+  };
+}
+
 // ===================== Reel con subtítulos (producto 1) =====================
 async function renderReel() {
   const v = $("#v-reel");
@@ -3755,9 +3899,7 @@ async function renderReel() {
         <div id="rExisting"></div></section>
       <section class="card2" id="rOutBox" hidden><div class="wz-card-h"><span class="num2">2</span><h3>Subtitulando</h3></div>
         <div class="progress"><div id="rBar2"></div></div><div class="row" style="margin:8px 0 0"><b id="rSt2"></b><span class="hint" id="rTm2"></span></div><div id="rRes"></div></section>
-    </div>
-    <section class="card2 tk-box" id="tkBox"><p class="hint">Cargando TikTok…</p></section>`;
-  renderTikTok($("#tkBox"));
+    </div>`;
   const sel = $("#rClient");
   if (!state.clients.length) { v.querySelector(".reel-flow").innerHTML = '<section class="card2"><p class="hint">Primero crea un cliente: ahí se guardan los videos que traigas. <button class="linkbtn" data-go="clientes">Ir a Clientes</button></p></section>'; return; }
   for (const c of state.clients) sel.add(new Option(c, c));
@@ -3820,7 +3962,7 @@ async function renderTikTok(box) {
   let s;
   try { s = await api("/api/tiktok/status"); } catch (e) { box.innerHTML = `<p class="hint"></p>`; $("p", box).textContent = e.message; return; }
   if (!box.isConnected) return;
-  const head = `<div class="wz-card-h"><span class="num2">3</span><h3>Publicar en TikTok</h3><span class="hint">Los reels llegan como borrador a la bandeja de tu app de TikTok: ahí eliges portada y texto, y publicas.</span></div>`;
+  const head = `<div class="wz-card-h"><h3>Cuenta y envíos a TikTok</h3><span class="hint">Los reels llegan como borrador a la bandeja de tu app de TikTok: ahí eliges portada y texto, y publicas.</span></div>`;
 
   if (!s.configured || renderTikTok.edit) {
     box.innerHTML = head + `
@@ -3909,7 +4051,7 @@ async function drawTkQueue(el) {
 async function tiktokDialog(v) {
   let s;
   try { s = await api("/api/tiktok/status"); } catch (e) { return toast(e.message, true); }
-  if (!s.linked) { closeModal(); go("reel"); setTimeout(() => $("#tkBox")?.scrollIntoView({ behavior: "smooth" }), 300); return toast("Primero vincula tu cuenta de TikTok", true); }
+  if (!s.linked) { closeModal(); go("tiktok"); return toast("Primero vincula tu cuenta de TikTok", true); }
   const pad = (n) => String(n).padStart(2, "0");
   const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const def = new Date(Date.now() + 3600000); def.setMinutes(0, 0, 0);
@@ -3939,7 +4081,7 @@ async function tiktokDialog(v) {
     try {
       await api("/api/tiktok/schedule", { video: v.path, name: v.name, client: v.client, at: when });
       dlg.close();
-      toast(later ? `Programado para el ${tkDate(when)}` : "Subiendo a TikTok… lo verás en Reels → Publicar en TikTok");
+      toast(later ? `Programado para el ${tkDate(when)}` : "Subiendo a TikTok… lo verás en Publicar → TikTok");
       drawTkQueue($("#tkQueue"));
     } catch (e) { toast(e.message, true); b.disabled = false; sync(); }
   };

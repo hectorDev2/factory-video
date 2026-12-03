@@ -29,7 +29,7 @@ const POLL_MAX = 120; // ~10 min esperando a que TikTok procese el video
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const httpError = (msg, status = 400) => Object.assign(new Error(msg), { status });
 
-export function createTikTok({ dir, outputDir, redirectUri }) {
+export function createTikTok({ dir, outputDir, redirectUri, onDone }) {
   const appFile = path.join(dir, "tiktok.json");
   const queueFile = path.join(dir, "tiktok-queue.json");
   const pending = new Map(); // state → { verifier, at }  (inicios de sesión en curso)
@@ -258,7 +258,9 @@ export function createTikTok({ dir, outputDir, redirectUri }) {
       const s = await api("/post/publish/status/fetch/", { publish_id: init.publish_id });
       // En Direct Post se espera a PUBLISH_COMPLETE; SEND_TO_USER_INBOX solo aplica al modo bandeja.
       if (s.status === "PUBLISH_COMPLETE" || (!direct && s.status === "SEND_TO_USER_INBOX")) {
-        return patchItem(item.id, { status: s.status === "PUBLISH_COMPLETE" ? "publicado" : "en tu bandeja", doneAt: Date.now(), postId: s.publicaly_available_post_id?.[0] ?? null });
+        const estado = s.status === "PUBLISH_COMPLETE" ? "publicado" : "en tu bandeja";
+        try { onDone?.({ name: item.name, video: item.video, client: item.client, status: estado, at: Date.now() }); } catch {}
+        return patchItem(item.id, { status: estado, doneAt: Date.now(), postId: s.publicaly_available_post_id?.[0] ?? null });
       }
       if (s.status === "FAILED") throw new Error(`TikTok no pudo procesar el video: ${s.fail_reason || "motivo desconocido"}`);
     }

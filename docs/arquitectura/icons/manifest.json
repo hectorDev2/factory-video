@@ -1,0 +1,110 @@
+{
+  "nodejs": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/nodejs.svg",
+    "file": "nodejs.svg",
+    "bytes": 2491
+  },
+  "claude": {
+    "source": "devicon",
+    "url": "https://raw.githubusercontent.com/devicons/devicon/master/icons/claude/claude-original.svg",
+    "file": "claude.svg",
+    "bytes": 1835
+  },
+  "openai": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/openai.svg",
+    "file": "openai.svg",
+    "bytes": 2430,
+    "dark_file": "openai_dark.svg",
+    "dark_url": "https://svgl.app/library/openai_dark.svg"
+  },
+  "ffmpeg": {
+    "source": "gilbarbara",
+    "url": "https://cdn.jsdelivr.net/gh/gilbarbara/logos/logos/ffmpeg-icon.svg",
+    "file": "ffmpeg.svg",
+    "bytes": 4132
+  },
+  "python": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/python.svg",
+    "file": "python.svg",
+    "bytes": 1126
+  },
+  "gdrive": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/drive.svg",
+    "file": "gdrive.svg",
+    "bytes": 1372
+  },
+  "tiktok": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/tiktok-icon-light.svg",
+    "file": "tiktok.svg",
+    "bytes": 1847,
+    "dark_file": "tiktok_dark.svg",
+    "dark_url": "https://svgl.app/library/tiktok-icon-dark.svg"
+  },
+  "hf": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/hugging_face.svg",
+    "file": "hf.svg",
+    "bytes": 13499
+  },
+  "github": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/github_light.svg",
+    "file": "github.svg",
+    "bytes": 997,
+    "dark_file": "github_dark.svg",
+    "dark_url": "https://svgl.app/library/github_dark.svg"
+  },
+  "user": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/user.svg",
+    "file": "user.svg",
+    "bytes": 371
+  },
+  "voice": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/mic.svg",
+    "file": "voice.svg",
+    "bytes": 397
+  },
+  "music": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/music.svg",
+    "file": "music.svg",
+    "bytes": 423
+  },
+  "lyrics": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/file-text.svg",
+    "file": "lyrics.svg",
+    "bytes": 521
+  },
+  "browser": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/globe.svg",
+    "file": "browser.svg",
+    "bytes": 404
+  },
+  "hf_clap": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/clapperboard.svg",
+    "file": "hf_clap.svg",
+    "bytes": 509
+  },
+  "demucs": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/audio-lines.svg",
+    "file": "demucs.svg",
+    "bytes": 428
+  },
+  "vozicon": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/audio-waveform.svg",
+    "file": "vozicon.svg",
+    "bytes": 408
+  }
+}

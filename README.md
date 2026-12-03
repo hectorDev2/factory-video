@@ -491,6 +491,17 @@ flowchart TD
 
 ## Arquitectura
 
+Vista general de la fábrica: tú pides desde la interfaz, Claude dirige, Codex construye, y el render, el audio y las salidas pasan por las herramientas locales.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/arquitectura/fabrica-dark.png">
+  <img src="docs/arquitectura/fabrica.png" alt="Diagrama de la fábrica de video: en tu equipo la interfaz Video Factory pide el guion a Claude, que dirige, y Codex construye; HyperFrames renderiza con la voz, ffmpeg monta y Whisper subtitula con la voz aislada por Demucs y la letra oficial de LRCLIB; el resultado se exporta a Google Drive y TikTok" width="100%">
+</picture>
+
+<sub>Generado con la skill [stack-diagram](https://github.com/caru-ini/stack-diagram) (MIT). La fuente editable está en [`docs/arquitectura/fabrica.html`](docs/arquitectura/fabrica.html) (ábrela en el navegador; funciona sin internet).</sub>
+
+El detalle de cada flujo, módulo por módulo:
+
 ```mermaid
 flowchart LR
   UI["🖥️ Navegador<br/>ui/index.html<br/>una sola página"] <-->|"JSON"| API["⚙️ Servidor local<br/>factory.mjs<br/>puerto 4600"]
@@ -531,6 +542,10 @@ stateDiagram-v2
 ```
 
 La interfaz solo muestra como «en proceso» lo que **de verdad está vivo** o quedó a medias: si el proceso murió se marca como fallido, y lo fallido se oculta solo cuando ya existe el video o hay una ejecución más nueva.
+
+### Fichas de video en InsForge
+
+Cada video terminado sube su **ficha** (nombre, tipo, cliente, canción y artista, estilo, duración, control de calidad, licencia de la voz) a la tabla privada `videos` de un proyecto [InsForge](https://insforge.dev). **No se suben** los MP4, ni el guion, ni la letra, ni claves. Se vincula una vez con `npx @insforge/cli login` y `npx @insforge/cli link --project-id <id>`; se enciende o apaga en *Ajustes → Fichas en InsForge*, que también sube las de los videos que ya existían. También se guardan, en tablas privadas del mismo proyecto: los **trabajos** (resumen, sin guiones ni letras), el **uso de IA**, el **catálogo de música** (sin audio), las **publicaciones** (qué subiste, dónde y cuándo) y las **estadísticas de TikTok** (resumen diario y por video; se importan en *Publicar → TikTok*). La carpeta `.insforge/` (con la clave del proyecto) está en `.gitignore`, y el esquema de la tabla está en `migrations/`.
 
 ### Qué hace cada archivo
 
@@ -581,14 +596,17 @@ En los trabajos pesados (**Video con IA** y **Película por guion**) Claude es e
 
 ```mermaid
 flowchart LR
-  A[Brief y material] --> B["🧠 Claude<br/>escribe DIRECCION.md<br/>(8–12 decisiones)"]
+  A[Brief y material] --> B["🧠 Claude<br/>escribe el plan de rodaje<br/>DIRECCION.md: escenas con tiempos,<br/>cámara y transición"]
   B --> C["🔨 Codex<br/>construye con HyperFrames<br/>y renderiza"]
-  C --> D["🧠 Claude<br/>revisa 6 fotogramas"]
+  C --> D["🧠 Claude<br/>revisa un fotograma por escena<br/>contra el plan (nota 0–10)"]
   D -->|todo bien| E[Video final]
   D -->|problemas graves| F["🔨 Codex<br/>una ronda de corrección"]
   F --> G[Re-render] --> E
 ```
 
+- **La dirección es un plan de rodaje, no una lista de gustos:** idea y arco emocional, mirada (paleta con hex, tipografía, textura, luz), el gancho del primer segundo, escena por escena con sus segundos, cámara y transición, ritmo, cierre y lo que NO hay que hacer. Se guarda en `DIRECCION.md` (lo lee el obrero) y `direccion.json` (lo usa la revisión).
+- **La revisión compara contra ese plan:** mira el primer fotograma, uno por escena y el último, y puntúa gancho, que cada escena sea lo pedido, legibilidad, continuidad, ritmo y cierre. Si hay problemas graves, Codex los corrige en una ronda.
+- Los mismos principios de dirección (gancho, una idea por escena, curva de energía, cierre) se aplican al plan visual de los videoclips con fondo animado.
 - Si Claude no puede dirigir o revisar, el obrero sigue solo; el video sale igual.
 - Se elige en *Ajustes → Obrero* (`codex` por defecto si está conectado, o `claude` para hacerlo todo con Claude).
 - *Ajustes → «Usar una cuenta de Codex propia de la fábrica»* guarda el login en `~/.factory-codex`, separado de tu Codex personal (`CODEX_HOME=~/.factory-codex codex login`).

@@ -28,6 +28,9 @@ import { filmStyles, filmStatus } from "./film.mjs";
 import { songScript } from "./song.mjs";
 import { findOfficial } from "./lyricsource.mjs";
 import { createTikTok } from "./tiktok.mjs";
+import { resumen as budgetSummary, DEFAULT_LIMITS } from "./presupuesto.mjs";
+import { vozConfig, vozEstado, vozSintetiza, urlSegura } from "./voz-tts.mjs";
+import { syncStatus, syncAll, syncTodo, registrarPublicacion, importarTikTok } from "./insforge-sync.mjs";
 import { findBin, hasBin, NPX, NPX_ARGS } from "./bin.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -139,7 +142,7 @@ function ui() {
   process.once("SIGTERM", shutdown);
   // La URL de redirección tiene que coincidir EXACTA con la registrada en TikTok for Developers (Login Kit → Desktop).
   const motion = createMotion({ root: ROOT, output: OUTPUT });
-  const tiktok = createTikTok({ dir: path.join(ROOT, "social"), outputDir: OUTPUT, redirectUri: `http://localhost:${port}/api/tiktok/callback/` });
+  const tiktok = createTikTok({ dir: path.join(ROOT, "social"), outputDir: OUTPUT, redirectUri: `http://localhost:${port}/api/tiktok/callback/`, onDone: (it) => registrarPublicacion({ video_name: it.name, video_path: it.video, platform: "tiktok", published_at: it.at, source: "app", notes: it.status === "publicado" ? "Publicado desde la app" : "Enviado como borrador a la bandeja de TikTok" }) });
   const tiktokCallback = async (req, res, q) => {
     let ok = true, msg;
     try { const u = await tiktok.callback(q); msg = `Cuenta vinculada${u?.name ? `: ${u.name}` : ""}.`; }
@@ -720,8 +723,56 @@ function ui() {
       if (b.codexAccount === "factory") patch.codexHome = FACTORY_CODEX_HOME; else if (b.codexAccount === "default") patch.codexHome = "";
       if (typeof b.geminiKey === "string") patch.geminiKey = b.geminiKey.trim().slice(0, 200);
       if (typeof b.junieKey === "string") patch.junieKey = b.junieKey.trim().slice(0, 300);
+      if (b.limites && typeof b.limites === "object") {
+        const cur = loadConfig().limites ?? {}, next = { ...cur };
+        for (const k of Object.keys(DEFAULT_LIMITS)) if (b.limites[k] !== undefined) { const n = Number(b.limites[k]); if (Number.isFinite(n) && n >= 0) next[k] = Math.min(100000, Math.round(n * 100) / 100); }
+        patch.limites = next;
+      }
       saveConfig(patch);
-      json(res, { ok: true, ai: aiStatus() });
+      json(res, { ok: true, ai: aiStatus(), budget: budgetSummary() });
+    },
+    "GET /api/budget": (req, res) => json(res, budgetSummary()),
+    // ----- Fichas de video en InsForge -----
+    "GET /api/sync/status": (req, res) => json(res, syncStatus()),
+    "POST /api/sync/config": async (req, res) => { const b = await body(req); const cur = loadConfig().sync ?? {}; saveConfig({ sync: { ...cur, enabled: b.enabled !== false } }); json(res, syncStatus()); },
+    // Publicaciones: lo que subiste, dónde y cuándo (para unirlo con las estadísticas).
+    "POST /api/publicaciones": async (req, res) => {
+      const b = await body(req), st = syncStatus();
+      if (!st.active) return json(res, { error: "InsForge no está activo (Ajustes → Fichas en InsForge)." }, 400);
+      const lista = Array.isArray(b.items) ? b.items : [b];
+      let ok = 0; const fallos = [];
+      for (const it of lista.slice(0, 200)) {
+        const hashtags = (Array.isArray(it.hashtags) ? it.hashtags : String(it.hashtags ?? "").split(/[\s,]+/)).filter(Boolean).map((h) => "#" + String(h).replace(/^#+/, ""));
+        const r = await registrarPublicacion({ video_name: it.video_name ?? it.name, platform: it.platform, published_at: it.published_at, url: it.url, caption: it.caption, hashtags, source: "manual", notes: it.notes });
+        r.ok ? ok++ : fallos.push(`${it.video_name ?? it.name}: ${r.error}`);
+      }
+      json(res, { ok: !fallos.length, registradas: ok, fallos });
+    },
+    // Estadísticas de TikTok Studio (.xlsx, .csv o .zip): diarias (Overview) o por video (Content).
+    "POST /api/tiktok/stats/import": async (req, res, q) => {
+      if (!syncStatus().active) return json(res, { error: "InsForge no está activo (Ajustes → Fichas en InsForge)." }, 400);
+      try { const r = await importarTikTok(await rawBody(req), String(q.get("file") ?? "datos.xlsx")); r.ok ? json(res, r) : json(res, { error: r.error }, 400); }
+      catch (e) { json(res, { error: e.message }, 400); }
+    },
+    "POST /api/sync/run": async (req, res) => { const st = syncStatus(); if (!st.active) return json(res, { error: st.linked ? "La sincronización está desactivada." : "Este proyecto no está vinculado a InsForge (npx @insforge/cli link)." }, 400); const t = await syncTodo(); json(res, { total: t.videos.total, subidos: t.videos.subidos, fallos: [...t.videos.fallos, ...["musica", "uso", "trabajos"].filter((k) => !t[k].ok).map((k) => `${k}: ${t[k].error}`)], musica: t.musica.n ?? 0, trabajos: t.trabajos.n ?? 0, uso: t.uso.n ?? 0 }); },
+    // ----- Voz: edge-tts (Microsoft, en línea) o VoiceStudio (local) -----
+    "GET /api/voz/status": async (req, res) => { const c = vozConfig(); json(res, { config: { ...c, apiKey: "", keySet: !!c.apiKey }, estado: c.proveedor !== "edge" ? await vozEstado(c) : null }); },
+    "POST /api/voz/config": async (req, res) => {
+      const b = await body(req), cur = vozConfig(), next = { ...cur };
+      if (["edge", "voicestudio", "supertonic"].includes(b.proveedor)) next.proveedor = b.proveedor;
+      if (typeof b.url === "string") { const u = b.url.trim().replace(/\/+$/, ""); if (!urlSegura(u)) return json(res, { error: "La dirección debe ser local (http://127.0.0.1:3900) o https://…" }, 400); next.url = u; }
+      if (typeof b.voz === "string") next.voz = b.voz.trim().slice(0, 120);
+      if (typeof b.idioma === "string") next.idioma = b.idioma.trim().slice(0, 12) || "es";
+      if (typeof b.apiKey === "string") next.apiKey = b.apiKey.trim().slice(0, 200);
+      saveConfig({ voz: next });
+      json(res, { ok: true, config: { ...next, apiKey: "", keySet: !!next.apiKey }, estado: next.proveedor !== "edge" ? await vozEstado(next) : null });
+    },
+    "POST /api/voz/test": async (req, res) => {
+      const b = await body(req), cfg = vozConfig(), t0 = Date.now();
+      try {
+        const r = await vozSintetiza(String(b.texto || "Dicen que, bajo las aguas de una laguna en Puno, duerme un tesoro inca.").slice(0, 400), { cfg, voz: b.voz });
+        json(res, { ok: true, ms: Date.now() - t0, audio: r.audio.toString("base64"), palabras: r.palabras.length, oraciones: r.oraciones.length, aviso: r.aviso ?? null });
+      } catch (e) { json(res, { error: e.message }, 502); }
     },
     "POST /api/ai/test": async (req, res) => {
       const { spec } = await body(req);
@@ -858,7 +909,7 @@ function ui() {
       const client = safeName(b.client ?? "");
       const style = filmStyles(ROOT).find((x) => x.slug === b.style);
       if (!style) return json(res, { error: "elige un estilo de la lista" }, 400);
-      const script = String(b.script ?? "").trim().slice(0, 6000);
+      const script = String(b.script ?? "").trim().slice(0, 9000);
       if (script.length < 30) return json(res, { error: "escribe el guion (al menos un par de frases)" }, 400);
       const st = filmStatus(ROOT);
       if (!st.ready) return json(res, { error: st.hint }, 400);
@@ -867,7 +918,7 @@ function ui() {
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "film", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, style: style.slug, styleName: style.name, script, language: b.language === "en" ? "en" : "es", vertical: b.vertical !== false,
-               seconds: Math.min(120, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, voice: b.song || b.mute ? false : b.voice !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
+               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, voice: b.song || b.mute ? false : b.voice !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
       };
       startRun(g);
       json(res, { id: g.id });
@@ -1249,7 +1300,7 @@ function listVideos() {
       path: parts.join("/"), type: meta.kind ?? (parts[0] === "film" ? "pelicula" : null), name: path.basename(file, ".mp4"), kind: ia ? "ia" : "plantilla",
       client: meta.client ?? (ia ? parts[1] : null), network: platform ? `${platform.network} ${platform.label}` : null, format: meta.format ?? null,
       track: meta.track ?? null, start: meta.start ?? null, brand: meta.brand ?? null, cta: meta.cta ?? null, model: meta.model ?? null,
-      drive: sent[parts.join("/")] ?? null, experimental: !!meta.experimental, project, createdAt: meta.createdAt ?? st.mtimeMs, mtime: st.mtimeMs, size: st.size, ...info,
+      drive: sent[parts.join("/")] ?? null, qa: meta.qa ?? null, experimental: !!meta.experimental, project, createdAt: meta.createdAt ?? st.mtimeMs, mtime: st.mtimeMs, size: st.size, ...info,
     };
   }).sort((a, b) => (a.kind === "ia" ? 0 : 1) - (b.kind === "ia" ? 0 : 1) || b.mtime - a.mtime);
 }
