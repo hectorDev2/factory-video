@@ -7,6 +7,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { NPX, NPX_ARGS } from "./bin.mjs";
+import { checkComposition } from "./hfcheck.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -174,12 +175,7 @@ export async function generate({ root, req, update }) {
   // 6 · Comprobación y render
   async function finish(claude) {
   step("Comprobando la composición", 80);
-  const check = spawnSync(NPX, [...NPX_ARGS, ...HF, "check", "--json"], { cwd: project, encoding: "utf8", maxBuffer: 1 << 26 });
-  try {
-    const report = JSON.parse(check.stdout.slice(check.stdout.indexOf("{")));
-    const errors = Object.values(report).flatMap((v) => v?.findings ?? []).filter((f) => f.severity === "error");
-    if (errors.length) throw new Error(`La composición tiene ${errors.length} error(es): ${errors.slice(0, 2).map((e) => e.message).join(" · ")}`);
-  } catch (e) { if (e.message.startsWith("La composición")) throw e; }
+  await checkComposition({ project, HF, update, fix: (p) => runAgent(p, project, update, { model: roles.worker }) });
 
   step("Renderizando", 82);
   fs.mkdirSync(path.dirname(output), { recursive: true });
@@ -300,6 +296,17 @@ function runAgent(prompt, cwd, update, { resume, model } = {}) {
   return runClaude(prompt, cwd, update, { resume, model: spec.provider === "claude" ? spec.model || "sonnet" : "sonnet" });
 }
 
+// Ahorro de tokens: en cada paso Codex reenvía toda la conversación (guías + todo lo que ya hizo), así que lo caro son
+// los PASOS y lo que cada comando imprime. Esto va delante de cada encargo a Codex.
+const CODEX_THRIFT = [
+  "MODO AHORRO (obligatorio; cada paso reenvía toda la conversación y gasta el plan de la persona):",
+  "- Pocos pasos y grandes: agrupa varios cambios en un solo comando o en un solo parche; no hagas una edición por paso.",
+  "- Lee cada guía o archivo una sola vez y solo lo que necesitas (sed -n con rango, rg con patrón); no vuelvas a imprimir archivos que ya leíste.",
+  "- Salida corta: añade | tail -n 15 a renders, instalaciones y ffmpeg; usa -loglevel error y modos silenciosos; nunca vuelques JSON, logs o código largos.",
+  "- No uses engram ni otras memorias, ni busques en internet salvo que sea imprescindible.",
+  "- Comprueba con pocos fotogramas clave (una hoja de contacto o tira), no con muchos renders sueltos; renderiza el video completo una vez al final.",
+].join("\n");
+
 // Codex (ChatGPT) como agente: escribe en la carpeta del proyecto y puede usar internet (hyperframes carga sus librerías).
 // Sin tu configuración personal (servidores MCP, instrucciones propias) y sin guardar la sesión.
 function runCodex0(prompt, cwd, update, { model, addDirs, env, effort, timeoutMs, pctStep, pctCap } = {}) {
@@ -312,7 +319,7 @@ function runCodex0(prompt, cwd, update, { model, addDirs, env, effort, timeoutMs
     let buf = "", turns = 0, stderr = "", lastText = "", done = false, failed = null, usage = null;
     const activity = [];
     const push = (line) => { activity.push(line); if (activity.length > 12) activity.shift(); update({ activity: [...activity] }); };
-    child.stdin.write(prompt); child.stdin.end();
+    child.stdin.write(CODEX_THRIFT + "\n\n" + prompt); child.stdin.end();
     child.stdout.on("data", (d) => {
       buf += d;
       let nl;
@@ -413,7 +420,8 @@ function conPresupuesto(provider, inner) {
     const t0 = Date.now();
     return inner(prompt, cwd, update, opts).then((r) => {
       const tokens = r?.usage ? (Number(r.usage.input_tokens) || 0) + (Number(r.usage.output_tokens) || 0) : null;
-      apunta({ provider, tipo: "larga", job, model: String(opts.model ?? ""), ms: Date.now() - t0, usd: r?.costUsd ?? null, tokens, ok: !!r?.ok });
+      // cached = parte de la entrada que se reenvía (más barata); pasos = comandos que ejecutó: lo que más hace crecer el gasto.
+      apunta({ provider, tipo: "larga", job, model: String(opts.model ?? ""), ms: Date.now() - t0, usd: r?.costUsd ?? null, tokens, cached: Number(r?.usage?.cached_input_tokens) || null, out: Number(r?.usage?.output_tokens) || null, pasos: r?.turns ?? null, ok: !!r?.ok });
       return r;
     });
   };
@@ -753,16 +761,25 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
   }
   Object.assign(state, { status: "trabajando", pid: process.pid, startedAt: Date.now() }); flush();
   try {
-    const job = state.kind === "clip" ? (a) => Promise.all([import("./clip.mjs"), import("./lyrics.mjs")]).then(([c, l]) => c.makeClip({ ...a, deps: { HF, PLATFORMS, run, makeLyrics: l.makeLyrics, runClaude, runCodex } })) : state.kind === "film" ? (a) => import("./film.mjs").then((m) => m.makeFilm({ ...a, deps: { runClaude, runCodex } })) : state.kind === "rerender" ? rerender : state.kind === "lyrics" ? (a) => import("./lyrics.mjs").then((m) => m.makeLyrics({ ...a, deps: { HF, PLATFORMS, run } })) : generate;
-    const { output, project } = await job({ root, req: state.req, update });
+    const job = state.kind === "clip" ? (a) => Promise.all([import("./clip.mjs"), import("./lyrics.mjs")]).then(([c, l]) => c.makeClip({ ...a, deps: { HF, PLATFORMS, run, makeLyrics: l.makeLyrics, runClaude, runCodex } })) : state.kind === "film" ? (a) => import("./film.mjs").then((m) => m.makeFilm({ ...a, deps: { runClaude, runCodex } })) : state.kind === "motion" ? (a) => import("./motion-ai.mjs").then((m) => m.makeMotionAI({ ...a, deps: { runClaude, runCodex } })) : state.kind === "rerender" ? rerender : state.kind === "lyrics" ? (a) => import("./lyrics.mjs").then((m) => m.makeLyrics({ ...a, deps: { HF, PLATFORMS, run } })) : generate;
+    const { output, project, caption } = await job({ root, req: state.req, update });
+    if (caption) state.caption = caption;
+    // Máster de entrega (rango de color TV + BT.709, yuv420p, faststart): si el archivo ya cumple no se toca.
+    try {
+      const { conformDelivery } = await import("./deliver.mjs");
+      update({ phase: "Preparando el máster de entrega" });
+      const d = conformDelivery(output);
+      if (d.changed) update({ activity: [`🎚 Máster de entrega corregido: ${d.fixed.join(" · ")}`] });
+      if (d.issues.length) update({ activity: [`⚠ Máster de entrega: ${d.issues.join(" · ")}`] });
+    } catch (e) { update({ activity: [`⚠ Máster de entrega omitido: ${String(e.message).slice(0, 80)}`] }); }
     Object.assign(state, { status: "listo", outputs: [path.relative(path.join(root, "output"), output)], project: path.relative(root, project), finishedAt: Date.now() });
     if (state.kind === "film") {
       const r = state.req;
-      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, kind: "pelicula", style: r.style, styleName: r.styleName, language: r.language, model: r.model, ...(r.voice && !r.mute && !r.song ? { vozProveedor: vozConfig().proveedor, noComercial: vozConfig().proveedor === "voicestudio" } : {}), project: path.relative(root, project), createdAt: Date.now() }, null, 1));
+      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, kind: "pelicula", ...(caption ? { caption } : {}), style: r.style, styleName: r.styleName, language: r.language, model: r.model, ...(r.voice && !r.mute && !r.song ? { vozProveedor: vozConfig().proveedor, noComercial: vozConfig().proveedor === "voicestudio" } : {}), project: path.relative(root, project), createdAt: Date.now() }, null, 1));
     } else if (state.kind === "lyrics" || state.kind === "clip") {
       const r = state.req;
       fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, format: r.format, kind: state.kind === "clip" ? "videoclip" : "letra", fidelity: state.fidelity ?? null, officialLyrics: !!state.officialLyrics, track: r.music ? { id: r.music.id, artist: r.music.artist, title: r.music.title } : { title: r.title ?? r.name, ...(r.artist ? { artist: r.artist } : {}) }, ...(r.music ? { start: r.music.from } : {}), duration: r.duration, project: path.relative(root, project), createdAt: Date.now() }, null, 1));
-    } else if (state.kind !== "rerender") {
+    } else if (state.kind !== "rerender" && state.kind !== "motion") {
       // Datos junto al MP4: con qué canción, qué fragmento y para qué red se hizo (la galería los usa).
       const r = state.req;
       fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({
@@ -786,13 +803,37 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
       const { syncVideo } = await import("./insforge-sync.mjs");
       const rel = path.relative(path.join(root, "output"), output).split(path.sep).join("/");
       const sy = await Promise.race([syncVideo(rel), new Promise((ok) => setTimeout(() => ok({ ok: false, error: "tiempo agotado" }), 90000))]);
+      // Técnica medida + fotogramas (para cruzarla con el público). En segundo plano: no retrasa la entrega.
+      if (sy.ok) import("./analisis.mjs").then((a) => a.syncTecnica(rel)).catch(() => {});
       state.sync = sy.ok ? "ok" : sy.skipped ? null : sy.error;
     } catch {}
   } catch (e) {
+    if (e.approval) {
+      // No es un fallo: la historia y la dirección esperan el visto bueno de la persona.
+      let review = ""; try { review = fs.readFileSync(path.join(root, e.project, "DIRECCION.md"), "utf8"); } catch {}
+      Object.assign(state, { status: "por aprobar", phase: "Esperando tu aprobación", pct: 15, review, project: e.project, finishedAt: Date.now() });
+    } else {
     Object.assign(state, { status: "falló", error: e.message, finishedAt: Date.now(), project: e.project ?? state.project, claudeSession: e.session ?? state.claudeSession, limit: e.limit ?? null });
+    // Límite de Codex en una película: se apunta cuándo reintentar y la app la retoma sola (factory.mjs, aunque el Mac se haya dormido).
+    if (state.kind === "film" && e.limit && /chatgpt|codex/i.test(e.message)) { const at = retryTime(e.limit); if (at) state.retryAt = at; }
+    }
   }
   flush();
   // Resumen del trabajo y uso de IA en InsForge (si está vinculado). Nunca hace fallar nada.
   try { const { syncRun } = await import("./insforge-sync.mjs"); await Promise.race([syncRun(state), new Promise((ok) => setTimeout(ok, 90000))]); } catch {}
   try { if (Number(fs.readFileSync(lock, "utf8")) === process.pid) fs.rmSync(lock); } catch {}
 }
+
+// «try again at 2:30 PM», «resets 3pm», «in 2 hours»… → ms del próximo instante así (más 2 min de margen).
+export function retryTime(txt, now = new Date()) {
+  const t = String(txt ?? "");
+  const rel = t.match(/in\s+(\d+)\s*(hours?|hrs?|h|minutes?|mins?|m)\b/i);
+  if (rel) return now.getTime() + Number(rel[1]) * (/^h/i.test(rel[2]) ? 3600e3 : 60e3) + 120e3;
+  const m = t.match(/(\d{1,2})(?::(\d{2}))?\s*([ap]\.?m\.?)/i);
+  if (!m) return null;
+  let h = Number(m[1]) % 12; if (/p/i.test(m[3])) h += 12;
+  const d = new Date(now); d.setHours(h, Number(m[2] ?? 0), 0, 0);
+  if (d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1);
+  return d.getTime() + 120e3;
+}
+
