@@ -346,7 +346,7 @@ La duración sigue el tempo (más rápida cuanta más energía, nunca más de un
 
 ## 🎵 Música
 
-Menú **Música**. Tres maneras de tener una canción, y todas terminan en la misma biblioteca.
+Menú **Música**. Cuatro maneras de tener una canción, y todas terminan en la misma biblioteca.
 
 ```mermaid
 flowchart LR
@@ -354,9 +354,11 @@ flowchart LR
     D["⬇️ Descargar<br/>(solo experimental)"]
     P["🎛️ Generar por parámetros<br/>estilo, tempo, tonalidad, semilla"]
     I["✨ Componer con Claude<br/>a medida del cliente"]
+    E["🎤 Eleven Music<br/>cantada o instrumental"]
   end
   D --> L[("Biblioteca<br/>music/")]
   P --> L
+  E --> L
   I --> L
   L --> U["Usar en un video<br/>fragmento sobre los beats"]
   U --> V["Video con música e imágenes"]
@@ -366,6 +368,7 @@ flowchart LR
 |---|---|---|
 | Descargada (spotDL / yt-dlp) | ⚠️ ninguna: solo para probar | detectados |
 | Generada por parámetros o con Claude | ✅ propia, sin derechos de terceros | **exactos** (se conocen) |
+| Creada con Eleven Music | la de tu plan de ElevenLabs (queda anotada en la canción) | detectados |
 | Subida en la carpeta `audio/` de un cliente | la que tú anotes | detectados |
 
 **Generar por parámetros.** Seis estilos (reggaetón, house, trap, lo-fi, chiptune, pop), con tempo, tonalidad, escala, duración y **semilla** (la misma semilla da siempre la misma canción). Tiene intro, subida, drop, pausa, segundo drop y cierre. Por terminal:
@@ -376,6 +379,8 @@ node synth.mjs --style house --bpm 124 --key A --scale minor --seed 7 --dur 45 -
 ```
 
 **Componer con Claude.** Eliges el cliente (y, si quieres, qué debe transmitir). Claude lee su web importada, titulares, colores, productos y la red social, y decide estilo, tempo, tonalidad, progresión, groove, timbres y efectos. Es una llamada corta (~15 s) con respuesta validada. El «porqué» queda guardado: un pollo a la brasa salió en dembow a ~98 BPM; un spa de lujo, en lo-fi suave con campanas. Por terminal: `node compose-ai.mjs pedido.json`.
+
+**Cantada o instrumental (Eleven Music).** Describes cómo debe sonar y eliges: sin voz, con letra de la IA o con tu letra. Usa tu cuenta de ElevenLabs (plan de pago) y gasta créditos. La licencia depende del plan: Starter, Creator y Pro son solo para uso individual; las empresas necesitan Scale, Business o Enterprise. Revisa [las condiciones](https://elevenlabs.io/music-terms) antes de publicar para un cliente.
 
 **Buscador único.** Escribe en el buscador de Música: encuentra lo que ya tienes (con «Usar en un video») y, si no está, «Buscar en internet».
 
@@ -401,6 +406,18 @@ Menú **Videoclip**. Una canción de tu biblioteca + un fragmento = un video ver
 4. **Motor:** *Fondo animado* (rápido, determinista) o **Lemo-Opuscar**, que diseña escenarios sin texto en pantalla y los convierte en videoclip (necesita Claude).
 
 Sincronía: tiempos por palabra con faster-whisper (venv de Lemo-Opuscar) y anclas de Parakeet; hay un desfase manual si hace falta afinar.
+
+## 🎙 Clonar voz
+
+En **Crear → Clonar voz**, con tu cuenta de ElevenLabs (la clonación depende de tu plan):
+
+1. **La voz:** conecta tu clave de API y elige una voz de tu cuenta, o clona una nueva con 1 o 2 minutos de grabación. Clona solo tu voz o la de quien te dio permiso.
+2. **Lo que dice:** escribe el texto o tráelo de una canción o de un video (letra oficial si existe; si no, transcripción). La voz recita la letra, no la canta.
+3. **El video:** elige uno de tu Biblioteca. Si tiene música, puedes conservarla: baja sola mientras habla la voz. Se guarda como un video nuevo.
+
+A ElevenLabs solo se envían las grabaciones de la voz y el texto. La clave queda en `ai-config.json` y los audios en `voces/`, ambos fuera de git.
+
+---
 
 ## 📥 Descargas y recorte
 
@@ -585,6 +602,8 @@ Cada video terminado sube su **ficha** (nombre, tipo, cliente, canción y artist
 | `generate.mjs` | Video con IA: corta la música, plan de cortes, transiciones, brief, Claude, render |
 | `lyrics.mjs` | Reels y subtítulos: transcripción, traducción, modo dinámico, escena y render |
 | `clip.mjs` | Videoclip con letra: plan visual por mood, fondo animado (`clip/fondo.html`) y motor Lemo |
+| `clonar-voz.mjs` | Clonar voces con ElevenLabs, locutar un texto o letra y ponérselo a un video |
+| `musica-eleven.mjs` | Canciones originales con Eleven Music (instrumentales, con letra de la IA o con la tuya) |
 | `lyricsource.mjs` | Letra oficial (LRCLIB), localizar la letra pegada y alinearla con las palabras oídas |
 | `fwords.py` | Tiempos por palabra con faster-whisper |
 | `film.mjs` | Película por guion y escenarios de Lemo-Opuscar |
@@ -665,6 +684,7 @@ factory/
 │   └── _sfx/                      efectos de sonido elegidos
 ├── projects/<cliente>/<video>/    proyectos HyperFrames editables      (no se sube)
 ├── output/ia/<cliente>/*.mp4      videos terminados + un .json cada uno (no se sube)
+├── voces/                         audios creados con voces clonadas     (no se sube)
 ├── runs/<id>.json                 estado de cada generación            (no se sube)
 ├── templates/                     plantillas para lotes
 ├── jobs/                          archivos de lotes
@@ -725,7 +745,8 @@ Bajar música de Spotify por terminal (experimental): `node factory.mjs fetch "D
 | Video con IA | `POST /api/plan` · `POST /api/generate` · `GET /api/generate/status` · `POST /api/generate/continue` |
 | Textos y render | `GET/POST /api/project/texts` · `POST /api/render` · `GET /api/render/status` |
 | Procesos | `GET /api/runs` · `POST /api/runs/dismiss` |
-| Música | `GET /api/audio` · `/peaks` · `/beats` · `GET /api/search` · `POST /api/download` · `/fetch` · `/music/generate` · `/music/compose` · `/music/upload` · `/hook` |
+| Música | `GET /api/audio` · `/peaks` · `/beats` · `GET /api/search` · `POST /api/download` · `/fetch` · `/music/generate` · `/music/eleven` · `/music/compose` · `/music/upload` · `/hook` |
+| Clonar voz | `GET /api/voces` · `/voces/audio` · `POST /api/voces/cuenta` · `/clonar` · `/texto` · `/locutar` · `/asignar` · `/eliminar` |
 | IA | `POST /api/ai/config` · `POST /api/ai/test` |
 | Motion graphics | `GET /api/motion/catalog` · `POST /api/motion/preview` · `POST /api/motion/render` · `GET /api/motion/status` · `GET /api/motion/sheet` |
 | Película por guion | `GET /api/film/styles` · `GET /api/film/poster` · `POST /api/film` |
