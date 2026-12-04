@@ -202,6 +202,24 @@ function fechaDia(txt, anio) {
   return `${m[3] ?? anio}-${String(MESES[m[2]]).padStart(2, "0")}-${String(m[1]).padStart(2, "0")}`;
 }
 /** Clasifica y sube: «Overview» diario o «Content» por video. → { tipo, filas } */
+// A qué video de la fábrica corresponde un título de TikTok (su pie): el nombre del video cuyas palabras (≥ 4 letras)
+// aparecen más en el título, o cuyo pie escrito por la fábrica coincide. null si no hay un candidato claro.
+const PALABRAS_VACIAS = new Set(["para", "como", "pero", "cuando", "donde", "este", "esta", "todo", "with", "from", "that", "this", "audio", "mejorado", "edge"]);
+export function videoDeTitulo(title) {
+  const t = norm(title), tw = new Set(t.split(/[^a-z0-9]+/).filter((w) => w.length >= 4));
+  let best = null, bestScore = 0;
+  for (const rel of listaVideos()) {
+    const name = path.basename(rel, ".mp4");
+    let side = {}; try { side = JSON.parse(fs.readFileSync(path.join(OUTPUT, rel.replace(/\.mp4$/, ".json")), "utf8")); } catch {}
+    if ((side.caption?.options ?? []).some((o) => o.caption && t.includes(norm(o.caption).slice(0, 40)))) return name;
+    const nw = name.split("-").filter((w) => w.length >= 4 && !PALABRAS_VACIAS.has(w));
+    if (!nw.length) continue;
+    const hit = nw.filter((w) => tw.has(w)).length, score = hit / nw.length + hit * 0.01;
+    if (hit >= Math.min(2, nw.length) && score > bestScore) { best = name.replace(/-(audio-mejorado|voz-edge)$/, ""); bestScore = score; }
+  }
+  return best;
+}
+
 export async function importarTikTok(buf, nombre = "", anio = new Date().getFullYear()) {
   const t = leerTabla(buf, nombre).filter((r) => r.some((x) => x != null && x !== ""));
   if (t.length < 2) return { ok: false, error: "el archivo no tiene filas" };
@@ -220,7 +238,8 @@ export async function importarTikTok(buf, nombre = "", anio = new Date().getFull
   const c = { time: col(/post time|fecha de publicacion|published|hora|date posted|fecha/), v: col(/total views|visualizaciones totales|^views|reproducciones/), l: col(/total likes|^likes|me gusta/), cm: col(/total comments|comentarios/), s: col(/total shares|compartid/), sv: col(/total saves|favorites|guardad|favoritos/), aw: col(/average (time )?watched|average watch|tiempo medio|promedio de reproduccion/), cp: col(/watched full video|completion|vio el video completo|finalizacion|ver completo/), nf: col(/new followers|nuevos seguidores/) };
   const rows = t.slice(1).map((r) => { const d = c.time >= 0 ? new Date(String(r[c.time]).replace(/(\d{1,2})\/(\d{1,2})\/(\d{4})/, "$3-$2-$1")) : null;
     return { title: String(r[iT] ?? "").slice(0, 300), posted_at: d && !isNaN(d) ? d.toISOString() : null, views: num(r[c.v]), likes: num(r[c.l]), comments: num(r[c.cm]), shares: num(r[c.s]), saves: num(r[c.sv]), avg_watch_s: num(r[c.aw]), completion_pct: num(r[c.cp]), new_followers: num(r[c.nf]), raw: Object.fromEntries(t[0].map((h, i) => [h, r[i]]).filter(([, v]) => v != null && v !== "")) }; }).filter((r) => r.title);
-  const res = await subir("tiktok_video", [["title"], ["posted_at", "timestamptz"], ["views"], ["likes"], ["comments"], ["shares"], ["saves"], ["avg_watch_s"], ["completion_pct"], ["new_followers"], ["raw", "jsonb"]], rows, ["title", "posted_at"]);
+  for (const r of rows) r.video_name = videoDeTitulo(r.title);
+  const res = await subir("tiktok_video", [["title"], ["posted_at", "timestamptz"], ["views"], ["likes"], ["comments"], ["shares"], ["saves"], ["avg_watch_s"], ["completion_pct"], ["new_followers"], ["raw", "jsonb"], ["video_name"]], rows, ["title", "posted_at"]);
   return { ...res, tipo: "por video", filas: rows.length };
 }
 
