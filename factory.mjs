@@ -521,7 +521,7 @@ function ui() {
       const position = g.status === "en cola" ? fs.readdirSync(RUNS).filter((f) => f.endsWith(".json")).map((f) => { try { return JSON.parse(fs.readFileSync(path.join(RUNS, f), "utf8")); } catch { return {}; } }).filter((x) => ["trabajando", "en cola"].includes(x.status) && x.createdAt < g.createdAt).length : -1;
       json(res, { id: g.id, status: g.status, phase: g.phase, pct: g.pct, activity: g.activity, error: g.error, summary: g.summary, limit: g.limit,
                   canContinue: g.status === "falló" && !!g.project && !["rerender", "lyrics"].includes(g.kind), canRender: g.status === "falló" && !!g.project,
-                  outputs: g.outputs ?? [], project: g.project, experimental: g.experimental, position });
+                  outputs: g.outputs ?? [], project: g.project, experimental: g.experimental, position, review: g.status === "por aprobar" ? g.review ?? "" : undefined, retryAt: g.retryAt ?? null });
     },
     // Últimas generaciones, para volver a ellas (ver, continuar o renderizar lo que haya).
     "GET /api/runs": (req, res) => {
@@ -542,7 +542,7 @@ function ui() {
         const newer = all.some((x) => x.id !== g.id && x.req.client === g.req.client && x.req.name === g.req.name && x.createdAt > g.createdAt);
         const stalled = status === "trabajando" && g.updatedAt && Date.now() - g.updatedAt > 15 * 60000;
         return { id: g.id, kind: g.kind, status, phase: g.phase, pct: g.pct, error: error ?? g.error, limit: g.limit, createdAt: g.createdAt, name: g.req.name, finishedAt: g.finishedAt, updatedAt: g.updatedAt, startedAt: g.startedAt, pid: g.pid, alive: !!g.pid && alive(g.pid), last: (g.activity ?? []).at(-1) ?? null, cancelled: !!g.cancelled, canResume: g.kind === "film" || (g.kind === "clip" && g.req?.engine === "lemo"),
-                 client: g.req.client, format: g.req.format, outputs: g.outputs ?? [], project: g.project, experimental: g.experimental, stalled,
+                 client: g.req.client, format: g.req.format, outputs: g.outputs ?? [], project: g.project, experimental: g.experimental, stalled, retryAt: g.retryAt ?? null,
                  hidden: !!g.dismissed || (status === "falló" && (made || newer)) };
       }).filter((g) => !g.hidden).slice(0, 12);
       json(res, { runs });
@@ -563,6 +563,20 @@ function ui() {
       json(res, { ok: true });
     },
     // Continuar una película cortada (error, cancelada, límite del plan): misma carpeta y, si existe, la misma sesión de Claude.
+    // La persona aprueba la historia y la dirección (o pide cambios): se lanza la continuación en la misma carpeta.
+    "POST /api/film/approve": async (req, res) => {
+      const { id, notes } = await body(req);
+      const file = path.join(RUNS, `${safeName(id)}.json`);
+      if (!fs.existsSync(file)) notFound();
+      const old = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (old.status !== "por aprobar") return json(res, { error: "esa película no está esperando aprobación" }, 400);
+      const revise = String(notes ?? "").trim().slice(0, 2000);
+      const g = { id: `${Date.now().toString(36)}-${old.req.name}`, kind: "film", status: "en cola", phase: "En cola", pct: 15, activity: [], createdAt: Date.now(),
+        req: { ...old.req, approved: !revise, revise: revise || undefined }, continuedFrom: old.id };
+      old.dismissed = true; fs.writeFileSync(file, JSON.stringify(old, null, 1));
+      startRun(g);
+      json(res, { id: g.id });
+    },
     "POST /api/film/continue": async (req, res) => {
       const { id } = await body(req);
       const file = path.join(RUNS, `${safeName(id)}.json`);
@@ -904,6 +918,25 @@ function ui() {
         json(res, { ...(await songScript({ file: track, start: b.start, duration: b.duration, projectDir: dir, language: b.language === "en" ? "en" : "es", brand: String(b.brand ?? "").slice(0, 80), topic: String(b.topic ?? "").slice(0, 300), model: "codex:" })), name });
       } catch (e) { json(res, { error: e.message }, 500); }
     },
+    // Historias propuestas por la IA con la fórmula que funcionó en TikTok, y su guion completo.
+    "POST /api/film/ideas": async (req, res) => {
+      const b = await body(req);
+      try {
+        const { proposeStories } = await import("./stories.mjs");
+        const styles = filmStyles(ROOT).filter((x) => !x.needsImages).map((x) => ({ slug: x.slug, name: x.name }));
+        json(res, await proposeStories({ root: ROOT, topic: String(b.topic ?? "").slice(0, 300), language: b.language === "en" ? "en" : "es", styles }));
+      } catch (e) { json(res, { error: e.message }, 500); }
+    },
+    "POST /api/film/story-script": async (req, res) => {
+      const b = await body(req), i = b.idea ?? {};
+      if (!i.title) return json(res, { error: "falta la historia" }, 400);
+      try {
+        const { writeStoryScript } = await import("./stories.mjs");
+        const style = filmStyles(ROOT).find((x) => x.slug === b.style);
+        const idea = Object.fromEntries(["title", "source", "conflict", "twist", "hook", "arc"].map((k) => [k, String(i[k] ?? "").slice(0, 300)]));
+        json(res, await writeStoryScript({ idea, seconds: Math.max(30, Math.min(180, Number(b.seconds) || 105)), language: b.language === "en" ? "en" : "es", styleName: style?.name ?? "" }));
+      } catch (e) { json(res, { error: e.message }, 500); }
+    },
     "POST /api/film": async (req, res) => {
       const b = await body(req);
       const client = safeName(b.client ?? "");
@@ -918,7 +951,7 @@ function ui() {
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "film", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, style: style.slug, styleName: style.name, script, language: b.language === "en" ? "en" : "es", vertical: b.vertical !== false,
-               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, voice: b.song || b.mute ? false : b.voice !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
+               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, voice: b.song || b.mute ? false : b.voice !== false, approve: !b.song && b.approve !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
       };
       startRun(g);
       json(res, { id: g.id });
@@ -927,6 +960,24 @@ function ui() {
     "GET /api/motion/catalog": (req, res) => json(res, { ...motion.catalog(), status: motion.status() }),
     "POST /api/motion/preview": async (req, res) => json(res, motion.preview(await body(req))),
     "POST /api/motion/render": async (req, res) => json(res, motion.render(await body(req))),
+    // Motion graphic dirigido por IA: la persona describe la pieza; Claude dirige, el obrero la construye con el kit y se revisa.
+    "POST /api/motion/ia": async (req, res) => {
+      const b = await body(req);
+      const client = safeName(b.client ?? "");
+      if (!client || !fs.existsSync(path.join(MEDIA, client))) return json(res, { error: "elige un cliente" }, 400);
+      const brief = String(b.brief ?? "").trim().slice(0, 3000);
+      if (brief.length < 20) return json(res, { error: "describe la pieza (qué se anuncia, textos, precios, tono)" }, 400);
+      if (parseSpec(b.model).provider !== "claude") return json(res, { error: "Las animaciones necesitan a Claude como director" }, 400);
+      const name = slug(b.name || brief.split(/\s+/).slice(0, 5).join(" ")).slice(0, 50) || "animacion";
+      const format = ["9x16", "4x5", "1x1", "16x9"].includes(b.format) ? b.format : "9x16";
+      const g = {
+        id: `${Date.now().toString(36)}-${name}`, kind: "motion", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
+        req: { client, name, brief, format, seconds: Math.min(30, Math.max(5, Number(b.seconds) || 12)), template: String(b.template ?? "").slice(0, 60) || null,
+               mute: true, effort: b.effort === "high" ? "high" : "medium", model: specToString(parseSpec(b.model)) },
+      };
+      startRun(g);
+      json(res, { id: g.id, name });
+    },
     "POST /api/motion/cancel": async (req, res) => { const b = await body(req); json(res, motion.cancel(b.client, b.name)); },
     "GET /api/motion/status": (req, res, q) => json(res, motion.jobStatus(q.get("client"), q.get("name"))),
     "GET /api/motion/sheet": (req, res, q) => {
@@ -1244,6 +1295,7 @@ print(json.dumps(out))`, query], { encoding: "utf8", timeout: 30000 });
   }).listen(port, "127.0.0.1", () => {
     console.log(`Factory UI → http://localhost:${port}  (Ctrl+C para cerrar)`);
     tiktok.start(); // cola de envíos programados a TikTok
+    autoResume(); setInterval(autoResume, 60000); // películas pausadas por el límite de Codex
     // Precalienta lo lento (herramientas, duración de canciones) para que la primera carga sea rápida.
     setImmediate(() => { try { toolStatus(); sfxStatus(); trackNames().forEach((id) => probeDuration(findTrack(id))); } catch {} });
   });
@@ -1312,7 +1364,7 @@ function listVideos() {
       path: parts.join("/"), type: meta.kind ?? (parts[0] === "film" ? "pelicula" : null), name: path.basename(file, ".mp4"), kind: ia ? "ia" : "plantilla",
       client: meta.client ?? (ia ? parts[1] : null), network: platform ? `${platform.network} ${platform.label}` : null, format: meta.format ?? null,
       track: meta.track ?? null, start: meta.start ?? null, brand: meta.brand ?? null, cta: meta.cta ?? null, model: meta.model ?? null,
-      drive: sent[parts.join("/")] ?? null, qa: meta.qa ?? null, experimental: !!meta.experimental, project, createdAt: meta.createdAt ?? st.mtimeMs, mtime: st.mtimeMs, size: st.size, ...info,
+      drive: sent[parts.join("/")] ?? null, qa: meta.qa ?? null, caption: meta.caption ?? null, experimental: !!meta.experimental, project, createdAt: meta.createdAt ?? st.mtimeMs, mtime: st.mtimeMs, size: st.size, ...info,
     };
   }).sort((a, b) => (a.kind === "ia" ? 0 : 1) - (b.kind === "ia" ? 0 : 1) || b.mtime - a.mtime);
 }
@@ -1640,6 +1692,22 @@ function prepareMedia(job) {
 const sites = { jobs: new Map(), running: null };
 
 // Lanza una generación (o un re-render) como proceso independiente; su estado vive en runs/<id>.json.
+// Películas que se pararon por el límite de uso de Codex: cuando llega su hora (retryAt) se retoman solas con Codex
+// sobre lo ya hecho. Se revisa cada minuto, así que funciona aunque el Mac se haya dormido a la hora exacta.
+function autoResume() {
+  let files = []; try { files = fs.readdirSync(RUNS).filter((f) => f.endsWith(".json")); } catch { return; }
+  for (const f of files) {
+    const file = path.join(RUNS, f);
+    let g; try { g = JSON.parse(fs.readFileSync(file, "utf8")); } catch { continue; }
+    if (g.kind !== "film" || g.status !== "falló" || !g.retryAt || g.dismissed || g.retried || Date.now() < g.retryAt) continue;
+    const n = { id: `${Date.now().toString(36)}-${g.req.name}`, kind: "film", status: "en cola", phase: "En cola", pct: Math.min(g.pct ?? 0, 60), activity: ["⏰ Se liberó el uso de Codex: retomando sin empezar de cero"], createdAt: Date.now(),
+      req: { ...g.req, resume: true, codexResume: true, approved: true, revise: undefined }, continuedFrom: g.id, autoResumed: (g.autoResumed ?? 0) + 1 };
+    if (n.autoResumed > 3) continue; // tras 3 reanudaciones seguidas, que decida la persona
+    Object.assign(g, { retried: true, dismissed: true }); fs.writeFileSync(file, JSON.stringify(g, null, 1));
+    startRun(n);
+  }
+}
+
 function startRun(g) {
   const runFile = path.join(RUNS, `${g.id}.json`);
   fs.mkdirSync(RUNS, { recursive: true });

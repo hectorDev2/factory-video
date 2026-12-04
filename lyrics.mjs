@@ -14,6 +14,7 @@ import { askJson } from "./ai.mjs";
 import { alignOfficial, locateLyrics } from "./lyricsource.mjs";
 import { voiceReady, separateVoice, voiceBursts, voiceOnsets, snapToOnsets, placeUnheard } from "./voz.mjs";
 import { hasBin, NPX, NPX_ARGS } from "./bin.mjs";
+import { checkComposition } from "./hfcheck.mjs";
 
 export const LYRIC_STYLES = {
   karaoke: "Relleno karaoke: la palabra se llena de color mientras suena",
@@ -241,7 +242,7 @@ export function sceneHtml({ lines, style, accent, fmt, duration, font, position 
     high: `top: ${Math.round(Math.max(fmt.safe.top + 150, fmt.h * 0.2))}px;`,
   };
   const fxs = [...new Set(lines.map((l) => l.fx ?? style))].filter((f) => CSS_STYLE[f]);
-  const fontOf = (f) => (LYRIC_FONTS.includes(font) ? font : FONT_STYLE[f]);
+  const fontOf = (f) => (LYRIC_FONTS.includes(font) ? font : FONT_STYLE[f] ?? "Montserrat");
   const viegas = fxs.some((f) => f === "cristal" || f === "impacto");
   const css = `${viegas ? `
     @font-face { font-family: "Anton"; src: url("assets/fonts/anton-400.woff2") format("woff2"); font-weight: 400; }
@@ -617,12 +618,7 @@ export async function makeLyrics({ root, req, update, deps }) {
   fs.writeFileSync(path.join(project, "index.html"), indexHtml({ fmt, duration: dur }));
 
   step("Comprobando la composición", 62);
-  const check = spawnSync(NPX, [...NPX_ARGS, ...HF, "check", "--json"], { cwd: project, encoding: "utf8", maxBuffer: 1 << 26 });
-  try {
-    const report = JSON.parse(check.stdout.slice(check.stdout.indexOf("{")));
-    const errors = Object.values(report).flatMap((v) => v?.findings ?? []).filter((f) => f.severity === "error" && f.code !== "contrast_aa_failure");
-    if (errors.length) throw new Error(`La composición tiene ${errors.length} error(es): ${errors.slice(0, 2).map((e) => e.message).join(" · ")}`);
-  } catch (e) { if (e.message.startsWith("La composición")) throw e; }
+  await checkComposition({ project, HF, update, ignore: ["contrast_aa_failure"] });
 
   step("Renderizando", 66);
   fs.mkdirSync(path.dirname(output), { recursive: true });

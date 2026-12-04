@@ -172,6 +172,10 @@ rclone config create factorydrive drive scope=drive   # autorizas en el navegado
 # Películas por guion (Lemo-Opuscar)
 git clone --depth 1 https://github.com/lemomo-ai/lemo-opuscar.git vendor/lemo-opuscar
 LEMO_OPUSCAR_HOME=$PWD/vendor/lemo-opuscar sh vendor/lemo-opuscar/plugin/skills/lemo-opuscar/scripts/setup.sh deps voice music
+
+# Pintura con código para fondos y decorados de las películas (numpy + Pillow, sin API)
+git clone --depth 1 https://github.com/cloveric/claude-drawing-skill.git vendor/claude-drawing
+pip3 install numpy pillow
 ```
 
 ### Arrancar
@@ -417,7 +421,31 @@ Menú **Guion**. Usa [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) (
 3. Elige la IA directora (**Claude Sonnet**, recomendada con plan Pro, u Opus) y el esfuerzo (medio o alto).
 4. La IA sigue las guías de la biblioteca dentro de `films/<cliente>/<nombre>/` y deja `final.mp4` y sus subtítulos `.srt`, que se copian a `output/film/<cliente>/`.
 
-**Cuesta mucho:** 30–60 min y bastante de tu plan de Claude. Solo funciona con Claude. Repetir el mismo nombre retoma el trabajo que ya haya en la carpeta.
+**Cuesta mucho:** 30–60 min y bastante plan (unos 10 M de tokens de Codex por película). Repetir el mismo nombre retoma el trabajo que ya haya en la carpeta.
+
+**Del guion a la película:**
+
+- **💡 Que la IA proponga la historia** (`stories.mjs`): propone 3 historias peruanas reales (fuente, conflicto, giro, frase de gancho y estructura narrativa) y escribe el guion completo con la fórmula que mejor funcionó en TikTok: adelanto del conflicto en 0–3 s → planteamiento → tensión → giro → remate → cierre en bucle con una pregunta al público.
+- **Revisar la historia antes de construir** (casilla, encendida por defecto): Claude escribe la dirección y el trabajo queda «Por aprobar». *Aprobar y construir* o *Rehacer con estos cambios*; así no se gasta lo caro en una historia que no convence.
+- **Si Codex llega a su límite de uso**, el trabajo se marca «Se retoma HH:MM» y se reanuda solo a esa hora, desde donde quedó.
+- **Pie para TikTok automático:** al terminar se escriben 3 pies (abren con el conflicto, no revelan el giro, cierran con una pregunta, 4–5 hashtags sin #fyp). Se guardan en `<video>.pie.txt` y en la ficha de la galería con botón *Copiar*.
+
+**Reglas que sigue la dirección y que se comprueban al final:**
+
+| Regla | Qué pide | Cómo se comprueba |
+|---|---|---|
+| Gancho | Escena 1 (0–3 s) = adelanto del momento más tenso; título y autor al final | Revisión de Claude (primer fotograma) |
+| Ritmo | Duración como tope, voz ≥ 60 %, escenas de 3–7 s, ≤ 1 s de silencio, nada congelado > 1,5 s | `deadAir()`: silencios y planos congelados medidos con ffmpeg |
+| Estructura | Arco narrativo, tipo de gancho y de final (`loop_close`) declarados | `DIRECCION.md` |
+| Planos | Tamaño y movimiento por escena; dos vecinas nunca iguales; ≤ 2 planos quietos | Se corrige en código (`varyShots`) |
+| Reparto | Cada personaje con rasgos que lo distinguen en silueta; una función por personaje | Hoja de reparto + revisión |
+| «Debe verse» | 1–3 cosas visibles por escena | Hoja de contacto de Codex + revisión de Claude |
+| Escala y claridad | Nadie > 1,3× otro en el mismo plano; nadie tapa > 30 % de otro; protagonista ≥ 35 % del alto; ≤ 2 planos generales; ≤ 3 cuerpos enteros | `escala.json` (cajas reales) + `auditShot` de `tools/rig.js`, que la fábrica vuelve a pasar |
+| Personajes vivos | Respiración, parpadeo cada ~3,5 s, sombra de contacto, un solo ojo de perfil | `idle()`, `blink()`, `contactShadow()`, `faceView()` de `tools/rig.js` |
+| Zona segura | Libres 288 px arriba, 422 abajo, 65 a la izquierda y 184 a la derecha (TikTok/Reels/Shorts) | Recuadro rojo dibujado en los fotogramas que revisa Claude |
+| Paleta y cierre | Solo colores de la paleta; el cierre es una imagen de la historia con el título encima | Revisión de Claude |
+
+**Pintura con código:** en 36 estilos (teatro de sombras, manuscrito iluminado, tinta, acuarela, grabado, collage de periódico…) Codex pinta los fondos, decorados y la imagen del cierre con [claude-drawing](https://github.com/cloveric/claude-drawing-skill) (`vendor/claude-drawing/`, MIT) y anima encima. Lee solo la cabecera del módulo y su ejemplo, nunca su `SKILL.md` de 740 KB.
 
 ## ☁ Google Drive
 
@@ -545,7 +573,9 @@ La interfaz solo muestra como «en proceso» lo que **de verdad está vivo** o q
 
 ### Fichas de video en InsForge
 
-Cada video terminado sube su **ficha** (nombre, tipo, cliente, canción y artista, estilo, duración, control de calidad, licencia de la voz) a la tabla privada `videos` de un proyecto [InsForge](https://insforge.dev). **No se suben** los MP4, ni el guion, ni la letra, ni claves. Se vincula una vez con `npx @insforge/cli login` y `npx @insforge/cli link --project-id <id>`; se enciende o apaga en *Ajustes → Fichas en InsForge*, que también sube las de los videos que ya existían. También se guardan, en tablas privadas del mismo proyecto: los **trabajos** (resumen, sin guiones ni letras), el **uso de IA**, el **catálogo de música** (sin audio), las **publicaciones** (qué subiste, dónde y cuándo) y las **estadísticas de TikTok** (resumen diario y por video; se importan en *Publicar → TikTok*). La carpeta `.insforge/` (con la clave del proyecto) está en `.gitignore`, y el esquema de la tabla está en `migrations/`.
+Cada video terminado sube su **ficha** (nombre, tipo, cliente, canción y artista, estilo, duración, control de calidad, licencia de la voz) a la tabla privada `videos` de un proyecto [InsForge](https://insforge.dev). **No se suben** los MP4, ni el guion, ni la letra, ni claves. Se vincula una vez con `npx @insforge/cli login` y `npx @insforge/cli link --project-id <id>`; se enciende o apaga en *Ajustes → Fichas en InsForge*, que también sube las de los videos que ya existían. También se guardan, en tablas privadas del mismo proyecto: los **trabajos** (resumen, sin guiones ni letras), el **uso de IA**, el **catálogo de música** (sin audio), las **publicaciones** (qué subiste, dónde y cuándo) y las **estadísticas de TikTok** (resumen diario y por video; se importan en *Publicar → TikTok*; cada fila se une sola a su video por el título o el pie).
+
+**Técnica de cada video** (`analisis.mjs` → tabla `video_tecnica`, en segundo plano al terminar): lo que decidió la dirección (arco, gancho, final, escenas, planos, movimientos, reparto, paleta), lo medido en el archivo (cortes por minuto, primer corte, % con voz, palabras por minuto, huecos, brillo, saturación, contraste, 5 colores dominantes), la nota de la revisión, los tokens gastados y el pie. Sus fotogramas (gancho, uno por escena, cierre y hoja de contacto) van al bucket privado `fotogramas`. La vista **`analisis_videos`** cruza técnica y público (vistas, % de me gusta, comentarios, compartidos y retención) para ver qué funciona. La carpeta `.insforge/` (con la clave del proyecto) está en `.gitignore`, y el esquema de la tabla está en `migrations/`.
 
 ### Qué hace cada archivo
 
@@ -558,7 +588,13 @@ Cada video terminado sube su **ficha** (nombre, tipo, cliente, canción y artist
 | `lyricsource.mjs` | Letra oficial (LRCLIB), localizar la letra pegada y alinearla con las palabras oídas |
 | `fwords.py` | Tiempos por palabra con faster-whisper |
 | `film.mjs` | Película por guion y escenarios de Lemo-Opuscar |
-| `orchestra.mjs` | Reparto de roles: Claude escribe la dirección y revisa; Codex construye |
+| `orchestra.mjs` | Reparto de roles: Claude escribe la dirección y revisa; Codex construye. Arcos, ganchos, planos y anti-monotonía; pie para TikTok |
+| `stories.mjs` | Propone historias y escribe el guion con la fórmula de gancho, giro y remate |
+| `tools/rig.js` | Esqueleto de personajes en código: marcha, poses, escala (`makeCast`, `auditShot`), caras de perfil, respiración, parpadeo y sombra |
+| `hfcheck.mjs` | `hyperframes check` con reparación automática de fuentes y una ronda de arreglo de la IA |
+| `deliver.mjs` | Máster de entrega: H.264 yuv420p, rango TV, BT.709, ≤ 60 fps y faststart (solo toca lo que falta); zonas seguras por red |
+| `analisis.mjs` | Mide cada video terminado y sube su técnica y fotogramas a InsForge |
+| `motion-ai.mjs` | Motion graphics publicitarios dirigidos por Claude y construidos por Codex |
 | `synth.mjs` | Sintetizador de música por código, con beats exactos |
 | `compose-ai.mjs` | Claude decide cómo debe sonar la música de un cliente |
 | `sfx.mjs` | Efectos de sonido por transición (Earshot, Openverse, biblioteca local) |
@@ -607,6 +643,9 @@ flowchart LR
 - **La dirección es un plan de rodaje, no una lista de gustos:** idea y arco emocional, mirada (paleta con hex, tipografía, textura, luz), el gancho del primer segundo, escena por escena con sus segundos, cámara y transición, ritmo, cierre y lo que NO hay que hacer. Se guarda en `DIRECCION.md` (lo lee el obrero) y `direccion.json` (lo usa la revisión).
 - **La revisión compara contra ese plan:** mira el primer fotograma, uno por escena y el último, y puntúa gancho, que cada escena sea lo pedido, legibilidad, continuidad, ritmo y cierre. Si hay problemas graves, Codex los corrige en una ronda.
 - Los mismos principios de dirección (gancho, una idea por escena, curva de energía, cierre) se aplican al plan visual de los videoclips con fondo animado.
+- **Estructura narrativa** (adaptada de [vox-director](https://github.com/Alisa0808/vox-director), MIT): la dirección elige un arco (tres actos, caída y remontada, fábula, desmentir un mito, línea de tiempo; para anuncios problema → solución, antes → después, AIDA), el tipo de gancho y el tipo de final (corte en el remate, llamada corta o bucle). Cada escena declara tamaño de plano y movimiento, y el código impide que dos vecinas se repitan.
+- **Codex en modo ahorro:** cada encargo empieza con reglas para gastar menos (pasos grandes, leer cada archivo una vez y por partes, salida corta de los comandos, sin búsquedas innecesarias, un solo render completo al final). Las correcciones van con esfuerzo bajo, y tras una corrección pedida por la persona no se lanza otra ronda automática. `ai-uso.jsonl` guarda por sesión los tokens, los repetidos (caché), los de salida y los pasos.
+- **Máster de entrega:** al terminar cualquier trabajo, `deliver.mjs` deja el MP4 como lo espera el móvil (un archivo en rango de color completo o sin etiquetas BT.709 se ve lavado o con negros aplastados en TikTok).
 - Si Claude no puede dirigir o revisar, el obrero sigue solo; el video sale igual.
 - Se elige en *Ajustes → Obrero* (`codex` por defecto si está conectado, o `claude` para hacerlo todo con Claude).
 - *Ajustes → «Usar una cuenta de Codex propia de la fábrica»* guarda el login en `~/.factory-codex`, separado de tu Codex personal (`CODEX_HOME=~/.factory-codex codex login`).
