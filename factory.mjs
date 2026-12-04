@@ -850,7 +850,7 @@ function ui() {
       } catch (e) { json(res, { error: e.message }, 500); }
     },
     // ----- Películas por guion (Lemo-Opuscar) -----
-    "GET /api/film/styles": (req, res) => json(res, { styles: filmStyles(ROOT), status: filmStatus(ROOT) }),
+    "GET /api/film/styles": (req, res) => json(res, { styles: filmStyles(ROOT), status: filmStatus(ROOT), noSubs: true }),
     "GET /api/film/poster": (req, res, q) => {
       const slug = String(q.get("slug") ?? "");
       const file = path.join(ROOT, "vendor", "lemo-opuscar", "styles", slug, "poster.jpg");
@@ -951,7 +951,7 @@ function ui() {
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "film", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, style: style.slug, styleName: style.name, script, language: b.language === "en" ? "en" : "es", vertical: b.vertical !== false,
-               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, voice: b.song || b.mute ? false : b.voice !== false, approve: !b.song && b.approve !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
+               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, noSubs: !!b.noSubs, voice: b.song || b.mute ? false : b.voice !== false, approve: !b.song && b.approve !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
       };
       startRun(g);
       json(res, { id: g.id });
@@ -1097,6 +1097,42 @@ function ui() {
         fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify(side, null, 2));
       } catch {}
       json(res, { ok: true, path: path.relative(OUTPUT, out).split(path.sep).join("/"), duration: to - from });
+    },
+    // Quitar subtítulos: siempre deja una COPIA («…-sin-subtitulos»); el original no se toca.
+    "POST /api/output/strip-text": async (req, res) => {
+      const b = await body(req);
+      const file = path.resolve(OUTPUT, String(b.path ?? ""));
+      if (!file.startsWith(OUTPUT + path.sep) || !file.endsWith(".mp4") || !fs.existsSync(file)) return json(res, { error: "no encuentro ese video" }, 404);
+      let meta = {}; try { meta = JSON.parse(fs.readFileSync(file.replace(/\.mp4$/, ".json"), "utf8")); } catch {}
+      const how = stripKind(file, meta);
+      if (!how) return json(res, { error: "a este video no se le puede quitar el texto: no se guardó su versión limpia" }, 400);
+      const base = path.basename(file, ".mp4") + "-sin-subtitulos";
+      const taken = (n) => fs.existsSync(path.join(path.dirname(file), n + ".mp4")) || (how === "ia" && fs.existsSync(path.join(ROOT, "films", meta.client, n)));
+      let name = base;
+      for (let n = 2; taken(name); n++) name = base + "-" + n;
+      if (how === "rapido") {
+        const out = path.join(path.dirname(file), name + ".mp4");
+        const r = await run("ffmpeg", ["-y", "-v", "error", "-i", path.join(path.resolve(ROOT, meta.project), "assets", "video.mp4"), "-i", file, "-map", "0:v:0", "-map", "1:a:0?", "-c", "copy", "-shortest", "-movflags", "+faststart", out], 300000);
+        if (!r.ok || !fs.existsSync(out)) { fs.rmSync(out, { force: true }); return json(res, { error: "no se pudo quitar el texto: " + (r.log.trim().split("\n").pop() || "ffmpeg falló") }, 500); }
+        // Sin «project»: es del original, y borrar esta copia lo borraría.
+        const { project: _p, qa: _q, fidelity: _f, officialLyrics: _o, ...rest } = meta;
+        fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ ...rest, name, source: path.relative(OUTPUT, file).split(path.sep).join("/"), createdAt: Date.now() }, null, 1));
+        return json(res, { ok: true, path: path.relative(OUTPUT, out).split(path.sep).join("/") });
+      }
+      const st = filmStatus(ROOT);
+      if (!st.ready) return json(res, { error: st.hint }, 400);
+      const films = fs.existsSync(RUNS) ? fs.readdirSync(RUNS).filter((f) => f.endsWith(".json")).map((f) => { try { return JSON.parse(fs.readFileSync(path.join(RUNS, f), "utf8")); } catch { return null; } }).filter((g) => g?.kind === "film" && g.req?.client === meta.client) : [];
+      const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+      if (films.some((g) => g.req.strip === meta.name && ["trabajando", "en cola"].includes(g.status) && (!g.pid || alive(g.pid)))) return json(res, { error: "ya se le está quitando el texto a esa película" }, 409);
+      const info = videoInfo(file);
+      const g = {
+        id: Date.now().toString(36) + "-" + name, kind: "film", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
+        req: { client: meta.client, name, strip: meta.name, noSubs: true, style: meta.style, styleName: meta.styleName, language: meta.language, seconds: info.duration, vertical: info.h >= info.w,
+               mute: !!films.find((x) => x.req.name === meta.name)?.req.mute, model: meta.model,
+               keep: { ...(meta.track ? { track: meta.track } : {}), ...(meta.vozProveedor ? { vozProveedor: meta.vozProveedor, noComercial: !!meta.noComercial } : {}) } },
+      };
+      startRun(g);
+      json(res, { id: g.id });
     },
     // Galería: todos los MP4 de output/ con sus datos (de su .json, o deducidos de la ruta).
     "GET /api/videos": (req, res) => json(res, { videos: listVideos() }),
@@ -1339,6 +1375,16 @@ function driveStatus() {
   return { installed: true, ready: true, remote: `${name}:`, name };
 }
 
+// Cómo se le puede quitar el texto a un video: "rapido" (la letra va encima de un video limpio que se guardó en el proyecto),
+// "ia" (película por guion: se quita del código y se renderiza) o null. Las copias recortadas comparten la ficha del original
+// (su nombre no coincide con el archivo) y no se ofrecen: el proyecto tiene el video entero.
+function stripKind(file, meta) {
+  if (!meta.project || meta.name !== path.basename(file, ".mp4")) return null;
+  const dir = path.resolve(ROOT, meta.project), within = (d) => dir.startsWith(path.join(ROOT, d) + path.sep);
+  if (["letra", "videoclip"].includes(meta.kind)) return within("projects") && fs.existsSync(path.join(dir, "assets", "video.mp4")) ? "rapido" : null;
+  return meta.kind === "pelicula" && within("films") && fs.existsSync(dir) ? "ia" : null;
+}
+
 function listVideos() {
   const out = [];
   const walk = (dir) => {
@@ -1364,7 +1410,7 @@ function listVideos() {
       path: parts.join("/"), type: meta.kind ?? (parts[0] === "film" ? "pelicula" : null), name: path.basename(file, ".mp4"), kind: ia ? "ia" : "plantilla",
       client: meta.client ?? (ia ? parts[1] : null), network: platform ? `${platform.network} ${platform.label}` : null, format: meta.format ?? null,
       track: meta.track ?? null, start: meta.start ?? null, brand: meta.brand ?? null, cta: meta.cta ?? null, model: meta.model ?? null,
-      drive: sent[parts.join("/")] ?? null, qa: meta.qa ?? null, caption: meta.caption ?? null, experimental: !!meta.experimental, project, createdAt: meta.createdAt ?? st.mtimeMs, mtime: st.mtimeMs, size: st.size, ...info,
+      drive: sent[parts.join("/")] ?? null, qa: meta.qa ?? null, caption: meta.caption ?? null, experimental: !!meta.experimental, project, strip: stripKind(file, meta), createdAt: meta.createdAt ?? st.mtimeMs, mtime: st.mtimeMs, size: st.size, ...info,
     };
   }).sort((a, b) => (a.kind === "ia" ? 0 : 1) - (b.kind === "ia" ? 0 : 1) || b.mtime - a.mtime);
 }

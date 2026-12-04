@@ -115,7 +115,7 @@ function fitScenes(scenes, duration) {
  * Claude escribe la dirección como un plan de rodaje: idea, mirada, gancho, escena por escena con tiempos, cámara y transición,
  * ritmo, cierre y prohibiciones. Guarda DIRECCION.md (para el obrero) y direccion.json (para revisar después). Devuelve el objeto o null.
  */
-export async function writeDirection({ brain, project, kind, material, update, duration = 0, format = "", safe = null }) {
+export async function writeDirection({ brain, project, kind, material, update, duration = 0, format = "", safe = null, noSubs = false }) {
   if (!brain) return null;
   update?.({ activity: ["🧠 Claude escribe la dirección"] });
   const prompt = [
@@ -128,10 +128,10 @@ export async function writeDirection({ brain, project, kind, material, update, d
     `- arc: la estructura narrativa que mejor le queda al material (si el material ya trae su estructura, la que lo describe): ${ARCS.map(([k, d]) => `${k} = ${d}`).join("; ")}.`,
     "- endingType: hard_cut (corta en el remate; invita a volver a verlo), quick_cta (≤ 2 s, una acción en 3–5 palabras) o loop_close (la última frase o imagen refleja la primera y el video se repite sin costura: el mejor para retención en TikTok).",
     `- por escena, size (${SIZES.join(" / ")}) y move (${MOVES.join(" / ")}), UNO por escena. Anti-monotonía: dos escenas vecinas no repiten movimiento ni tamaño; alterna familias (escala ↔ desplazamiento ↔ capas); «static» solo en la recompensa o la frase clave. Prohibidos los giros de cámara, dolly-zoom y zooms bruscos.`,
-    `- scenes: de 3 a ${Math.min(24, Math.max(8, Math.ceil((duration || 40) / 5)))} escenas que cubran de 0 a ${duration ? Math.round(duration) : "el final"} s sin huecos ni solapes, de 3 a 7 s cada una (ritmo de reel: nada de escenas largas con una sola frase); para cada una: start/end en segundos, story (el momento del MATERIAL que cuenta esta escena, citado o resumido: cada escena sale de él), idea (qué se ve, qué cuenta y, si hay voz, la frase que se dice en ella), camera (plano y movimiento), transition (corte o transición de 0,3–0,6 s; sin fundidos a negro) y, si hay texto en pantalla, text. Sé breve: cada campo en 1–2 frases.`,
+    `- scenes: de 3 a ${Math.min(24, Math.max(8, Math.ceil((duration || 40) / 5)))} escenas que cubran de 0 a ${duration ? Math.round(duration) : "el final"} s sin huecos ni solapes, de 3 a 7 s cada una (ritmo de reel: nada de escenas largas con una sola frase); para cada una: start/end en segundos, story (el momento del MATERIAL que cuenta esta escena, citado o resumido: cada escena sale de él), idea (qué se ve, qué cuenta y, si hay voz, la frase que se dice en ella), camera (plano y movimiento), transition (corte o transición de 0,3–0,6 s; sin fundidos a negro)${noSubs ? ". No propongas texto en pantalla en ningún campo (no uses text)" : " y, si hay texto en pantalla, text"}. Sé breve: cada campo en 1–2 frases.`,
     "- cast: los personajes que salen (vacío si no hay), cada uno con un aspecto que lo distinga de los demás A SIMPLE VISTA y en silueta: estatura y complexión, forma de cabeza/pelo/sombrero, una prenda u objeto propio y su color DE LA PALETA. Dos personajes nunca se parecen (que el prestamista no se confunda con el protagonista).",
     "- must (por escena): 1 a 3 cosas que TIENEN que verse en el fotograma para que la escena se entienda (personaje + acción + objeto clave). Se comprueba al final. Escenas CONSTRUIBLES: como mucho 2–3 personajes y UNA acción clara por escena; si el guion pide algo muy complejo (multitudes, caídas, transformaciones), elige el plano que lo cuenta de forma simple (detalle, sombra, reacción) en vez de pedir algo que se dibujará mal.",
-    "- Ningún color fuera de la paleta en ropa, cielo o fondos (los tonos de piel solo si el estilo lleva caras con color). El cierre es una IMAGEN de la historia con el título encima, nunca una tarjeta sobre negro.",
+    `- Ningún color fuera de la paleta en ropa, cielo o fondos (los tonos de piel solo si el estilo lleva caras con color). El cierre es una IMAGEN de la historia${noSubs ? ", sin título ni texto" : " con el título encima"}, nunca una tarjeta sobre negro.`,
     "- COHERENCIA (lo que más estropea un video): cada escena cuenta un momento del material o su consecuencia directa, en orden, y quien mira entiende qué pasa sin leer el guion. Prohibidos los planos sueltos o decorativos: símbolos, sueños, objetos, lugares o personajes que el material no trae o que no se explican en la escena anterior o siguiente. Los mismos personajes, lugares y objetos se ven igual de una escena a otra.",
     "- rhythm: cómo sube y baja la energía y dónde caen los cortes fuertes. ending: cómo se siente el último plano.",
     "- never: lo que NO hay que hacer en este video (concreto, no genérico) y los errores fáciles de cometer.",
@@ -142,11 +142,12 @@ export async function writeDirection({ brain, project, kind, material, update, d
   try {
     const d = await askJson(prompt, DIRECTION_SCHEMA, brain);
     d.scenes = varyShots(fitScenes(d.scenes, duration));
+    if (noSubs) for (const x of d.scenes) delete x.text; // el obrero dibuja todo lo que el plan ponga aquí
     if (!d.scenes.length || String(d.logline ?? "").length < 10) return null;
     const md = [
       "# Dirección creativa (escrita por Claude)", "",
       `**Idea:** ${d.logline}`, `**Emoción:** ${d.emotion}`, `**Estructura:** ${d.arc ?? "—"} (${ARCS.find((a) => a[0] === d.arc)?.[1] ?? ""}) · **Gancho:** ${d.hookType ?? "—"} · **Final:** ${d.endingType ?? "—"}`, "",
-      "## Mirada", ...(d.look.palette ?? []).map((x) => `- Color: ${x}`), `- Tipografía: ${d.look.typography}`, `- Textura: ${d.look.texture}`, `- Luz: ${d.look.light}`, "",
+      "## Mirada", ...(d.look.palette ?? []).map((x) => `- Color: ${x}`), `- Tipografía: ${noSubs ? "ninguna, la película va sin texto superpuesto" : d.look.typography}`, `- Textura: ${d.look.texture}`, `- Luz: ${d.look.light}`, "",
       `## Gancho (primer segundo)\n${d.hook}`, "",
       ...(d.cast?.length ? ["## Reparto (cada uno se dibuja con UNA función y se ve igual en todas las escenas)", ...d.cast.map((c) => `- **${c.name}:** ${c.look}`), ""] : []),
       "## Escena por escena", ...d.scenes.map((x, i) => `${i + 1}. **${mmss(x.start)}–${mmss(x.end)}** · ${x.idea}${x.story ? `\n   - Cuenta: ${x.story}` : ""}${x.must?.length ? `\n   - Debe verse: ${x.must.join(" · ")}` : ""}\n   - Cámara: ${x.size ?? ""} · ${x.move ?? ""} — ${x.camera}\n   - Transición: ${x.transition}${x.text ? `\n   - Texto en pantalla: ${x.text}` : ""}`), "",

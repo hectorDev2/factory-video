@@ -1570,6 +1570,19 @@ function renderVideoDetail(box, v, opts = {}) {
   const a = document.createElement("a"); a.className = "btn primary"; a.href = videoUrl(v); a.download = `${v.name}.mp4`; a.textContent = "Descargar MP4"; acts.append(a);
   const mk = (label, fn) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = label; b.onclick = fn; acts.append(b); return b; };
   if (v.client) mk("♪ Subtitular", () => lyricsDialog(v.client, v.path, { fromOutput: true, url: videoUrl(v), label: v.name }));
+  if (v.strip) {
+    const sb = mk("🧹 Quitar subtítulos", async () => {
+      if (v.strip === "ia" && !confirm("La IA quita el texto de la película y la vuelve a renderizar. Puede tardar bastante y gasta de tu plan. Se guarda como una copia. ¿Seguir?")) return;
+      sb.disabled = true; sb.textContent = "Quitando…";
+      try {
+        const r = await api("/api/output/strip-text", { path: v.path });
+        if (r.id) { pollRuns(); bgRun(r.id, "Quitar subtítulos"); }
+        else { toast("Copia sin subtítulos creada"); await loadVideos(); refreshVideosView(); closeModal(); return; }
+      } catch (e) { toast(e.message, true); }
+      sb.disabled = false; sb.textContent = "🧹 Quitar subtítulos";
+    });
+    sb.title = v.strip === "ia" ? "La IA quita el texto de la película y la vuelve a renderizar; se guarda como una copia" : "Guarda una copia del video sin la letra encima, en segundos";
+  }
   mk("✂ Recortar", () => trimPanel(box, v, video)).title = "Quita segundos del inicio o del final; se guarda como una copia";
   mk("🎵 Poner canción", () => songDialog(v)).title = "Une una canción descargada a este video y lo guarda como un video nuevo (el original no se toca)";
   mk("📤 Enviar a TikTok", () => tiktokDialog(v)).title = "Lo sube como borrador a la bandeja de tu app de TikTok, ahora o a la hora que elijas";
@@ -3295,7 +3308,7 @@ async function renderGuion() {
         <label class="field">Idioma<select id="guLang"><option value="es">Español</option><option value="en">Inglés</option></select></label>
         <label class="field">Formato<select id="guFmt"><option value="v">Vertical 9:16 (redes)</option><option value="h">Horizontal 16:9</option></select></label>
         <label class="field">Duración (s)<input id="guSec" type="number" min="20" max="180" value="45" /></label>
-        <label class="field">IA directora<select id="guModel"><option value="claude:sonnet">Claude Sonnet · gasta menos (recomendada con Pro)</option><option value="claude:opus">Claude Opus · máxima calidad</option></select></label><label class="field">Esfuerzo<select id="guEffort"><option value="medium">Medio · más rápido y barato</option><option value="high">Alto · más cuidado</option></select></label><label class="check" style="align-self:end"><input type="checkbox" id="guVoice" checked /> Con narración</label><label class="check" style="align-self:end" title="Antes de construir (lo que más tarda y gasta) te enseña la historia escena por escena para aprobarla o pedir cambios"><input type="checkbox" id="guApprove" checked /> Revisar la historia antes de construir</label><label class="check" style="align-self:end" title="El video sale mudo (con una pista de silencio): ideal para ponerle después un sonido o la canción desde la biblioteca de TikTok o Instagram"><input type="checkbox" id="guMute" /> <span id="guMuteLbl">Sin audio (video mudo)</span></label></div>
+        <label class="field">IA directora<select id="guModel"><option value="claude:sonnet">Claude Sonnet · gasta menos (recomendada con Pro)</option><option value="claude:opus">Claude Opus · máxima calidad</option></select></label><label class="field">Esfuerzo<select id="guEffort"><option value="medium">Medio · más rápido y barato</option><option value="high">Alto · más cuidado</option></select></label><label class="check" style="align-self:end"><input type="checkbox" id="guVoice" checked /> Con narración</label><label class="check" style="align-self:end" title="Antes de construir (lo que más tarda y gasta) te enseña la historia escena por escena para aprobarla o pedir cambios"><input type="checkbox" id="guApprove" checked /> Revisar la historia antes de construir</label><label class="check" style="align-self:end" title="El video sale mudo (con una pista de silencio): ideal para ponerle después un sonido o la canción desde la biblioteca de TikTok o Instagram"><input type="checkbox" id="guMute" /> <span id="guMuteLbl">Sin audio (video mudo)</span></label><label class="check" style="align-self:end" title="Ningún texto sobre la imagen: ni narración, ni letra, ni versos, ni títulos. Solo queda el de los objetos dibujados, como un cartel"><input type="checkbox" id="guNoSubs" /> Sin subtítulos</label></div>
     </section>
     <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>2 · Elige el estilo</h3><span class="hint" id="guPick">Ninguno elegido</span></div>
       <div class="chips" id="guCats"></div><div class="gu-grid" id="guGrid"></div></section>
@@ -3411,13 +3424,15 @@ async function startFilm() {
   const script = $("#guScript").value.trim(), name = $("#guName").value.trim();
   if (script.length < 30) { $("#guScript").focus(); return toast("Escribe el guion (al menos un par de frases).", true); }
   if (!gu.style) return toast("Elige un estilo.", true);
+  // La pantalla se lee del disco, pero el servidor no: uno sin reiniciar ignoraría la casilla.
+  if ($("#guNoSubs").checked && !gu.data.noSubs) return toast("Para hacerla sin subtítulos, reinicia la fábrica y recarga esta página.", true);
   if (!$("#guClient").value) return toast("Primero crea un cliente.", true);
   const x = gu.data.styles.find((y) => y.slug === gu.style);
   if (x.needsImages && !confirm(`«${x.name}» dibuja con un generador de imágenes que tienes que aportar (por ejemplo Codex). ¿Seguir de todos modos?`)) return;
   $("#guGo").disabled = true; $("#guMsg").textContent = "";
   try {
     if (gu.mode === "song" && !gu.songName) { $("#guHear")?.scrollIntoView({ block: "center" }); $("#guGo").disabled = false; return toast("Primero arma el guion con la IA a partir del fragmento.", true); }
-    const { id } = await api("/api/film", { client: $("#guClient").value, name: gu.mode === "song" ? gu.songName : (name || x.film), song: gu.mode === "song", style: gu.style, script, language: $("#guLang").value, vertical: $("#guFmt").value === "v", seconds: gu.mode === "song" ? gu.songSec : (Number($("#guSec").value) || 45), voice: $("#guVoice").checked, mute: $("#guMute").checked, approve: $("#guApprove").checked, model: $("#guModel").value, effort: $("#guEffort").value });
+    const { id } = await api("/api/film", { client: $("#guClient").value, name: gu.mode === "song" ? gu.songName : (name || x.film), song: gu.mode === "song", style: gu.style, script, language: $("#guLang").value, vertical: $("#guFmt").value === "v", seconds: gu.mode === "song" ? gu.songSec : (Number($("#guSec").value) || 45), voice: $("#guVoice").checked, mute: $("#guMute").checked, noSubs: $("#guNoSubs").checked, approve: $("#guApprove").checked, model: $("#guModel").value, effort: $("#guEffort").value });
     const box = $("#guRun"); box.hidden = false; $("#guRes").innerHTML = ""; $("#guBar").style.width = "0"; box.scrollIntoView({ behavior: "smooth", block: "nearest" });
     let r = await pollRun(id, { bar: $("#guBar"), status: $("#guSt"), time: $("#guTm"), act: $("#guAct") });
     while (r.status === "por aprobar") {

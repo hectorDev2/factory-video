@@ -236,5 +236,22 @@
     "youtube": "bgBGg-pBUpg",
     "license": "ninguna — solo experimental",
     "experimental": true
+  },
+  "eisson-espergesia-cesar-vallejo-poemas": {
+    "artist": "eisson",
+    "title": "Espergesia  - Cesar Vallejo - Poemas",
+    "hook": 0,
+    "source": "youtube (yt-dlp)",
+    "youtube": "OalPGB4Rahk",
+    "license": "ninguna — solo experimental",
+    "experimental": true
+  },
+  "espergesia-cesar-vallejo-poemas": {
+    "artist": "eisson",
+    "title": "Espergesia  - Cesar Vallejo - Poemas",
+    "hook": 0,
+    "source": "descarga",
+    "license": "ninguna — solo experimental",
+    "experimental": true
   }
 }

@@ -416,7 +416,7 @@ Menú **Marketing**, por cliente. Elige un video, el idioma y un enfoque (pregun
 
 Menú **Guion**. Usa [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) (clonado en `vendor/lemo-opuscar/`, licencias por archivo: revísalas antes de usar el resultado comercialmente): **99 estilos** de película hechos enteros en código, sin modelo de video.
 
-1. Pega el guion (cada párrafo o línea es una escena), elige cliente, nombre, idioma, formato (vertical u horizontal), duración y si lleva narración.
+1. Pega el guion (cada párrafo o línea es una escena), elige cliente, nombre, idioma, formato (vertical u horizontal), duración, si lleva narración y si va **sin subtítulos** (ningún texto sobre la imagen, salvo el de los objetos dibujados).
 2. Elige el **estilo** en la galería. Los marcados con ✦ (Manga Panels, Text Flash Cuts, Comic History Cartoon) necesitan un generador de imágenes propio.
 3. Elige la IA directora (**Claude Sonnet**, recomendada con plan Pro, u Opus) y el esfuerzo (medio o alto).
 4. La IA sigue las guías de la biblioteca dentro de `films/<cliente>/<nombre>/` y deja `final.mp4` y sus subtítulos `.srt`, que se copian a `output/film/<cliente>/`.
