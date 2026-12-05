@@ -20,3 +20,20 @@ export function findBin(name) {
 }
 
 export const hasBin = (name) => !!findBin(name);
+
+// En Windows, los lanzadores npm .cmd no se pueden pasar directamente a spawn().
+// Para las CLI instaladas con npm (Codex, Claude Code) se usa su entrypoint JavaScript con el mismo Node de la factory.
+const NPM_ENTRY = { codex: ["@openai", "codex", "bin", "codex.js"], claude: ["@anthropic-ai", "claude-code", "cli.js"] };
+export function resolveBin(name) {
+  if (process.platform !== "win32") return { executable: name, prefix: [] };
+  const r = spawnSync("where", [name], { encoding: "utf8" });
+  const hits = r.status === 0 ? (r.stdout ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean) : [];
+  const exe = hits.find((h) => /\.exe$/i.test(h));
+  if (exe) return { executable: exe, prefix: [] };
+  const cmd = hits.find((h) => /\.cmd$/i.test(h));
+  if (cmd && NPM_ENTRY[name]) {
+    const entry = path.join(path.dirname(cmd), "node_modules", ...NPM_ENTRY[name]);
+    if (fs.existsSync(entry)) return { executable: process.execPath, prefix: [entry] };
+  }
+  return { executable: "", prefix: [] };
+}

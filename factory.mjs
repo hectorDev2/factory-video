@@ -30,6 +30,8 @@ import { findOfficial } from "./lyricsource.mjs";
 import { createTikTok } from "./tiktok.mjs";
 import { resumen as budgetSummary, DEFAULT_LIMITS } from "./presupuesto.mjs";
 import { vozConfig, vozEstado, vozSintetiza, urlSegura } from "./voz-tts.mjs";
+import * as clon from "./clonar-voz.mjs";
+import { componer } from "./musica-eleven.mjs";
 import { syncStatus, syncAll, syncTodo, registrarPublicacion, importarTikTok } from "./insforge-sync.mjs";
 import { findBin, hasBin, NPX, NPX_ARGS } from "./bin.mjs";
 
@@ -169,7 +171,7 @@ function ui() {
     "GET /api/state": (req, res) => json(res, {
       tracks: trackNames().map((id) => ({ id, duration: probeDuration(findTrack(id)), ...musicLibrary()[id] })),
       templates: templateNames().map((name) => ({ name, ...readTemplate(name), slots: templateSlots(name) })),
-      clients: mediaProjects(), sfx: sfxStatus(), tools: toolStatus(), ai: aiStatus(),
+      clients: mediaProjects(), sfx: sfxStatus(), tools: toolStatus(), ai: aiStatus(), elevenlabs: clon.configurado(),
       lyricStyles: Object.entries(LYRIC_STYLES).map(([id, label]) => ({ id, label })), lyricFonts: LYRIC_FONTS, lyricPositions: Object.entries(LYRIC_POSITIONS).map(([id, label]) => ({ id, label })),
       songStyles: Object.entries(SONG_STYLES).map(([id, v]) => ({ id, label: v.label, bpm: v.bpm, scale: v.scale })),
       platforms: Object.entries(PLATFORMS).map(([id, p]) => ({ id, network: p.network, label: p.label, w: p.w, h: p.h, max: p.max })),
@@ -243,7 +245,7 @@ function ui() {
         id: `${Date.now().toString(36)}-${name}`, kind: "lyrics", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, source, fromOutput, font: LYRIC_FONTS.includes(b.font) ? b.font : null, position: LYRIC_POSITIONS[b.position] ? b.position : "bottom", title: String(b.title ?? name).slice(0, 80), format: PLATFORMS[b.format] ? b.format : "instagram-reels", show: ["both", "es", "en"].includes(b.show) ? b.show : "both",
                language: ["auto", "es", "en"].includes(b.language) ? b.language : "auto", style: LYRIC_STYLES[b.style] ? b.style : "karaoke",
-               accent: /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : null, from: Math.max(0, Number(b.from) || 0), duration: Number(b.duration) || null, full: !!b.full, music, customLyrics: String(b.customLyrics ?? "").slice(0, 6000), official: b.official && Array.isArray(b.official.lines) ? { start: Number(b.official.start) || 0, lines: b.official.lines.slice(0, 400).map((l) => ({ t: Number(l.t) || 0, text: String(l.text ?? "").slice(0, 300) })) } : null,
+               accent: /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : null, from: Math.max(0, Number(b.from) || 0), duration: Number(b.duration) || null, full: !!b.full, music, customLyrics: String(b.customLyrics || (music && ownLyrics(music.id)) || "").slice(0, 6000), official: b.official && Array.isArray(b.official.lines) ? { start: Number(b.official.start) || 0, lines: b.official.lines.slice(0, 400).map((l) => ({ t: Number(l.t) || 0, text: String(l.text ?? "").slice(0, 300) })) } : null,
                model: specToString(parseSpec(b.model)), quality: ["draft", "looks", "delivery"].includes(b.quality) ? b.quality : "looks" },
       };
       startRun(g);
@@ -421,6 +423,21 @@ function ui() {
       const { ok, log } = await run(process.execPath, args, 120000);
       if (!ok) return json(res, { error: `no se pudo generar: ${log.trim().split("\n").pop()}` }, 500);
       json(res, JSON.parse(log.slice(log.indexOf("{"), log.lastIndexOf("}") + 1)));
+    },
+    // Canción original con Eleven Music. Su letra queda en music/<id>.letra.txt (fuera de git).
+    "POST /api/music/eleven": async (req, res) => {
+      const b = await body(req), title = String(b.name ?? "").trim().slice(0, 60) || "Canción original";
+      const client = mediaProjects().includes(b.client) ? b.client : null;
+      const r = await componer({ idea: b.idea, voz: b.voz, letra: b.letra, segundos: b.segundos });
+      const base = slug(`${client ?? "eleven"}-${title}`) || "eleven"; let id = base;
+      for (let n = 2; findTrack(id); n++) id = `${base}-${n}`;
+      fs.mkdirSync(MUSIC, { recursive: true });
+      fs.writeFileSync(path.join(MUSIC, id + ".mp3"), r.audio);
+      if (r.letra) fs.writeFileSync(path.join(MUSIC, id + ".letra.txt"), r.letra); else fs.rmSync(path.join(MUSIC, id + ".letra.txt"), { force: true });
+      const lib = musicLibrary();
+      lib[id] = { artist: client ?? "Eleven Music", title, hook: 0, source: "eleven-music", license: r.licencia };
+      saveLibrary(lib);
+      json(res, { ok: true, id });
     },
     "POST /api/music/upload": async (req, res, q) => {
       const project = safeName(q.get("project")), file = safeName(q.get("file"));
@@ -788,6 +805,52 @@ function ui() {
         json(res, { ok: true, ms: Date.now() - t0, audio: r.audio.toString("base64"), palabras: r.palabras.length, oraciones: r.oraciones.length, aviso: r.aviso ?? null });
       } catch (e) { json(res, { error: e.message }, 502); }
     },
+    // ----- Clonar voz (ElevenLabs): clonar, locutar un texto o letra y ponérselo a un video -----
+    "GET /api/voces": async (req, res) => {
+      const out = { configurado: clon.configurado(), modelos: clon.MODELOS, maxTexto: clon.MAX_TEXTO, audios: clon.listarAudios(), voces: [], cuenta: null, aviso: null };
+      if (out.configurado) try { [out.voces, out.cuenta] = await Promise.all([clon.listarVoces(), clon.cuenta()]); } catch (e) { out.aviso = e.message; }
+      json(res, out);
+    },
+    "POST /api/voces/cuenta": async (req, res) => { await clon.conectar((await body(req)).apiKey); json(res, { ok: true }); },
+    "POST /api/voces/clonar": async (req, res) => {
+      const big = () => json(res, { error: "las grabaciones pesan demasiado (máximo 200 MB en total)" }, 413);
+      if (Number(req.headers["content-length"]) > 200e6) return big();
+      // content-length puede faltar (envío por trozos): se cuenta lo recibido y se corta al pasar el límite
+      const parts = []; let size = 0;
+      for await (const c of req) { size += c.length; if (size > 200e6) { res.once("finish", () => req.destroy()); return big(); } parts.push(c); }
+      const f = await new Response(Buffer.concat(parts), { headers: { "content-type": req.headers["content-type"] ?? "" } }).formData();
+      json(res, await clon.clonar({ nombre: f.get("nombre"), archivos: f.getAll("archivos").filter((x) => typeof x !== "string" && x.size), permiso: f.get("permiso") === "1", limpiar: f.get("limpiar") === "1" }));
+    },
+    // Texto de una canción o de un video: la letra oficial si existe; si no, la transcripción de lo que se oye.
+    "POST /api/voces/texto": async (req, res) => {
+      const b = await body(req);
+      let file, song = null, from = 0, len = Infinity;
+      if (b.track) { file = findTrack(String(b.track)) ?? notFound(); song = { id: String(b.track), ...musicLibrary()[b.track] }; }
+      else {
+        file = outputVideo(b.path);
+        try { const m = JSON.parse(fs.readFileSync(file.replace(/\.mp4$/i, ".json"), "utf8")); if (m.track?.title) { song = m.track; from = Number(m.start) || 0; len = videoInfo(file).duration; } } catch {}
+      }
+      if (b.track && ownLyrics(song.id)) return json(res, { texto: ownLyrics(song.id), oficial: true });
+      if (song?.title && !isOriginal(song.id)) {
+        const full = b.track ? file : findTrack(String(song.id ?? ""));
+        const off = await findOfficial({ artist: song.artist ?? "", title: song.title, duration: full ? probeDuration(full) : undefined });
+        const texto = (off?.lines ?? []).filter((l) => l.t >= from - 1.2 && l.t < from + len).map((l) => l.text).join("\n");
+        if (texto) return json(res, { texto, oficial: true });
+      }
+      json(res, { texto: await clon.transcribir(file), oficial: false });
+    },
+    "POST /api/voces/locutar": async (req, res) => json(res, await clon.locutar(await body(req))),
+    "GET /api/voces/audio": (req, res, q) => streamAudio(req, res, clon.archivoAudio(q.get("id")) ?? notFound()),
+    "POST /api/voces/eliminar": async (req, res) => {
+      const f = clon.archivoAudio((await body(req)).id) ?? notFound(), side = f.replace(/\.mp3$/, ".json");
+      toTrash(f); if (fs.existsSync(side)) toTrash(side);
+      json(res, { ok: true });
+    },
+    "POST /api/voces/asignar": async (req, res) => {
+      const b = await body(req);
+      const r = await clon.ponerVoz({ video: outputVideo(b.path), audio: b.audio, desde: b.desde, mantener: b.mantener, loudness: LOUDNESS });
+      json(res, { ok: true, path: path.relative(OUTPUT, r.out).split(path.sep).join("/"), ritmo: r.ritmo });
+    },
     "POST /api/ai/test": async (req, res) => {
       const { spec } = await body(req);
       json(res, await testAi(spec));
@@ -850,7 +913,7 @@ function ui() {
       } catch (e) { json(res, { error: e.message }, 500); }
     },
     // ----- Películas por guion (Lemo-Opuscar) -----
-    "GET /api/film/styles": (req, res) => json(res, { styles: filmStyles(ROOT), status: filmStatus(ROOT) }),
+    "GET /api/film/styles": (req, res) => json(res, { styles: filmStyles(ROOT), status: filmStatus(ROOT), noSubs: true }),
     "GET /api/film/poster": (req, res, q) => {
       const slug = String(q.get("slug") ?? "");
       const file = path.join(ROOT, "vendor", "lemo-opuscar", "styles", slug, "poster.jpg");
@@ -863,6 +926,7 @@ function ui() {
       const id = String(q.get("id") ?? ""), file = findTrack(id);
       if (!file) return json(res, { error: "esa canción no existe" }, 404);
       const meta = musicLibrary()[id] ?? {}, start = Number(q.get("start")) || 0, len = Number(q.get("len")) || 30;
+      if (isOriginal(id)) return json(res, { found: false, own: ownLyrics(id) });
       const off = await findOfficial({ artist: meta.artist ?? "", title: meta.title ?? id, duration: probeDuration(file) });
       if (!off) return json(res, { found: false });
       const lines = off.lines.filter((l) => l.t >= start - 1.2 && l.t < start + len).map((l) => ({ t: Math.round((l.t - start) * 10) / 10, text: l.text }));
@@ -891,8 +955,8 @@ function ui() {
       const beatTimes = (await trackBeats(b.track).catch(() => ({ beatTimes: [] }))).beatTimes ?? [];
       const beats = beatTimes.filter((t) => t >= start && t <= start + duration).map((t) => t - start);
       let official = null;
-      const lyricsText = String(b.lyricsText ?? "").trim().slice(0, 8000);
-      if (b.official !== false && lyricsText.length < 10) { const o = await findOfficial({ artist: meta.artist ?? "", title: meta.title ?? b.track, duration: total }).catch(() => null); if (o) official = { start, lines: o.lines.filter((l) => l.t >= start - 5 && l.t < start + duration + 5), fullText: o.lines.map((l) => l.text).join("\n").slice(0, 6000) }; }
+      const lyricsText = String(b.lyricsText || ownLyrics(String(b.track)) || "").trim().slice(0, 8000);
+      if (b.official !== false && lyricsText.length < 10 && !isOriginal(b.track)) { const o = await findOfficial({ artist: meta.artist ?? "", title: meta.title ?? b.track, duration: total }).catch(() => null); if (o) official = { start, lines: o.lines.filter((l) => l.t >= start - 5 && l.t < start + duration + 5), fullText: o.lines.map((l) => l.text).join("\n").slice(0, 6000) }; }
       const name = slug(b.name || `clip-${b.track}`).slice(0, 50) || "videoclip";
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "clip", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
@@ -951,7 +1015,7 @@ function ui() {
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "film", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, style: style.slug, styleName: style.name, script, language: b.language === "en" ? "en" : "es", vertical: b.vertical !== false,
-               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, voice: b.song || b.mute ? false : b.voice !== false, approve: !b.song && b.approve !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
+               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, noSubs: !!b.noSubs, voice: b.song || b.mute ? false : b.voice !== false, approve: !b.song && b.approve !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
       };
       startRun(g);
       json(res, { id: g.id });
@@ -1098,6 +1162,42 @@ function ui() {
       } catch {}
       json(res, { ok: true, path: path.relative(OUTPUT, out).split(path.sep).join("/"), duration: to - from });
     },
+    // Quitar subtítulos: siempre deja una COPIA («…-sin-subtitulos»); el original no se toca.
+    "POST /api/output/strip-text": async (req, res) => {
+      const b = await body(req);
+      const file = path.resolve(OUTPUT, String(b.path ?? ""));
+      if (!file.startsWith(OUTPUT + path.sep) || !file.endsWith(".mp4") || !fs.existsSync(file)) return json(res, { error: "no encuentro ese video" }, 404);
+      let meta = {}; try { meta = JSON.parse(fs.readFileSync(file.replace(/\.mp4$/, ".json"), "utf8")); } catch {}
+      const how = stripKind(file, meta);
+      if (!how) return json(res, { error: "a este video no se le puede quitar el texto: no se guardó su versión limpia" }, 400);
+      const base = path.basename(file, ".mp4") + "-sin-subtitulos";
+      const taken = (n) => fs.existsSync(path.join(path.dirname(file), n + ".mp4")) || (how === "ia" && fs.existsSync(path.join(ROOT, "films", meta.client, n)));
+      let name = base;
+      for (let n = 2; taken(name); n++) name = base + "-" + n;
+      if (how === "rapido") {
+        const out = path.join(path.dirname(file), name + ".mp4");
+        const r = await run("ffmpeg", ["-y", "-v", "error", "-i", path.join(path.resolve(ROOT, meta.project), "assets", "video.mp4"), "-i", file, "-map", "0:v:0", "-map", "1:a:0?", "-c", "copy", "-shortest", "-movflags", "+faststart", out], 300000);
+        if (!r.ok || !fs.existsSync(out)) { fs.rmSync(out, { force: true }); return json(res, { error: "no se pudo quitar el texto: " + (r.log.trim().split("\n").pop() || "ffmpeg falló") }, 500); }
+        // Sin «project»: es del original, y borrar esta copia lo borraría.
+        const { project: _p, qa: _q, fidelity: _f, officialLyrics: _o, ...rest } = meta;
+        fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ ...rest, name, source: path.relative(OUTPUT, file).split(path.sep).join("/"), createdAt: Date.now() }, null, 1));
+        return json(res, { ok: true, path: path.relative(OUTPUT, out).split(path.sep).join("/") });
+      }
+      const st = filmStatus(ROOT);
+      if (!st.ready) return json(res, { error: st.hint }, 400);
+      const films = fs.existsSync(RUNS) ? fs.readdirSync(RUNS).filter((f) => f.endsWith(".json")).map((f) => { try { return JSON.parse(fs.readFileSync(path.join(RUNS, f), "utf8")); } catch { return null; } }).filter((g) => g?.kind === "film" && g.req?.client === meta.client) : [];
+      const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+      if (films.some((g) => g.req.strip === meta.name && ["trabajando", "en cola"].includes(g.status) && (!g.pid || alive(g.pid)))) return json(res, { error: "ya se le está quitando el texto a esa película" }, 409);
+      const info = videoInfo(file);
+      const g = {
+        id: Date.now().toString(36) + "-" + name, kind: "film", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
+        req: { client: meta.client, name, strip: meta.name, noSubs: true, style: meta.style, styleName: meta.styleName, language: meta.language, seconds: info.duration, vertical: info.h >= info.w,
+               mute: !!films.find((x) => x.req.name === meta.name)?.req.mute, model: meta.model,
+               keep: { ...(meta.track ? { track: meta.track } : {}), ...(meta.vozProveedor ? { vozProveedor: meta.vozProveedor, noComercial: !!meta.noComercial } : {}) } },
+      };
+      startRun(g);
+      json(res, { id: g.id });
+    },
     // Galería: todos los MP4 de output/ con sus datos (de su .json, o deducidos de la ruta).
     "GET /api/videos": (req, res) => json(res, { videos: listVideos() }),
     "GET /api/poster": (req, res, q) => {
@@ -1154,9 +1254,21 @@ function ui() {
       json(res, { ok: true, path: path.relative(OUTPUT, out).split(path.sep).join("/") });
     },
     "POST /api/videos/delete": async (req, res) => {
-      const { paths, project } = await body(req);
+      const { paths, project, all } = await body(req);
       if (!Array.isArray(paths) || !paths.length) return json(res, { error: "elige al menos un video" }, 400);
       let videos = 0, projects = 0, where = "la papelera de macOS";
+      // «Todo»: borrado definitivo de todo lo que se generó para el video (libera espacio de verdad; la papelera no lo hace)
+      if (all) {
+        let freed = 0, skipped = 0;
+        for (const rel of paths.slice(0, 300)) {
+          const file = path.resolve(OUTPUT, String(rel));
+          if (!file.startsWith(OUTPUT + path.sep) || !file.endsWith(".mp4") || !fs.existsSync(file)) continue;
+          const r = purgeVideo(file);
+          if (r.busy) { skipped++; continue; }
+          freed += r.bytes; videos++; projects += r.projects;
+        }
+        return json(res, { ok: true, videos, projects, freed, skipped, permanent: true });
+      }
       for (const rel of paths.slice(0, 300)) {
         const file = path.resolve(OUTPUT, String(rel));
         if (!file.startsWith(OUTPUT + path.sep) || !file.endsWith(".mp4") || !fs.existsSync(file)) continue;
@@ -1291,13 +1403,20 @@ print(json.dumps(out))`, query], { encoding: "utf8", timeout: 30000 });
 
 // ---------- galería de videos ----------
 
+// Un video terminado de output/ a partir de la ruta que manda la interfaz (nunca fuera de esa carpeta).
+function outputVideo(rel) {
+  const f = path.resolve(OUTPUT, String(rel ?? ""));
+  if (!f.startsWith(OUTPUT + path.sep) || !f.toLowerCase().endsWith(".mp4") || !fs.existsSync(f)) throw Object.assign(new Error("no encuentro ese video"), { status: 404 });
+  return f;
+}
+
 const probeCache = new Map();
 function videoInfo(file) {
   const st = fs.statSync(file), key = `${file}:${st.mtimeMs}`;
   if (probeCache.has(key)) return probeCache.get(key);
-  const r = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file], { encoding: "utf8" });
-  let info = { duration: 0, w: 0, h: 0 };
-  try { const j = JSON.parse(r.stdout); info = { duration: Number(j.format?.duration) || 0, w: j.streams?.[0]?.width ?? 0, h: j.streams?.[0]?.height ?? 0 }; } catch {}
+  const r = spawnSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height:format=duration", "-of", "json", file], { encoding: "utf8" });
+  let info = { duration: 0, w: 0, h: 0, audio: false };
+  try { const j = JSON.parse(r.stdout), s = j.streams ?? [], v = s.find((x) => x.codec_type === "video"); info = { duration: Number(j.format?.duration) || 0, w: v?.width ?? 0, h: v?.height ?? 0, audio: s.some((x) => x.codec_type === "audio") }; } catch {}
   probeCache.set(key, info);
   return info;
 }
@@ -1319,12 +1438,22 @@ function driveFolder(f) { return String(f || "reels-lyrics").replace(/[:\\]/g, "
 // ¿Está rclone listo con una cuenta de Google Drive? Se usa el primer remoto de tipo «drive».
 function driveStatus() {
   if (!hasBin("rclone"))
-    return { installed: false, ready: false, hint: "Falta rclone. Instálalo con: brew install rclone" };
+    return { installed: false, ready: false, hint: `Falta rclone. Instálalo con: ${process.platform === "win32" ? "winget install Rclone.Rclone (y reinicia la fábrica)" : "brew install rclone"}` };
   const r = spawnSync("rclone", ["config", "dump"], { encoding: "utf8" });
   let remotes = {}; try { remotes = JSON.parse(r.stdout || "{}"); } catch {}
   const name = Object.keys(remotes).find((k) => remotes[k].type === "drive");
   if (!name) return { installed: true, ready: false, hint: "Falta conectar tu Drive. Ejecuta `rclone config`, elige «n» (nuevo), tipo «drive», y autoriza en el navegador con la cuenta que quieras usar." };
   return { installed: true, ready: true, remote: `${name}:`, name };
+}
+
+// Cómo se le puede quitar el texto a un video: "rapido" (la letra va encima de un video limpio que se guardó en el proyecto),
+// "ia" (película por guion: se quita del código y se renderiza) o null. Las copias recortadas comparten la ficha del original
+// (su nombre no coincide con el archivo) y no se ofrecen: el proyecto tiene el video entero.
+function stripKind(file, meta) {
+  if (!meta.project || meta.name !== path.basename(file, ".mp4")) return null;
+  const dir = path.resolve(ROOT, meta.project), within = (d) => dir.startsWith(path.join(ROOT, d) + path.sep);
+  if (["letra", "videoclip"].includes(meta.kind)) return within("projects") && fs.existsSync(path.join(dir, "assets", "video.mp4")) ? "rapido" : null;
+  return meta.kind === "pelicula" && within("films") && fs.existsSync(dir) ? "ia" : null;
 }
 
 function listVideos() {
@@ -1352,7 +1481,7 @@ function listVideos() {
       path: parts.join("/"), type: meta.kind ?? (parts[0] === "film" ? "pelicula" : null), name: path.basename(file, ".mp4"), kind: ia ? "ia" : "plantilla",
       client: meta.client ?? (ia ? parts[1] : null), network: platform ? `${platform.network} ${platform.label}` : null, format: meta.format ?? null,
       track: meta.track ?? null, start: meta.start ?? null, brand: meta.brand ?? null, cta: meta.cta ?? null, model: meta.model ?? null,
-      drive: sent[parts.join("/")] ?? null, qa: meta.qa ?? null, caption: meta.caption ?? null, experimental: !!meta.experimental, project, createdAt: meta.createdAt ?? st.mtimeMs, mtime: st.mtimeMs, size: st.size, ...info,
+      drive: sent[parts.join("/")] ?? null, qa: meta.qa ?? null, caption: meta.caption ?? null, experimental: !!meta.experimental, project, strip: stripKind(file, meta), createdAt: meta.createdAt ?? st.mtimeMs, mtime: st.mtimeMs, size: st.size, ...info,
     };
   }).sort((a, b) => (a.kind === "ia" ? 0 : 1) - (b.kind === "ia" ? 0 : 1) || b.mtime - a.mtime);
 }
@@ -1701,7 +1830,7 @@ function startRun(g) {
   fs.mkdirSync(RUNS, { recursive: true });
   fs.writeFileSync(runFile, JSON.stringify(g, null, 1));
   const log = fs.openSync(runFile.replace(/\.json$/, ".log"), "a");
-  spawn(process.execPath, [path.join(ROOT, "generate.mjs"), runFile], { cwd: ROOT, detached: true, stdio: ["ignore", log, log] }).unref();
+  spawn(process.execPath, [path.join(ROOT, "generate.mjs"), runFile], { cwd: ROOT, detached: true, windowsHide: true, stdio: ["ignore", log, log] }).unref();
 }
 
 function projectPath(rel) {
@@ -1750,6 +1879,62 @@ function toTrash(file) {
   try { fs.renameSync(file, dest); } catch { fs.cpSync(file, dest, { recursive: true }); fs.rmSync(file, { recursive: true, force: true }); }
   return trash.startsWith(path.join(os.homedir(), ".Trash")) ? "la papelera de macOS" : "output/.papelera";
 }
+// ¿Otro video de output/ (distinto de `except`) usa ese proyecto? Entonces no se puede borrar.
+function projectShared(project, except) {
+  const want = path.resolve(ROOT, project);
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name.startsWith(".")) continue;
+      const f = path.join(dir, e.name);
+      if (e.isDirectory()) { if (walk(f)) return true; continue; }
+      if (!e.name.endsWith(".json") || f === except || !fs.existsSync(f.replace(/\.json$/, ".mp4"))) continue;
+      try { const m = JSON.parse(fs.readFileSync(f, "utf8")); if (m.project && path.resolve(ROOT, m.project) === want) return true; } catch {}
+    }
+    return false;
+  };
+  return fs.existsSync(OUTPUT) && walk(OUTPUT);
+}
+// Borra para siempre un video y todo lo que se creó para él. Nunca toca nada fuera de output/, projects/, films/, motion/_clips/ ni runs/.
+function purgeVideo(file) {
+  const side = file.replace(/\.mp4$/, ".json");
+  let meta = {}; try { meta = JSON.parse(fs.readFileSync(side, "utf8")); } catch {}
+  // Una copia (recortada, con voz…) puede llevar la ficha del original: su nombre y su proyecto son los de otro video.
+  // Entonces solo se borra el archivo y su ficha; el proyecto y las generaciones siguen siendo del original.
+  const own = !meta.name || meta.name === path.basename(file, ".mp4");
+  const client = safeName(meta.client ?? path.basename(path.dirname(file)));
+  const name = safeName(own ? meta.name ?? path.basename(file, ".mp4") : path.basename(file, ".mp4"));
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  // sus generaciones (runs/<id>.json) — si alguna sigue en marcha, no se borra nada
+  const runs = [];
+  for (const f of fs.existsSync(RUNS) ? fs.readdirSync(RUNS).filter((f) => f.endsWith(".json")) : []) {
+    try {
+      const g = JSON.parse(fs.readFileSync(path.join(RUNS, f), "utf8"));
+      if (g.req?.client !== client || g.req?.name !== name) continue;
+      if (["trabajando", "en cola"].includes(g.status) && g.pid && alive(g.pid)) return { busy: true };
+      runs.push(path.join(RUNS, f), path.join(RUNS, f.replace(/\.json$/, ".log")));
+    } catch {}
+  }
+  const inside = (p, base) => p.startsWith(base + path.sep);
+  const targets = new Set([file, side, file.replace(/\.mp4$/, ".srt"), ...runs]);
+  try { const st = fs.statSync(file); const rel = path.relative(OUTPUT, file).split(path.sep).join("/"); targets.add(path.join(OUTPUT, ".posters", `${createHash("sha1").update(`${rel}:${st.mtimeMs}:${st.size}`).digest("hex").slice(0, 16)}.jpg`)); } catch {}
+  let projects = 0;
+  if (own && meta.project && !projectShared(meta.project, side)) {
+    const dir = path.resolve(ROOT, meta.project);
+    if ((inside(dir, path.join(ROOT, "projects")) || inside(dir, path.join(ROOT, "films"))) && fs.existsSync(dir)) { targets.add(dir); projects++; }
+  }
+  // videoclip con Lemo: la película base, su copia en .clipbase y el fondo animado
+  if (own && meta.kind === "videoclip") {
+    for (const p of [path.join(ROOT, "films", client, `clip-${name}`), path.join(OUTPUT, ".clipbase", client, `${name}.mp4`), path.join(ROOT, "motion", "_clips", `${client}-${name}`)])
+      if (fs.existsSync(p)) { targets.add(p); projects++; }
+  }
+  let bytes = 0;
+  for (const t of targets) {
+    if (!fs.existsSync(t)) continue;
+    bytes += fs.statSync(t).isDirectory() ? countFiles(t).bytes : fs.statSync(t).size;
+    fs.rmSync(t, { recursive: true, force: true });
+  }
+  return { bytes, projects };
+}
 function countFiles(dir, re) {
   let n = 0, bytes = 0;
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.name.startsWith(".")) continue; const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (!re || re.test(e.name)) { n++; bytes += fs.statSync(p).size; } } };
@@ -1765,6 +1950,13 @@ function clientBusy(name) {
   return fs.readdirSync(RUNS).filter((f) => f.endsWith(".json")).some((f) => {
     try { const g = JSON.parse(fs.readFileSync(path.join(RUNS, f), "utf8")); return ["trabajando", "en cola"].includes(g.status) && g.req?.client === name && (!g.pid || (() => { try { process.kill(g.pid, 0); return true; } catch { return false; } })()); } catch { return false; }
   });
+}
+
+// Canciones creadas con Eleven Music: su letra es la guardada aquí; buscarla en internet daría la de otra con el mismo título.
+const isOriginal = (id) => musicLibrary()[id]?.source === "eleven-music";
+function ownLyrics(id) {
+  const f = isOriginal(id) && path.join(MUSIC, `${id}.letra.txt`);
+  return f && fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null;
 }
 
 function musicLibrary() {

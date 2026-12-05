@@ -16,7 +16,7 @@ import { revisa, apunta } from "./presupuesto.mjs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { hasBin } from "./bin.mjs";
+import { hasBin, resolveBin } from "./bin.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG = path.join(ROOT, "ai-config.json");
@@ -167,7 +167,9 @@ export function extractJson(text) {
 // ---------- ejecución de una herramienta ----------
 function exec(bin, args, { cwd = os.tmpdir(), env = {}, input, timeout = 240000, watch } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { cwd, env: { ...process.env, HYPERFRAMES_SKIP_SKILLS: "1", ...env }, stdio: [input != null ? "pipe" : "ignore", "pipe", "pipe"] });
+    const cli = resolveBin(bin);
+    if (!cli.executable) return reject(new Error(`no encuentro la herramienta \`${bin}\``));
+    const child = spawn(cli.executable, [...cli.prefix, ...args], { cwd, env: { ...process.env, HYPERFRAMES_SKIP_SKILLS: "1", ...env }, stdio: [input != null ? "pipe" : "ignore", "pipe", "pipe"] });
     let out = "", err = "", done = false;
     const finish = (fn, v) => { if (done) return; done = true; clearTimeout(timer); fn(v); };
     const check = (chunk) => { const w = watch?.(out + err); if (w) { child.kill(); finish(reject, new Error(w)); } };

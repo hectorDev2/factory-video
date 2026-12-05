@@ -380,6 +380,7 @@ body { overflow: hidden; }
 .page-h .grow { flex: 1; }
 .card2 { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 20px; }
 .card2 + .card2 { margin-top: 16px; }
+.hint a { color: var(--accent); }
 .card2 h3 { font-family: var(--font-head); margin: 0; font-size: 16px; }
 .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
 .center { text-align: center; }
@@ -648,7 +649,7 @@ dialog.lyr-dlg .ly-right { overflow-y: auto; }
 dialog.lyr-dlg .ly-foot { flex: none; border-top: 1px solid var(--line); border-bottom: 0; justify-content: flex-end; background: rgba(21, 24, 30, .98); }
 @media (max-height: 760px) { .live { max-height: 300px; } .fx .fp { height: 48px; } }
 
-.mk .modes2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+.mk .modes2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .mk .mode { text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; cursor: pointer; color: var(--ink); }
 .mk .mode b { display: block; font-family: var(--font-head); font-size: 15px; }
 .mk .mode small { display: block; margin-top: 4px; color: var(--dim); font-size: 12px; line-height: 1.35; }
@@ -968,6 +969,7 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
       <section class="view" id="v-motion" hidden></section>
       <section class="view" id="v-guion" hidden></section>
       <section class="view" id="v-clip" hidden></section>
+      <section class="view" id="v-voz" hidden></section>
       <section class="view" id="v-drive" hidden></section>
       <section class="view" id="v-descargas" hidden></section>
       <section class="view" id="v-hacer" hidden></section>
@@ -1570,8 +1572,22 @@ function renderVideoDetail(box, v, opts = {}) {
   const a = document.createElement("a"); a.className = "btn primary"; a.href = videoUrl(v); a.download = `${v.name}.mp4`; a.textContent = "Descargar MP4"; acts.append(a);
   const mk = (label, fn) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = label; b.onclick = fn; acts.append(b); return b; };
   if (v.client) mk("♪ Subtitular", () => lyricsDialog(v.client, v.path, { fromOutput: true, url: videoUrl(v), label: v.name }));
+  if (v.strip) {
+    const sb = mk("🧹 Quitar subtítulos", async () => {
+      if (v.strip === "ia" && !confirm("La IA quita el texto de la película y la vuelve a renderizar. Puede tardar bastante y gasta de tu plan. Se guarda como una copia. ¿Seguir?")) return;
+      sb.disabled = true; sb.textContent = "Quitando…";
+      try {
+        const r = await api("/api/output/strip-text", { path: v.path });
+        if (r.id) { pollRuns(); bgRun(r.id, "Quitar subtítulos"); }
+        else { toast("Copia sin subtítulos creada"); await loadVideos(); refreshVideosView(); closeModal(); return; }
+      } catch (e) { toast(e.message, true); }
+      sb.disabled = false; sb.textContent = "🧹 Quitar subtítulos";
+    });
+    sb.title = v.strip === "ia" ? "La IA quita el texto de la película y la vuelve a renderizar; se guarda como una copia" : "Guarda una copia del video sin la letra encima, en segundos";
+  }
   mk("✂ Recortar", () => trimPanel(box, v, video)).title = "Quita segundos del inicio o del final; se guarda como una copia";
   mk("🎵 Poner canción", () => songDialog(v)).title = "Une una canción descargada a este video y lo guarda como un video nuevo (el original no se toca)";
+  mk("🎙 Poner voz", () => { closeModal(); go("voz", v.path); }).title = "Añade una voz clonada que diga tu texto; se guarda como un video nuevo";
   mk("📤 Enviar a TikTok", () => tiktokDialog(v)).title = "Lo sube como borrador a la bandeja de tu app de TikTok, ahora o a la hora que elijas";
   mk("🗑 Eliminar", () => confirmDelete([v], afterDelete)).classList.add("danger");
   mk("Mostrar en Finder", () => api("/api/reveal", { path: v.path }).catch((e) => toast(e.message, true)));
@@ -2179,12 +2195,12 @@ async function upload(items, slotId) {
 // ===================== Navegación y estructura (diseño de Stitch) =====================
 const enc = encodeURIComponent;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const VIEWS = ["inicio", "hacer", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "clip", "drive", "descargas", "tiktok", "marketing", "musica", "ajustes"];
+const VIEWS = ["inicio", "hacer", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "clip", "voz", "drive", "descargas", "tiktok", "marketing", "musica", "ajustes"];
 // Cada pantalla pertenece a una de las 6 entradas del menú; las demás se alcanzan por sus pestañas internas.
-const NAVMAP = { inicio: "inicio", hacer: "hacer", reel: "hacer", crear: "hacer", motion: "hacer", guion: "hacer", clip: "hacer", videos: "biblioteca", drive: "biblioteca", descargas: "biblioteca", musica: "biblioteca", marketing: "publicar", tiktok: "publicar", clientes: "clientes", cliente: "clientes", ajustes: "ajustes" };
+const NAVMAP = { inicio: "inicio", hacer: "hacer", reel: "hacer", crear: "hacer", motion: "hacer", guion: "hacer", clip: "hacer", voz: "hacer", videos: "biblioteca", drive: "biblioteca", descargas: "biblioteca", musica: "biblioteca", marketing: "publicar", tiktok: "publicar", clientes: "clientes", cliente: "clientes", ajustes: "ajustes" };
 const ALIAS = { biblioteca: "videos", publicar: "marketing" };   // lo que abre cada entrada del menú que no es una pantalla
 const SUBTABS = {
-  hacer: [["reel", "Subtitular un reel"], ["crear", "Video con música e imágenes"], ["motion", "Motion graphics"], ["guion", "Película por guion"], ["clip", "Videoclip con letra"]],
+  hacer: [["reel", "Subtitular un reel"], ["crear", "Video con música e imágenes"], ["motion", "Motion graphics"], ["guion", "Película por guion"], ["clip", "Videoclip con letra"], ["voz", "Clonar voz"]],
   biblioteca: [["videos", "Videos"], ["drive", "Drive"], ["descargas", "Descargas"], ["musica", "Música"]],
   publicar: [["marketing", "Marketing"], ["tiktok", "TikTok"]],
 };
@@ -2206,7 +2222,7 @@ function go(view, arg) {
   if (location.hash !== hash) history.replaceState(null, "", hash);
   $("#main").scrollTop = 0;
   watchSubTabs(view);
-  ({ inicio: renderHome, hacer: renderHacer, tiktok: renderTikTokView, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, clip: renderClip, drive: renderDrive, descargas: renderDescargas, marketing: renderMarketing, musica: renderMusica, ajustes: renderAjustes })[view](arg);
+  ({ inicio: renderHome, hacer: renderHacer, tiktok: renderTikTokView, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, clip: renderClip, voz: renderVoz, drive: renderDrive, descargas: renderDescargas, marketing: renderMarketing, musica: renderMusica, ajustes: renderAjustes })[view](arg);
 }
 $$(".nav2 button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go); });
@@ -3241,6 +3257,7 @@ async function renderClip() {
     const out = $("#clLyrOut"), btn = $("#clLyr"); btn.disabled = true; out.innerHTML = '<p class="hint" style="margin:0">Buscando…</p>';
     try {
       const r = await api(`/api/track/lyrics?id=${enc($("#clTrack").value)}&start=${Number($("#clStart").value) || 0}&len=${Number($("#clDur").value) || 30}`);
+      if (r.own) { $("#clLyrText").value = r.own; $("#clLyrText").oninput(); out.innerHTML = '<p class="hint" style="margin:0">✅ Es una canción tuya: se usa la letra con la que la creaste.</p>'; btn.disabled = false; return; }
       if (!r.found) { out.innerHTML = '<p class="hint" style="margin:0">⚠ No hay letra oficial con tiempos para esta canción. Pega la letra en el cuadro de abajo (<b>recomendado</b>) o se usará la transcripción de la voz (<b>sin verificar</b>).</p>'; return; }
       out.innerHTML = `<p class="hint" style="margin:0 0 8px">✅ Letra oficial encontrada: <b>${esc(r.artist)} — ${esc(r.title)}</b> · ${r.lines.length} líneas en tu fragmento${r.drift > 6 ? ` · ⚠ la duración difiere ${Math.round(r.drift)} s: puede ser otra versión` : ""}</p><ol class="cl-lines"></ol>`;
       for (const l of r.lines) { const li = document.createElement("li"); li.innerHTML = `<small>${mmss(Math.max(0, l.t))}</small><span></span>`; $("span", li).textContent = l.text || "♪"; $(".cl-lines", out).append(li); }
@@ -3295,7 +3312,7 @@ async function renderGuion() {
         <label class="field">Idioma<select id="guLang"><option value="es">Español</option><option value="en">Inglés</option></select></label>
         <label class="field">Formato<select id="guFmt"><option value="v">Vertical 9:16 (redes)</option><option value="h">Horizontal 16:9</option></select></label>
         <label class="field">Duración (s)<input id="guSec" type="number" min="20" max="180" value="45" /></label>
-        <label class="field">IA directora<select id="guModel"><option value="claude:sonnet">Claude Sonnet · gasta menos (recomendada con Pro)</option><option value="claude:opus">Claude Opus · máxima calidad</option></select></label><label class="field">Esfuerzo<select id="guEffort"><option value="medium">Medio · más rápido y barato</option><option value="high">Alto · más cuidado</option></select></label><label class="check" style="align-self:end"><input type="checkbox" id="guVoice" checked /> Con narración</label><label class="check" style="align-self:end" title="Antes de construir (lo que más tarda y gasta) te enseña la historia escena por escena para aprobarla o pedir cambios"><input type="checkbox" id="guApprove" checked /> Revisar la historia antes de construir</label><label class="check" style="align-self:end" title="El video sale mudo (con una pista de silencio): ideal para ponerle después un sonido o la canción desde la biblioteca de TikTok o Instagram"><input type="checkbox" id="guMute" /> <span id="guMuteLbl">Sin audio (video mudo)</span></label></div>
+        <label class="field">IA directora<select id="guModel"><option value="claude:sonnet">Claude Sonnet · gasta menos (recomendada con Pro)</option><option value="claude:opus">Claude Opus · máxima calidad</option></select></label><label class="field">Esfuerzo<select id="guEffort"><option value="medium">Medio · más rápido y barato</option><option value="high">Alto · más cuidado</option></select></label><label class="check" style="align-self:end"><input type="checkbox" id="guVoice" checked /> Con narración</label><label class="check" style="align-self:end" title="Antes de construir (lo que más tarda y gasta) te enseña la historia escena por escena para aprobarla o pedir cambios"><input type="checkbox" id="guApprove" checked /> Revisar la historia antes de construir</label><label class="check" style="align-self:end" title="El video sale mudo (con una pista de silencio): ideal para ponerle después un sonido o la canción desde la biblioteca de TikTok o Instagram"><input type="checkbox" id="guMute" /> <span id="guMuteLbl">Sin audio (video mudo)</span></label><label class="check" style="align-self:end" title="Ningún texto sobre la imagen: ni narración, ni letra, ni versos, ni títulos. Solo queda el de los objetos dibujados, como un cartel"><input type="checkbox" id="guNoSubs" /> Sin subtítulos</label></div>
     </section>
     <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>2 · Elige el estilo</h3><span class="hint" id="guPick">Ninguno elegido</span></div>
       <div class="chips" id="guCats"></div><div class="gu-grid" id="guGrid"></div></section>
@@ -3411,13 +3428,15 @@ async function startFilm() {
   const script = $("#guScript").value.trim(), name = $("#guName").value.trim();
   if (script.length < 30) { $("#guScript").focus(); return toast("Escribe el guion (al menos un par de frases).", true); }
   if (!gu.style) return toast("Elige un estilo.", true);
+  // La pantalla se lee del disco, pero el servidor no: uno sin reiniciar ignoraría la casilla.
+  if ($("#guNoSubs").checked && !gu.data.noSubs) return toast("Para hacerla sin subtítulos, reinicia la fábrica y recarga esta página.", true);
   if (!$("#guClient").value) return toast("Primero crea un cliente.", true);
   const x = gu.data.styles.find((y) => y.slug === gu.style);
   if (x.needsImages && !confirm(`«${x.name}» dibuja con un generador de imágenes que tienes que aportar (por ejemplo Codex). ¿Seguir de todos modos?`)) return;
   $("#guGo").disabled = true; $("#guMsg").textContent = "";
   try {
     if (gu.mode === "song" && !gu.songName) { $("#guHear")?.scrollIntoView({ block: "center" }); $("#guGo").disabled = false; return toast("Primero arma el guion con la IA a partir del fragmento.", true); }
-    const { id } = await api("/api/film", { client: $("#guClient").value, name: gu.mode === "song" ? gu.songName : (name || x.film), song: gu.mode === "song", style: gu.style, script, language: $("#guLang").value, vertical: $("#guFmt").value === "v", seconds: gu.mode === "song" ? gu.songSec : (Number($("#guSec").value) || 45), voice: $("#guVoice").checked, mute: $("#guMute").checked, approve: $("#guApprove").checked, model: $("#guModel").value, effort: $("#guEffort").value });
+    const { id } = await api("/api/film", { client: $("#guClient").value, name: gu.mode === "song" ? gu.songName : (name || x.film), song: gu.mode === "song", style: gu.style, script, language: $("#guLang").value, vertical: $("#guFmt").value === "v", seconds: gu.mode === "song" ? gu.songSec : (Number($("#guSec").value) || 45), voice: $("#guVoice").checked, mute: $("#guMute").checked, noSubs: $("#guNoSubs").checked, approve: $("#guApprove").checked, model: $("#guModel").value, effort: $("#guEffort").value });
     const box = $("#guRun"); box.hidden = false; $("#guRes").innerHTML = ""; $("#guBar").style.width = "0"; box.scrollIntoView({ behavior: "smooth", block: "nearest" });
     let r = await pollRun(id, { bar: $("#guBar"), status: $("#guSt"), time: $("#guTm"), act: $("#guAct") });
     while (r.status === "por aprobar") {
@@ -3586,6 +3605,7 @@ async function renderMusica() {
         <div class="modes2" id="mkModes">
           <button type="button" class="mode on" data-m="ai"><b>✨ A medida de un cliente</b><small>La IA lee su web y su contenido y decide cómo debe sonar</small></button>
           <button type="button" class="mode" data-m="man"><b>🎛️ La armo yo</b><small>Eliges el estilo, la velocidad y el ánimo</small></button>
+          <button type="button" class="mode" data-m="el"><b>🎤 Cantada o instrumental</b><small>Canción original con tu cuenta de ElevenLabs</small></button>
         </div>
 
         <div id="mkAi">
@@ -3598,6 +3618,18 @@ async function renderMusica() {
             <div class="row" style="margin:10px 0 0"><label class="field">Duración (segundos)<input id="gaDur" type="number" min="20" max="150" value="45" style="width:110px" /></label>
               <label class="field">IA que decide la música<select id="gaModel"></select></label></div>
           </details>
+        </div>
+
+        <div id="mkEl" hidden>
+          <p class="hint" id="elOff" style="margin:0 0 12px"${state.elevenlabs ? " hidden" : ""}>⚠ Primero conecta tu cuenta de ElevenLabs. <button type="button" class="linkbtn" data-go="voz">Conectar →</button></p>
+          <label class="field">¿Cómo debe sonar?<textarea id="elIdea" rows="3" style="width:100%;resize:vertical" placeholder="Ej.: cumbia alegre, 100 BPM, guitarra eléctrica, voz femenina cálida"></textarea></label>
+          <label class="field" style="margin-top:12px">Voz<select id="elVoz"><option value="instrumental">Sin voz (instrumental)</option><option value="es">Cantada: la IA escribe la letra en español</option><option value="en">Cantada: la IA escribe la letra en inglés</option><option value="letra">Cantada: con mi letra</option></select></label>
+          <label class="field" id="elLetraL" style="margin-top:12px" hidden>Tu letra <span class="hint">(un verso por línea; deja una línea en blanco entre estrofas o escribe [Coro])</span><textarea id="elLetra" rows="9" maxlength="6000" style="width:100%;resize:vertical"></textarea></label>
+          <div class="row" style="margin:12px 0 0"><label class="field">Duración (segundos)<input id="elDur" type="number" min="10" max="300" value="60" style="width:110px" /></label>
+            <label class="field grow">Nombre<input id="elName" maxlength="60" placeholder="Promo verano" /></label>
+            <label class="field">Cliente<select id="elClient"><option value="">— ninguno —</option>${state.clients.map((c) => `<option${c === state.client ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label></div>
+          <button class="btn primary wide big" id="elGo" type="button" style="margin-top:16px">🎤 Crear la canción</button>
+          <p class="hint" style="margin:10px 0 0">Gasta créditos de tu plan. No nombres artistas ni canciones. <b>Licencia:</b> los planes Starter, Creator y Pro son solo para uso individual; para una empresa hace falta Scale, Business o Enterprise. Salvo el Enterprise completo, no cubre cine, TV ni radio. <a href="https://elevenlabs.io/music-terms" target="_blank" rel="noopener">Ver condiciones</a></p>
         </div>
 
         <div id="mkMan" hidden>
@@ -3627,7 +3659,16 @@ async function renderMusica() {
   initSongGen(); bindFetch();
   $("#gaModel").innerHTML = aiOptionsHtml(aiDefault());
   // dos caminos
-  $$("#mkModes .mode").forEach((b) => (b.onclick = () => { $$("#mkModes .mode").forEach((x) => x.classList.toggle("on", x === b)); $("#mkAi").hidden = b.dataset.m !== "ai"; $("#mkMan").hidden = b.dataset.m !== "man"; }));
+  $$("#mkModes .mode").forEach((b) => (b.onclick = () => { $$("#mkModes .mode").forEach((x) => x.classList.toggle("on", x === b)); $("#mkAi").hidden = b.dataset.m !== "ai"; $("#mkMan").hidden = b.dataset.m !== "man"; $("#mkEl").hidden = b.dataset.m !== "el"; }));
+  $("#elVoz").onchange = () => ($("#elLetraL").hidden = $("#elVoz").value !== "letra");
+  $("#elGo").onclick = async () => {
+    const btn = $("#elGo"); btn.disabled = true; btn.textContent = "Creando la canción… (puede tardar unos minutos)";
+    try {
+      const r = await api("/api/music/eleven", { idea: $("#elIdea").value, voz: $("#elVoz").value, letra: $("#elLetra").value, segundos: $("#elDur").value, name: $("#elName").value, client: $("#elClient").value });
+      await load(r.id); showNewSong(r.id); toast("Canción creada");
+    } catch (e) { toast(e.message, true); }
+    btn.disabled = false; btn.textContent = "🎤 Crear la canción";
+  };
   // ideas rápidas
   for (const t of ["Antojo y fiesta", "Calma y lujo", "Energía y confianza", "Diversión juvenil", "Cálido y familiar"]) { const b = document.createElement("button"); b.type = "button"; b.className = "pillbtn"; b.textContent = t; b.onclick = () => { $("#gaHint").value = t; $("#gaHint").focus(); }; $("#gaIdeas").append(b); }
   // estilos como tarjetas
@@ -3945,6 +3986,123 @@ function lyricsDialog(client, source, opts = {}) {
 
 
 
+// ===================== Clonar voz (ElevenLabs): clonar → locutar un texto o letra → ponerlo a un video =====================
+async function renderVoz(videoPath) {
+  const v = $("#v-voz");
+  const head = `<div class="page-h"><div><span class="eyebrow">Voz</span><h1>Clonar voz</h1><p class="hint" style="margin:6px 0 0;max-width:660px">Clona una voz con tu cuenta de ElevenLabs, haz que diga un texto o la letra de una canción y pónsela a un video que no tenga música o narración.</p></div></div>`;
+  v.innerHTML = head + '<p class="hint">Cargando…</p>';
+  let d;
+  try { [d] = await Promise.all([api("/api/voces"), loadVideos()]); } catch (e) { v.innerHTML = head + '<p class="hint"></p>'; v.lastElementChild.textContent = e.message; return; }
+  state.elevenlabs = d.configurado;
+  if (state.tab !== "voz") return;
+  if (!d.configurado || d.aviso) {
+    v.innerHTML = head + `<section class="card2"><div class="wz-card-h"><h3>Conecta tu cuenta de ElevenLabs</h3></div>
+      <p class="hint" id="voWarn" style="margin:0 0 10px"></p>
+      <p class="hint" style="margin:0 0 10px">Crea una clave en <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">elevenlabs.io → API keys</a> con acceso a voces (leer y escribir) y a texto a voz. Se guarda solo en este equipo.</p>
+      <div class="row" style="margin:0"><input id="voKey" type="password" placeholder="Pega aquí tu clave" autocomplete="off" style="flex:1" /><button class="btn primary" id="voKeyGo" type="button">Conectar</button></div></section>`;
+    $("#voWarn").textContent = d.aviso ? "⚠ " + d.aviso : "";
+    $("#voKeyGo").onclick = async () => {
+      const key = $("#voKey").value.trim(); if (!key) return toast("Pega tu clave.", true);
+      const b = $("#voKeyGo"); b.disabled = true; b.textContent = "Comprobando…";
+      try { await api("/api/voces/cuenta", { apiKey: key }); toast("Cuenta conectada"); renderVoz(videoPath); }
+      catch (e) { toast(e.message, true); b.disabled = false; b.textContent = "Conectar"; }
+    };
+    return;
+  }
+  const mias = d.voces.filter((x) => x.clonada), otras = d.voces.filter((x) => !x.clonada);
+  const ops = (l) => l.map((x) => `<option value="${esc(x.id)}">${esc(x.nombre)}</option>`).join("");
+  // Primero los videos sin sonido: son los que esperan una voz.
+  const vids = [...state.videos].sort((a, b) => a.audio - b.audio || b.mtime - a.mtime);
+  v.innerHTML = head + `
+    <section class="card2"><div class="wz-card-h"><h3>1 · La voz</h3><span class="hint" id="voAcc"></span><button class="linkbtn" id="voOut" type="button">Desconectar</button></div>
+      <div class="row" style="margin:0;align-items:end"><label class="field" style="flex:1;min-width:220px">Voz<select id="voVoz">${mias.length ? `<optgroup label="Tus voces clonadas">${ops(mias)}</optgroup>` : ""}${otras.length ? `<optgroup label="Otras voces de tu cuenta">${ops(otras)}</optgroup>` : ""}</select></label>
+        <button class="btn" id="voHear" type="button">▶ Escuchar muestra</button></div>
+      <details style="margin-top:14px"${mias.length ? "" : " open"}><summary style="cursor:pointer">＋ Clonar una voz nueva</summary>
+        <div class="row" style="margin:12px 0 0"><label class="field" style="flex:1;min-width:180px">Nombre<input id="voName" maxlength="80" placeholder="Ej.: Mi voz" /></label>
+          <label class="field" style="flex:2;min-width:220px">Grabaciones<input id="voFiles" type="file" accept="audio/*,video/*" multiple /></label></div>
+        <p class="hint" style="margin:8px 0 0">Lo ideal: de 1 a 2 minutos de una sola persona hablando, sin música ni eco.</p>
+        <label class="check"><input type="checkbox" id="voClean" /> Quitar el ruido de fondo (solo si lo hay)</label>
+        <label class="check"><input type="checkbox" id="voOk" /> Es mi voz, o tengo permiso de su dueño para clonarla</label>
+        <div class="row" style="margin:12px 0 0"><button class="btn primary" id="voClone" type="button">Clonar la voz</button></div></details></section>
+    <section class="card2"><div class="wz-card-h"><h3>2 · Lo que dice</h3></div>
+      <div class="row" style="margin:0 0 10px;align-items:end"><label class="field" style="flex:1;min-width:220px">Traer la letra o el texto de…<select id="voSrc"><option value="">— lo escribo yo —</option>
+        <optgroup label="Canciones">${state.tracks.map((t) => `<option value="t:${esc(t.id)}">${esc(t.artist ? t.artist + " — " : "")}${esc(t.title ?? t.id)}</option>`).join("")}</optgroup>
+        <optgroup label="Videos">${vids.filter((x) => x.audio).map((x) => `<option value="v:${esc(x.path)}">${esc(x.name)}</option>`).join("")}</optgroup></select></label>
+        <button class="btn" id="voGet" type="button">Traer texto</button></div>
+      <textarea id="voText" rows="7" maxlength="${d.maxTexto}" style="width:100%;resize:vertical" placeholder="Escribe lo que dirá la voz."></textarea>
+      <p class="hint" style="margin:6px 0 0"><span id="voCount"></span> La voz <b>recita</b> la letra, no la canta.</p>
+      <div class="row" style="margin:12px 0 0;align-items:end"><label class="field">Modelo<select id="voModel">${d.modelos.map((m) => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join("")}</select></label>
+        <button class="btn primary" id="voSay" type="button">🎙 Crear el audio</button></div></section>
+    <section class="card2"><div class="wz-card-h"><h3>3 · Ponérsela a un video</h3></div><div id="voPut"></div></section>`;
+  $("#voAcc").textContent = d.cuenta ? `${d.cuenta.usados.toLocaleString("es")} de ${d.cuenta.limite.toLocaleString("es")} créditos usados${d.cuenta.puedeClonar ? "" : " · ⚠ tu plan no permite clonar voces"}` : "Cuenta conectada";
+  $("#voOut").onclick = async () => { if (!confirm("¿Quitar la clave de ElevenLabs de este equipo?")) return; try { await api("/api/voces/cuenta", { apiKey: "" }); renderVoz(videoPath); } catch (e) { toast(e.message, true); } };
+  const voz = () => d.voces.find((x) => x.id === $("#voVoz").value);
+  $("#voHear").onclick = () => (voz()?.muestra ? vozPlay(voz().muestra) : toast("Esta voz aún no tiene muestra: crea un audio para oírla."));
+  // Botón ocupado mientras dura la tarea; los errores salen como aviso.
+  const busy = async (btn, label, fn) => { const old = btn.textContent; btn.disabled = true; btn.textContent = label; try { await fn(); } catch (e) { toast(e.message, true); } btn.disabled = false; btn.textContent = old; };
+  $("#voClone").onclick = (e) => {
+    const files = [...$("#voFiles").files];
+    if (!$("#voName").value.trim()) return toast("Ponle un nombre a la voz.", true);
+    if (!files.length) return toast("Añade al menos una grabación.", true);
+    if (!$("#voOk").checked) return toast("Confirma que tienes permiso para clonar esa voz.", true);
+    busy(e.currentTarget, "Clonando…", async () => {
+      const fd = new FormData(); fd.append("nombre", $("#voName").value); fd.append("permiso", "1"); fd.append("limpiar", $("#voClean").checked ? "1" : "0");
+      for (const f of files) fd.append("archivos", f);
+      const r = await fetch("/api/voces/clonar", { method: "POST", body: fd }), j = await r.json();
+      if (!r.ok) throw new Error(j.error || "no se pudo clonar");
+      d.voces.push({ id: j.id, nombre: j.nombre, clonada: true, muestra: null });
+      const o = new Option(j.nombre, j.id); $("#voVoz").prepend(o); $("#voVoz").value = j.id;
+      $("#voName").value = ""; $("#voFiles").value = ""; $("#voOk").checked = false;
+      toast(j.verificar ? "Voz creada: ElevenLabs pide verificarla en su web antes de usarla" : "Voz clonada");
+    });
+  };
+  const count = () => ($("#voCount").textContent = `${$("#voText").value.length} / ${d.maxTexto} caracteres.`);
+  $("#voText").oninput = count; count();
+  $("#voGet").onclick = (e) => {
+    const s = $("#voSrc").value; if (!s) return toast("Elige una canción o un video.", true);
+    busy(e.currentTarget, "Buscando la letra… (puede tardar unos minutos)", async () => {
+      const r = await api("/api/voces/texto", s.startsWith("t:") ? { track: s.slice(2) } : { path: s.slice(2) });
+      if (!$("#voText")) return;
+      $("#voText").value = r.texto.slice(0, d.maxTexto); count();
+      toast(r.texto.length > d.maxTexto ? "El texto era muy largo: se recortó" : r.oficial ? "Letra oficial encontrada" : "Transcrito de lo que se oye: revísalo antes de usarlo");
+    });
+  };
+  $("#voSay").onclick = (e) => {
+    if (!$("#voText").value.trim()) return toast("Escribe lo que dirá la voz.", true);
+    busy(e.currentTarget, "Creando el audio…", async () => {
+      const a = await api("/api/voces/locutar", { texto: $("#voText").value, voz: $("#voVoz").value, nombreVoz: voz()?.nombre, modelo: $("#voModel").value });
+      d.audios.unshift(a);
+      if (!$("#voPut")) return;
+      drawPut(); vozPlay(`/api/voces/audio?id=${enc(a.id)}`); toast("Audio creado");
+    });
+  };
+  function drawPut() {
+    const box = $("#voPut"), prev = $("#voVid")?.value ?? videoPath;
+    if (!d.audios.length) { box.innerHTML = '<p class="hint" style="margin:0">Crea primero un audio en el paso 2.</p>'; return; }
+    if (!vids.length) { box.innerHTML = '<p class="hint" style="margin:0">Aún no hay videos en tu Biblioteca.</p>'; return; }
+    box.innerHTML = `<div class="row" style="margin:0;align-items:end"><label class="field" style="flex:1;min-width:240px">Audio<select id="voAud">${d.audios.map((a) => `<option value="${esc(a.id)}">${esc(a.nombreVoz || "Voz")} (${mmss(a.duracion ?? 0)}) · ${esc(String(a.texto ?? "").slice(0, 50))}</option>`).join("")}</select></label>
+        <button class="btn" id="voPlay" type="button">▶ Escuchar</button><a class="btn" id="voDl" style="color:var(--ink);text-decoration:none">Descargar</a><button class="btn danger" id="voDel" type="button">Eliminar</button></div>
+      <div class="row" style="margin:12px 0 0;align-items:end"><label class="field" style="flex:1;min-width:240px">Video<select id="voVid">${vids.map((x) => `<option value="${esc(x.path)}">${x.audio ? "" : "🔇 sin sonido · "}${esc(x.client ? x.client + " · " : "")}${esc(x.name)} (${mmss(x.duration)})</option>`).join("")}</select></label>
+        <label class="field">La voz empieza en (s)<input id="voAt" type="number" min="0" step="0.5" value="0" style="width:110px" /></label></div>
+      <label class="check" id="voKeepL"><input type="checkbox" id="voKeep" checked /> Mantener la música del video y bajarla mientras habla la voz</label>
+      <div class="row" style="margin:12px 0 0"><button class="btn primary big" id="voGo" type="button">🎬 Poner la voz al video</button><span class="hint">Se guarda como un video nuevo; el original no se toca.</span></div><div id="voRes"></div>`;
+    if (vids.some((x) => x.path === prev)) $("#voVid").value = prev;
+    const sync = () => { const a = $("#voAud").value; $("#voDl").href = `/api/voces/audio?id=${enc(a)}`; $("#voDl").download = a + ".mp3"; $("#voKeepL").hidden = !vids.find((x) => x.path === $("#voVid").value)?.audio; };
+    $("#voAud").onchange = $("#voVid").onchange = sync; sync();
+    $("#voPlay").onclick = () => vozPlay($("#voDl").href);
+    $("#voDel").onclick = async () => { const id = $("#voAud").value; if (!confirm("¿Eliminar este audio? Los videos que ya lo usan no cambian.")) return; try { vozPlay(); await api("/api/voces/eliminar", { id }); d.audios = d.audios.filter((a) => a.id !== id); drawPut(); } catch (e) { toast(e.message, true); } };
+    $("#voGo").onclick = (e) => busy(e.currentTarget, "Uniendo…", async () => {
+      const r = await api("/api/voces/asignar", { path: $("#voVid").value, audio: $("#voAud").value, desde: Number($("#voAt").value) || 0, mantener: $("#voKeep").checked });
+      await loadVideos(); if (!$("#voRes")) return;
+      $("#voRes").innerHTML = `<video class="mo-vid" controls playsinline src="/api/output?path=${enc(r.path)}&m=${Date.now()}"></video>${r.ritmo > 1.01 ? `<p class="hint">La voz se aceleró un ${Math.round((r.ritmo - 1) * 100)} % para que cupiera.</p>` : ""}<p class="hint"><button class="linkbtn" data-go="videos">Ver en Videos →</button></p>`;
+      toast("Video con voz listo");
+    });
+  }
+  drawPut();
+}
+// Un solo reproductor: al empezar otro audio, el anterior se calla. Sin dirección, solo para.
+function vozPlay(src) { vozPlay.el?.pause(); if (!src) return; vozPlay.el = new Audio(src); vozPlay.el.play().catch(() => toast("No se pudo reproducir", true)); }
+
 // ===================== Pestañas internas y centro «Crear» =====================
 // Las pantallas de un mismo grupo (Crear, Biblioteca, Publicar) comparten una barra de pestañas arriba, en vez de una entrada de menú cada una.
 function subTabsHtml(view) {
@@ -3971,6 +4129,7 @@ const PRODUCTOS = [
   ["motion", "✨", "Motion graphics", "Plantillas animadas con tus textos y cifras: intros, ofertas, frases, antes y después."],
   ["guion", "📖", "Película por guion", "Escribe un guion, elige uno de 99 estilos y la IA dirige, dibuja, narra y musicaliza."],
   ["clip", "🎶", "Videoclip con letra", "Una canción con escenarios animados y su letra dinámica encima, sincronizada con la voz."],
+  ["voz", "🎙", "Clonar voz", "Clona una voz con ElevenLabs, haz que diga un texto o una letra y pónsela a un video."],
 ];
 async function renderHacer() {
   const v = $("#v-hacer");
@@ -4272,9 +4431,10 @@ function songDialog(v) {
 function confirmDelete(videos, onDone) {
   const dlg = document.createElement("dialog"); dlg.className = "lyr-dlg"; dlg.style.width = "min(520px, 92vw)";
   const withProject = videos.some((v) => v.project);
-  dlg.innerHTML = `<div class="ly-head"><span class="ic" style="background:rgba(255,94,98,.15)">🗑</span><div><h3>${videos.length === 1 ? "Eliminar este video" : `Eliminar ${videos.length} videos`}</h3><span class="hint">Se mueven a la papelera de macOS: puedes recuperarlos de ahí.</span></div></div>
+  dlg.innerHTML = `<div class="ly-head"><span class="ic" style="background:rgba(255,94,98,.15)">🗑</span><div><h3>${videos.length === 1 ? "Eliminar este video" : `Eliminar ${videos.length} videos`}</h3><span class="hint" id="delHint">Se mueven a la papelera: puedes recuperarlos de ahí.</span></div></div>
     <div style="padding:16px 22px"><ul class="delist"></ul>
-      ${withProject ? '<label class="check"><input type="checkbox" id="delProj" /> También el proyecto editable de cada uno <span class="hint">(si lo quitas, ya no podrás editar sus textos)</span></label>' : ""}</div>
+      ${withProject ? '<label class="check"><input type="checkbox" id="delProj" /> También el proyecto editable de cada uno <span class="hint">(si lo quitas, ya no podrás editar sus textos)</span></label>' : ""}
+      <label class="check"><input type="checkbox" id="delAll" /> Borrar TODO lo creado para ${videos.length === 1 ? "este video" : "estos videos"} <span class="hint">(video, proyecto, película base, miniaturas y registros) — definitivo, libera espacio en disco</span></label></div>
     <div class="ly-head ly-foot"><button class="btn" id="delNo">Cancelar</button><button class="btn danger" id="delGo">Eliminar ${videos.length === 1 ? "el video" : `los ${videos.length} videos`}</button></div>`;
   const ul = $(".delist", dlg);
   for (const v of videos.slice(0, 6)) { const li = document.createElement("li"); li.textContent = `${v.client ?? "plantillas"} · ${v.name}`; ul.append(li); }
@@ -4282,12 +4442,21 @@ function confirmDelete(videos, onDone) {
   document.body.append(dlg);
   $("#delNo", dlg).onclick = () => dlg.close();
   dlg.onclose = () => dlg.remove();
+  const goLabel = $("#delGo", dlg).textContent;
+  $("#delAll", dlg).onchange = (e) => {
+    const all = e.target.checked, proj = $("#delProj", dlg);
+    if (proj) { proj.disabled = all; if (all) proj.checked = true; }
+    $("#delHint", dlg).textContent = all ? "Se borra para siempre: no se puede recuperar." : "Se mueven a la papelera: puedes recuperarlos de ahí.";
+    $("#delGo", dlg).textContent = all ? "Borrar todo para siempre" : goLabel;
+  };
   $("#delGo", dlg).onclick = async () => {
     const btn = $("#delGo", dlg); btn.disabled = true; btn.textContent = "Eliminando…";
+    const all = $("#delAll", dlg).checked;
     try {
-      const r = await api("/api/videos/delete", { paths: videos.map((v) => v.path), project: !!$("#delProj", dlg)?.checked });
+      const r = await api("/api/videos/delete", { paths: videos.map((v) => v.path), project: !!$("#delProj", dlg)?.checked, all });
       dlg.close();
-      toast(`${r.videos} video${r.videos === 1 ? "" : "s"} movido${r.videos === 1 ? "" : "s"} a ${r.trash}${r.projects ? ` (y ${r.projects} proyecto${r.projects === 1 ? "" : "s"})` : ""}`);
+      if (all) toast(`${r.videos} video${r.videos === 1 ? "" : "s"} borrado${r.videos === 1 ? "" : "s"} con todo lo suyo · ${(r.freed / 1048576).toFixed(0)} MB liberados${r.skipped ? ` · ${r.skipped} sigue${r.skipped === 1 ? "" : "n"} generándose y no se tocó` : ""}`);
+      else toast(`${r.videos} video${r.videos === 1 ? "" : "s"} movido${r.videos === 1 ? "" : "s"} a ${r.trash}${r.projects ? ` (y ${r.projects} proyecto${r.projects === 1 ? "" : "s"})` : ""}`);
       await onDone?.();
     } catch (e) { toast(e.message, true); btn.disabled = false; btn.textContent = "Reintentar"; }
   };

@@ -21,6 +21,8 @@ export const filmTools = (lib) => [
 ];
 export const FILM_TIMEOUT_MS = 100 * 60 * 1000;
 const DIRS = (root) => ({ lib: path.join(root, "vendor", "lemo-opuscar"), draw: path.join(root, "vendor", "claude-drawing") });
+// La pintura con código es opcional: si no está instalada, no se le pasa a la IA una carpeta que no existe.
+const filmDirs = (root) => Object.values(DIRS(root)).filter((d) => fs.existsSync(d));
 
 // Pintura con código (vendor/claude-drawing, cloveric, MIT): numpy + Pillow, sin API ni cuota. Estilo de Opuscar → [módulo, ejemplo].
 const DRAW_MAP = {
@@ -73,6 +75,9 @@ export function filmStatus(root) {
   return { installed, deps, voice, ffmpeg, claude, ready, hint };
 }
 
+// «Sin subtítulos» quita todo el texto superpuesto; solo queda el que pertenece a un objeto dibujado (un cartel, un mapa).
+const NO_SUBS = "SIN SUBTÍTULOS: ningún texto superpuesto a la imagen ni en los márgenes: ni narración, diálogos o letra, ni versos, citas, frases del guion, intertítulos, títulos o créditos, aunque el guion o DIRECCION.md los mencionen. Solo vale el texto corto que pertenece a un objeto dibujado en la escena (un cartel, la etiqueta de un mapa o de un gráfico).";
+
 export function filmPrompt({ root, req, project }) {
   const { lib } = DIRS(root);
   const size = req.vertical ? "1080×1920 (vertical, usa --size 1080x1920 en las herramientas de render)" : "1920×1080";
@@ -82,12 +87,13 @@ export function filmPrompt({ root, req, project }) {
     `Trabaja SOLO dentro de esta carpeta (${project}); la biblioteca es de lectura: nunca construyas dentro de styles/. Los paquetes ya están instalados en ${lib} (Node en node_modules, Python en .venv).`,
     "",
     "ENCARGO (ya está todo decidido: no hagas preguntas, no pidas storyboard, decide tú lo que falte):",
-    `- Idioma de la voz y de los subtítulos: ${req.language === "en" ? "inglés" : "español"}.`,
-    req.song ? `- MÚSICA ELEGIDA: el audio ya está en ${req.song.file} (${req.song.seconds} s). Es la banda sonora y es de la persona: úsalo tal cual (no compongas ni reemplaces música, no lo estires ni lo repitas). La película dura EXACTAMENTE ${req.song.seconds} s. Detecta sus beats con las herramientas de la biblioteca y haz que los cortes y los golpes visuales caigan en ellos. ${req.noText ? "Es un VIDEOCLIP: sin narración y SIN NINGÚN TEXTO en pantalla (ni letra, ni títulos, ni subtítulos, ni créditos): la letra se superpone después, así que mantén libre la zona central y evita elementos que compitan con ella. Diseña ESCENARIOS (lugares, mundos, objetos y personajes dibujados) que cuenten la letra y cambien con ella; en TREATMENT.md deja la lista de escenarios con su tramo de tiempo." : "Sin narración: la letra puede aparecer como texto en pantalla (subtítulos animados) según el estilo."} Mezcla solo foley suave por debajo de la música.` : "",
+    `- Idioma de ${req.noSubs ? "la voz y de los carteles" : "la voz y de los subtítulos"}: ${req.language === "en" ? "inglés" : "español"}.`,
+    req.song ? `- MÚSICA ELEGIDA: el audio ya está en ${req.song.file} (${req.song.seconds} s). Es la banda sonora y es de la persona: úsalo tal cual (no compongas ni reemplaces música, no lo estires ni lo repitas). La película dura EXACTAMENTE ${req.song.seconds} s. Detecta sus beats con las herramientas de la biblioteca y haz que los cortes y los golpes visuales caigan en ellos. ${req.noText ? "Es un VIDEOCLIP: sin narración y SIN NINGÚN TEXTO en pantalla (ni letra, ni títulos, ni subtítulos, ni créditos): la letra se superpone después, así que mantén libre la zona central y evita elementos que compitan con ella. Diseña ESCENARIOS (lugares, mundos, objetos y personajes dibujados) que cuenten la letra y cambien con ella; en TREATMENT.md deja la lista de escenarios con su tramo de tiempo." : req.noSubs ? "Sin narración y sin la letra en pantalla." : "Sin narración: la letra puede aparecer como texto en pantalla (subtítulos animados) según el estilo."} Mezcla solo foley suave por debajo de la música.` : "",
     req.vertical ? "- ZONA SEGURA (vertical; lo de fuera lo tapa TikTok/Reels/Shorts): deja libres 288 px arriba, 422 px abajo, 65 px a la izquierda y 184 px a la derecha. Subtítulos, títulos, caras y la acción clave van DENTRO de ese recuadro (x 65–896, y 288–1498); fuera solo fondo." : "",
     `- Formato: ${size}. Duración ${req.song ? `exacta: ${req.song.seconds}` : `MÁXIMA: ${req.seconds}`} segundos.${req.song ? "" : " Es un tope, no una cuota: si la historia se cuenta en menos, la película dura menos (nunca rellenes con planos lentos para llegar al tiempo)."}`,
     req.song ? "" : PACING(req),
-    req.song ? "" : `- ${req.mute ? "SIN AUDIO: película muda. No generes narración, música ni efectos de sonido (no gastes tiempo en audio); todo se cuenta con imagen y texto en pantalla." : req.voice ? "Con narración (voz sintética) y subtítulos incrustados." : "Sin narración: solo música y efectos; los textos van en pantalla."}`,
+    req.song ? "" : `- ${req.mute ? `SIN AUDIO: película muda. No generes narración, música ni efectos de sonido (no gastes tiempo en audio); todo se cuenta con ${req.noSubs ? "la imagen" : "imagen y texto en pantalla"}.` : req.voice ? `Con narración (voz sintética)${req.noSubs ? "" : " y subtítulos incrustados"}.` : `Sin narración: solo música y efectos${req.noSubs ? "; la historia se cuenta con la imagen" : "; los textos van en pantalla"}.`}`,
+    req.noSubs ? `- ${NO_SUBS} Esto manda sobre las guías y el estilo. Si el trabajo previo de esta carpeta los tiene, quítalos y vuelve a renderizar.` : "",
     req.voice && !req.mute && !req.song ? "- VOZ NATURAL (importante, un fallo frecuente es la voz robótica): usa la voz neuronal tal cual la entrega el motor, SIN bajar el tono (pitch +0Hz) y con rate cercano a +0 %. NUNCA estires ni comprimas el audio con atempo/asetrate para que quepa en una escena (déjalo en 1.0): si una frase no cabe, vuelve a sintetizarla con un rate algo mayor en el propio motor (+4 %, +8 %, como máximo +12 %) o acorta el texto o la pausa. Nada de reverb, eco ni efectos sobre la voz; como mucho un highpass suave y un compresor suave. Las pausas entre frases las pone el montaje, no un audio más lento." : "",
     req.song && req.mute ? "- La entrega final va SIN AUDIO (se quita al terminar): la canción solo sirve para el ritmo de los cortes; no hace falta foley." : "",
     req.brand ? `- Marca o cliente: ${req.brand}. Puede aparecer su nombre, sin inventar logos.` : "",
@@ -113,8 +119,8 @@ export function filmPrompt({ root, req, project }) {
     "  · «Debe verse»: cada escena de DIRECCION.md trae lo que TIENE que verse. Antes del render final saca una hoja de contacto con un fotograma a mitad de cada escena (ffmpeg -vf select + tile) y repásala contra esa lista; lo que falte o no se lea, se arregla antes de renderizar. Si algo no sale bien dibujado, cámbialo por un plano más simple que cuente lo mismo, pero que se vea.",
     "  · PALETA estricta: ropa, cielos, fondos y objetos solo con los colores de la mirada de DIRECCION.md (y del STYLE.md). Nada de azules, dorados o rosas que no estén ahí.",
     "  · Dos escenas no repiten el mismo encuadre del mismo personaje; varía la escala del plano.",
-    "  · SUBTÍTULOS siempre legibles: tamaño grande, contraste fuerte (texto claro con contorno o franja oscura detrás, o al revés) y dentro de la zona segura; nunca tapados por marcos u ornamentos.",
-    "  · CIERRE: el último plano es una imagen de la historia (la que pide DIRECCION.md) con el título y el autor ENCIMA; nunca una tarjeta de créditos sobre negro.",
+    req.noSubs ? "" : "  · SUBTÍTULOS siempre legibles: tamaño grande, contraste fuerte (texto claro con contorno o franja oscura detrás, o al revés) y dentro de la zona segura; nunca tapados por marcos u ornamentos.",
+    `  · CIERRE: el último plano es una imagen de la historia (la que pide DIRECCION.md)${req.noSubs ? ", sin título ni créditos" : " con el título y el autor ENCIMA"}; nunca una tarjeta de créditos sobre negro.`,
     (() => { const m = drawFor(req.style), d = DIRS(root).draw; if (!m || req.song || !fs.existsSync(path.join(d, "lib", m[0] + ".py"))) return ""; return [
       `- PINTURA CON CÓDIGO (más calidad, sin API ni cuota): en ${d} hay una librería que pinta este estilo con Python (numpy + Pillow). Úsala para los FONDOS, decorados, objetos clave y la imagen del cierre: píntalos como PNG del tamaño del cuadro (o más anchos para paneos) en assets/pintado/ y anima encima (cámara, parallax, luz, partículas). Módulo: lib/${m[0]}.py; ejemplo: examples/${m[1]}.py.`,
       `  · Para no gastar: lee SOLO la cabecera del módulo (head -70 lib/${m[0]}.py), sus firmas (grep -n "def \\|^class" lib/${m[0]}.py) y el ejemplo. NUNCA leas SKILL.md ni docs/ (pesan cientos de KB). Ejecuta con: python3 -I tu_script.py (con sys.path.insert(0, "${d}/lib")).`,
@@ -129,19 +135,19 @@ export function filmPrompt({ root, req, project }) {
     req.script,
     "",
     "Si esta carpeta ya trae trabajo previo (TREATMENT.md, voice/, imágenes, código), NO empieces de cero: revísalo y continúa desde donde quedó.",
-    `ENTREGA: deja el video final como ${project}/final.mp4 (H.264${req.mute ? "" : " + AAC"}) y, junto a él, TREATMENT.md y los subtítulos .srt. Si algo no se puede hacer, hazlo lo mejor posible y explícalo en una línea al final; no te detengas a preguntar.`,
+    `ENTREGA: deja el video final como ${project}/final.mp4 (H.264${req.mute ? "" : " + AAC"}) y, junto a él, TREATMENT.md${req.noSubs ? " (sin archivo .srt)" : " y los subtítulos .srt"}. Si algo no se puede hacer, hazlo lo mejor posible y explícalo en una línea al final; no te detengas a preguntar.`,
   ].filter(Boolean).join("\n");
 }
 
 // Gancho de TikTok: en los 2 primeros segundos se decide si la gente se queda.
-const HOOK_RULE = [
+const hookRule = (req) => [
   "GANCHO (obligatorio, es TikTok: en 2 s se decide si se quedan):",
   "- La escena 1 (de 0 a 3 s como mucho) es un ADELANTO del momento más fuerte de la historia: el conflicto en su punto más tenso o la imagen más llamativa (llamas, el pacto, la amenaza), con movimiento desde el fotograma 0.",
   "- La primera frase de voz, desde el segundo 0, plantea el conflicto o una pregunta que obliga a seguir mirando («Hubo un hombre que engañó al diablo… con una sola palabra»). Nada de títulos, «Había una vez» lento, presentación del autor ni paisaje tranquilo al inicio.",
   "- NO reveles el giro final en el adelanto: insinúalo. Después del adelanto, la historia arranca desde el principio.",
-  "- El título y el autor van al final (cierre), nunca en los primeros segundos.",
+  req.noSubs ? "" : "- El título y el autor van al final (cierre), nunca en los primeros segundos.",
   "PLANOS (es un móvil vertical): la mayoría planos medios y primeros planos, con el protagonista ocupando ≥ 35 % del alto; como mucho 2 planos generales de presentación en toda la película. Un escenario por escena y como mucho 3 personajes de cuerpo entero en cuadro.",
-].join("\n");
+].filter(Boolean).join("\n");
 
 // Ritmo de reel: lo que más hunde una película corta son los huecos (planos quietos y silencios entre frases).
 const PACING = (req) => [
@@ -150,7 +156,7 @@ const PACING = (req) => [
   "  · Escenas de 3 a 7 s (en vertical, la media cerca de 5 s). Algo nuevo cada 2 s como máximo: corte, gesto, movimiento de cámara, objeto que entra.",
   "  · Entre una frase y la siguiente no pasa más de 1 s de silencio, salvo UNA pausa dramática (máx. 2 s) antes de la revelación. Las escenas se encadenan: la voz de la siguiente puede empezar sobre el final de la anterior.",
   "  · Ningún plano congelado más de 1,5 s (siempre respira algo: cámara, luz, partículas, personaje). Transiciones de 0,3–0,6 s; nada de fundidos a negro entre escenas.",
-  "  · El primer segundo ya engancha (acción o imagen fuerte, no un título lento) y el último plano dura como mucho 2,5 s. La escena 1 es el ADELANTO que marca DIRECCION.md: cúmplelo tal cual, sin cartel de título al inicio (el título va al final).",
+  `  · El primer segundo ya engancha (acción o imagen fuerte, no un título lento) y el último plano dura como mucho 2,5 s. La escena 1 es el ADELANTO que marca DIRECCION.md: cúmplelo tal cual, sin cartel de título${req.noSubs ? "" : " al inicio (el título va al final)"}.`,
   "  · Antes de renderizar, haz la cuenta con los .json de la voz: lista los huecos sin voz mayores de 1 s y ciérralos (mueve líneas, acorta escenas).",
 ].filter(Boolean).join("\n");
 
@@ -184,11 +190,53 @@ export function deadAir(file) {
   return { dur, issues: [...freeze.map(([a, b]) => `Plano congelado de ${f(a)} a ${f(b)} s (${f(b - a)} s sin movimiento).`), ...silence.map(([a, b]) => `Silencio de ${f(a)} a ${f(b)} s (${f(b - a)} s sin voz ni sonido).`)] };
 }
 
+// «Quitar subtítulos» de una película ya hecha: se trabaja en una copia del proyecto (el original no se toca), la IA borra el
+// texto del código y vuelve a renderizar, y al final se pone el audio del video original tal cual.
+async function stripFilm({ root, req, update, deps }) {
+  const { lib } = DIRS(root);
+  const from = path.join(root, "films", req.client, req.strip), original = path.join(root, "output", "film", req.client, `${req.strip}.mp4`);
+  const project = path.join(root, "films", req.client, req.name), output = path.join(root, "output", "film", req.client, `${req.name}.mp4`);
+  const final = path.join(project, "final.mp4");
+  if (!fs.existsSync(original)) throw new Error("No encuentro el video original");
+  if (!fs.existsSync(project)) {
+    if (!fs.existsSync(from)) throw new Error("No encuentro el proyecto de esa película");
+    update({ phase: "Copiando el proyecto de la película", pct: 3 });
+    // sin los videos ya renderizados: pesan mucho y un final.mp4 viejo pasaría por resultado nuevo
+    const heavy = (f) => f.endsWith(".mp4") && [from, path.join(from, "out")].includes(path.dirname(f));
+    fs.cpSync(from, project, { recursive: true, filter: (f) => !heavy(f) });
+  }
+  const prompt = [
+    "Esta carpeta es una copia de una película ya terminada, hecha en código con la biblioteca Lemo-Opuscar (" + lib + ", solo lectura). Tu única tarea es QUITARLE EL TEXTO SUPERPUESTO y volver a renderizarla.",
+    "- " + NO_SUBS,
+    "- Busca dónde se dibuja ese texto (index.html, film.js, main.js, scenes/, timeline.js…) y elimínalo ahí. Si un script de preparación genera esos datos (por ejemplo prepare.py escribe timeline.js), corrígelo también para que no vuelvan. Quita además las franjas o fondos que solo servían para leer el texto.",
+    "- NO cambies nada más: mismas escenas, mismos tiempos, misma duración, mismos fotogramas por segundo y mismo tamaño. No rehagas voz, música ni efectos: el audio original se pone después.",
+    "- Trabaja SOLO dentro de " + project + ". Si algún script apunta con una ruta absoluta a " + from + ", cámbiala: esa carpeta no se toca.",
+    "- Usa el script de render del proyecto (build.sh o build.ps1). Al terminar, saca fotogramas de los momentos donde había texto y comprueba que ya no está.",
+    "Si ya hay trabajo hecho en esta carpeta, continúa desde ahí. No hagas preguntas.",
+    "ENTREGA: " + final + " (H.264; puede ir sin audio).",
+  ].join("\n");
+  const codex = planRoles(req.model).orchestrated && !!deps.runCodex && (!req.resume || !!req.codexResume);
+  update({ phase: (codex ? "Codex" : "Claude") + " quita el texto y vuelve a renderizar", pct: 8 });
+  const opts = { addDirs: [lib], env: { LEMO_OPUSCAR_HOME: lib }, effort: "medium", pctStep: 0.5, pctCap: 94, timeoutMs: FILM_TIMEOUT_MS };
+  const r = codex ? await deps.runCodex(prompt, project, update, { ...opts, model: "" })
+    : await deps.runClaude(prompt, project, update, { ...opts, resume: typeof req.resume === "string" ? req.resume : undefined, model: parseSpec(req.model).model || "sonnet", tools: filmTools(lib) });
+  const fail = (msg) => Object.assign(new Error(msg), { project: path.relative(root, project), session: r.session, limit: r.limit });
+  if (!r.ok) throw fail("La IA no terminó de quitar el texto: " + (r.error ?? "sin detalle"));
+  if (!fs.existsSync(final)) throw fail("La IA terminó, pero no dejó el video final (final.mp4)");
+  const a = probeDuration(original), b = probeDuration(final);
+  if (Math.abs(a - b) > 0.5) throw fail("El video sin texto dura " + b.toFixed(1) + " s y el original " + a.toFixed(1) + " s: el audio quedaría desfasado");
+  update({ phase: "Poniendo el audio original", pct: 96 });
+  const m = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", final, "-i", original, "-map", "0:v:0", "-map", "1:a:0?", "-c", "copy", "-movflags", "+faststart", output], { encoding: "utf8" });
+  if (m.status !== 0) { fs.rmSync(output, { force: true }); throw fail("No pude unir el audio original: " + (m.stderr || m.error?.message || "").trim().split("\n").pop()); }
+  return { output, project };
+}
+
 export async function makeFilm({ root, req, update, deps }) {
   const startedAt = Date.now();
   const { lib } = DIRS(root);
   const st = filmStatus(root);
   if (!st.ready) throw new Error(st.hint ?? "faltan herramientas para hacer películas");
+  if (req.strip) return stripFilm({ root, req, update, deps });
   const project = path.join(root, "films", req.client, req.name);
   const output = path.join(root, "output", "film", req.client, `${req.name}.mp4`);
   fs.mkdirSync(project, { recursive: true });
@@ -217,7 +265,7 @@ export async function makeFilm({ root, req, update, deps }) {
     // Con aprobación: la dirección ya aprobada se reutiliza; si la persona pidió cambios, Claude la reescribe con ellos.
     const approvedDir = req.approved ? (() => { try { return JSON.parse(fs.readFileSync(path.join(project, "direccion.json"), "utf8")); } catch { return null; } })() : null;
     const prevDir = req.revise && fs.existsSync(path.join(project, "DIRECCION.md")) ? fs.readFileSync(path.join(project, "DIRECCION.md"), "utf8") : "";
-    direction = approvedDir ?? await writeDirection({ brain: roles.brain, project, kind: `una película de estilo «${req.styleName}»`, material: `${req.song ? "" : HOOK_RULE + "\n\n"}${prevDir ? `DIRECCIÓN ANTERIOR (la persona la revisó y pide cambios; mantén lo que no toca):\n${prevDir}\n\nCAMBIOS QUE PIDE LA PERSONA (mandan sobre todo lo demás):\n${req.revise}\n\n` : ""}GUION:\n${req.script}\n\nEstilo: ${req.styleName}. Formato: ${req.vertical ? "vertical 9:16" : "horizontal 16:9"}. Duración objetivo: ${req.song ? req.song.seconds : req.seconds} s. Idioma: ${req.language === "en" ? "inglés" : "español"}.`, update, duration: req.song ? req.song.seconds : req.seconds, format: req.vertical ? "vertical 9:16" : "horizontal 16:9", safe: req.vertical ? { arriba: 288, abajo: 422, izquierda: 65, derecha: 184 } : null });
+    direction = approvedDir ?? await writeDirection({ brain: roles.brain, project, kind: `una película de estilo «${req.styleName}»`, material: `${req.noSubs ? NO_SUBS + "\n\n" : ""}${req.song ? "" : hookRule(req) + "\n\n"}${prevDir ? `DIRECCIÓN ANTERIOR (la persona la revisó y pide cambios; mantén lo que no toca):\n${prevDir}\n\nCAMBIOS QUE PIDE LA PERSONA (mandan sobre todo lo demás):\n${req.revise}\n\n` : ""}GUION:\n${req.script}\n\nEstilo: ${req.styleName}. Formato: ${req.vertical ? "vertical 9:16" : "horizontal 16:9"}. Duración objetivo: ${req.song ? req.song.seconds : req.seconds} s. Idioma: ${req.language === "en" ? "inglés" : "español"}.`, update, duration: req.song ? req.song.seconds : req.seconds, format: req.vertical ? "vertical 9:16" : "horizontal 16:9", safe: req.vertical ? { arriba: 288, abajo: 422, izquierda: 65, derecha: 184 } : null, noSubs: !!req.noSubs });
     // Pausa para que la persona apruebe historia y dirección antes de gastar el render (lo caro).
     if (direction && req.approve && !req.approved) throw Object.assign(new Error("Revisa la historia antes de construir"), { approval: true, project: path.relative(root, project) });
     if (direction) workPrompt += "\n\nLee también DIRECCION.md (el plan de rodaje de Claude, que dirige este trabajo, con las escenas, su cámara y sus transiciones): síguela escena por escena salvo que choque con las guías de la biblioteca. Al final se revisará el resultado contra ese plan.";
@@ -250,7 +298,7 @@ export async function makeFilm({ root, req, update, deps }) {
     }
     step(`ChatGPT (Codex) construye la película · Claude dirige (estilo ${req.styleName})`, 8);
   }
-  const codexOpts = { model: "", addDirs: [lib, DIRS(root).draw], env: { LEMO_OPUSCAR_HOME: lib }, effort: req.effort === "high" ? "high" : "medium", pctStep: 0.25, pctCap: 94, timeoutMs: FILM_TIMEOUT_MS };
+  const codexOpts = { model: "", addDirs: filmDirs(root), env: { LEMO_OPUSCAR_HOME: lib }, effort: req.effort === "high" ? "high" : "medium", pctStep: 0.25, pctCap: 94, timeoutMs: FILM_TIMEOUT_MS };
   if (useCodex && !codexResume) fs.writeFileSync(path.join(project, "ENCARGO.md"), workPrompt);
   if (req.fix) codexOpts.effort = "low"; // corrección puntual: menos razonamiento
   let claude = useCodex ? await deps.runCodex(workPrompt, project, update, codexOpts) : null;
@@ -263,7 +311,7 @@ export async function makeFilm({ root, req, update, deps }) {
   }
   if (!claude) claude = await deps.runClaude(prompt, project, update, {
     resume: req.resume || undefined,
-    model: parseSpec(req.model).model || "sonnet", tools: filmTools(lib), effort: req.effort === "high" ? "high" : "medium", pctStep: 0.25, pctCap: 94, timeoutMs: FILM_TIMEOUT_MS, addDirs: [lib, DIRS(root).draw], env: { LEMO_OPUSCAR_HOME: lib },
+    model: parseSpec(req.model).model || "sonnet", tools: filmTools(lib), effort: req.effort === "high" ? "high" : "medium", pctStep: 0.25, pctCap: 94, timeoutMs: FILM_TIMEOUT_MS, addDirs: filmDirs(root), env: { LEMO_OPUSCAR_HOME: lib },
   });
   const fail = (msg) => Object.assign(new Error(msg), { project: path.relative(root, project), session: claude.session, limit: claude.limit });
   // Si se agotó el tiempo (o se cortó) pero el video final ya quedó hecho en este trabajo, se entrega igual.
@@ -279,7 +327,7 @@ export async function makeFilm({ root, req, update, deps }) {
     // Claude mira unos fotogramas; si ve algo grave, Codex corrige una sola vez.
     try {
       step("Claude revisa la película", 95);
-      const rv = await reviewVideo({ runClaude: deps.runClaude, brain: roles.brain, file: found, project, context: `Película estilo «${req.styleName}», ${req.vertical ? "vertical" : "horizontal"}`, noText: !!req.noText, update, direction, motion: true, script: req.song ? "" : req.script });
+      const rv = await reviewVideo({ runClaude: deps.runClaude, brain: roles.brain, file: found, project, context: `Película estilo «${req.styleName}», ${req.vertical ? "vertical" : "horizontal"}${req.noSubs ? ". Va SIN SUBTÍTULOS a propósito: que no los haya es lo correcto; cualquier frase, verso o título superpuesto es un problema grave" : ""}`, noText: !!req.noText, update, direction, motion: true, script: req.song ? "" : req.script });
       // El ritmo se mide, no se opina: los huecos largos se suman a lo que vio Claude.
       if (!req.song) try { const da = deadAir(found); if (da.issues.length) { update({ activity: [`⏱ Ritmo: ${da.issues.length} hueco(s) largos`] }); Object.assign(rv ??= { ok: true, issues: [] }, { ok: false, issues: [...(rv.issues ?? []), ...da.issues.map((x) => `RITMO · ${x} Ciérralo: acorta la escena o adelanta la siguiente línea (la película puede quedar más corta).`)] }); } } catch {}
       if (!req.song) try { const si = await scaleIssues(project, direction, req.vertical ? 1920 : 1080); if (si.length) { update({ activity: [`📏 Escala: ${si.length} plano(s) con personajes desproporcionados o encimados`] }); Object.assign(rv ??= { ok: true, issues: [] }, { ok: false, issues: [...(rv.issues ?? []), ...si] }); } } catch {}
@@ -288,7 +336,7 @@ export async function makeFilm({ root, req, update, deps }) {
       if (rv && !rv.ok && rv.issues.length && req.fix) update({ activity: [`📝 La revisión vio ${rv.issues.length} detalle(s) más (en REVISION.json); no se corrigen solos para no gastar`] });
       else if (rv && !rv.ok && rv.issues.length) {
         step("Codex corrige lo que vio Claude", 95);
-        const fix = await deps.runCodex(`Un revisor (el director) comparó la película con DIRECCION.md y vio estos problemas graves (mantén todo lo que ya funciona) (${found}):\n${rv.issues.map((x) => "- " + x).join("\n")}\nCorrígelos con cambios mínimos en el proyecto y vuelve a dejar el video final en ${final}.${req.noText ? " NO añadas texto, letra ni subtítulos: este video va sin texto en pantalla." : ""} Termina con un resumen de 2 líneas.`, project, update, { model: "", addDirs: [lib, DIRS(root).draw], env: { LEMO_OPUSCAR_HOME: lib }, effort: "low", pctStep: 0, pctCap: 95, timeoutMs: 40 * 60000 });
+        const fix = await deps.runCodex(`Un revisor (el director) comparó la película con DIRECCION.md y vio estos problemas graves (mantén todo lo que ya funciona) (${found}):\n${rv.issues.map((x) => "- " + x).join("\n")}\nCorrígelos con cambios mínimos en el proyecto y vuelve a dejar el video final en ${final}.${req.noText ? " NO añadas texto, letra ni subtítulos: este video va sin texto en pantalla." : req.noSubs ? ` ${NO_SUBS}` : ""} Termina con un resumen de 2 líneas.`, project, update, { model: "", addDirs: filmDirs(root), env: { LEMO_OPUSCAR_HOME: lib }, effort: "low", pctStep: 0, pctCap: 95, timeoutMs: 40 * 60000 });
         if (fix.ok && fs.existsSync(final)) finalFile = final;
       }
     } catch (e) { update({ activity: [`⚠ Revisión omitida: ${String(e.message).slice(0, 100)}`] }); }
@@ -305,7 +353,9 @@ export async function makeFilm({ root, req, update, deps }) {
     if (r.status !== 0) { fs.rmSync(tmp, { force: true }); throw fail(`No pude quitar el audio: ${(r.stderr || r.error?.message || "").trim().split("\n").pop()}`); }
     fs.renameSync(tmp, output);
   } else fs.copyFileSync(finalFile, output);
-  for (const ext of [".srt"]) { const s = fs.readdirSync(project).find((f) => f.endsWith(ext)); if (s) fs.copyFileSync(path.join(project, s), output.replace(/\.mp4$/, ext)); }
+  // Sin subtítulos tampoco va el .srt: muchos reproductores lo cargan solos (y podría quedar uno de una versión anterior).
+  if (req.noSubs) fs.rmSync(output.replace(/\.mp4$/, ".srt"), { force: true });
+  else for (const ext of [".srt"]) { const s = fs.readdirSync(project).find((f) => f.endsWith(ext)); if (s) fs.copyFileSync(path.join(project, s), output.replace(/\.mp4$/, ext)); }
   // Pie para TikTok (conflicto al inicio + pregunta al final). Si falla, la película se entrega igual.
   let caption = null;
   if (!req.song && req.script) try {

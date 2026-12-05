@@ -6,7 +6,7 @@
 // poder abrirlo en el Studio y seguir editándolo.
 
 import { spawn, spawnSync } from "node:child_process";
-import { NPX, NPX_ARGS } from "./bin.mjs";
+import { NPX, NPX_ARGS, resolveBin } from "./bin.mjs";
 import { checkComposition } from "./hfcheck.mjs";
 import fs from "node:fs";
 import os from "node:os";
@@ -311,11 +311,15 @@ const CODEX_THRIFT = [
 // Sin tu configuración personal (servidores MCP, instrucciones propias) y sin guardar la sesión.
 function runCodex0(prompt, cwd, update, { model, addDirs, env, effort, timeoutMs, pctStep, pctCap } = {}) {
   return new Promise((resolve) => {
+    const cli = resolveBin("codex");
+    if (!cli.executable) return resolve({ ok: false, error: "no encuentro la herramienta `codex`" });
     const args = ["exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true",
+      // --ignore-user-config también descarta [windows] sandbox; sin él, Codex en Windows rechaza todos los comandos ("blocked by policy")
+      ...(process.platform === "win32" ? ["-c", 'windows.sandbox="elevated"'] : []),
       // npx y hyperframes guardan su caché en estas dos carpetas; sin poder escribir ahí, cada comando se vuelve lento o falla
       "--add-dir", path.join(os.homedir(), ".npm"), "--add-dir", path.join(os.homedir(), ".cache", "hyperframes"), ...(addDirs ?? []).flatMap((d) => ["--add-dir", d]), ...(effort ? ["-c", `model_reasoning_effort="${effort}"`] : []),
       "--json", "--color", "never", "-C", cwd, ...(model ? ["-m", model] : []), "-"];
-    const child = spawn("codex", args, { cwd, env: { ...process.env, HYPERFRAMES_SKIP_SKILLS: "1", ...codexEnv(), ...(env ?? {}) } });
+    const child = spawn(cli.executable, [...cli.prefix, ...args], { cwd, windowsHide: true, env: { ...process.env, HYPERFRAMES_SKIP_SKILLS: "1", ...codexEnv(), ...(env ?? {}) } });
     let buf = "", turns = 0, stderr = "", lastText = "", done = false, failed = null, usage = null;
     const activity = [];
     const push = (line) => { activity.push(line); if (activity.length > 12) activity.shift(); update({ activity: [...activity] }); };
@@ -362,13 +366,15 @@ function runCodex0(prompt, cwd, update, { model, addDirs, env, effort, timeoutMs
 
 function runClaude0(prompt, cwd, update, { resume, model, tools, effort, timeoutMs, addDirs, env, pctStep, pctCap } = {}) {
   return new Promise((resolve) => {
+    const cli = resolveBin("claude");
+    if (!cli.executable) return resolve({ ok: false, error: "no encuentro la herramienta `claude`" });
     const args = ["-p", prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits"];
     if (resume) args.push("--resume", resume);
     if (model) args.push("--model", model);
     args.push("--effort", effort ?? "medium");
     if (addDirs?.length) args.push("--add-dir", ...addDirs);
     args.push("--allowedTools", ...(tools ?? CLAUDE_TOOLS));
-    const child = spawn("claude", args, { cwd, env: { ...process.env, HYPERFRAMES_SKIP_SKILLS: "1", ...(env ?? {}) } });
+    const child = spawn(cli.executable, [...cli.prefix, ...args], { cwd, windowsHide: true, env: { ...process.env, HYPERFRAMES_SKIP_SKILLS: "1", ...(env ?? {}) } });
     let buf = "", result = null, turns = 0, stderr = "", session = resume ?? null, lastText = "";
     const activity = [];
     const push = (line) => { activity.push(line); if (activity.length > 12) activity.shift(); update({ activity: [...activity] }); };
@@ -661,7 +667,13 @@ export function run(cmd, args, cwd, onLine) {
     child.stdout.on("data", on);
     child.stderr.on("data", on);
     child.on("error", reject);
-    child.on("close", (code) => (code === 0 ? resolve(log) : reject(new Error(`${cmd} ${args.find((a) => !a.startsWith("-") && a !== "--yes" && !a.startsWith("hyperframes@")) ?? ""} falló: ${log.trim().split("\n").filter((l) => !l.startsWith("@hf")).slice(-2).join(" ")}`))));
+    // hyperframes cierra con avisos (p. ej. «upgrade --project») que tapan el error real: si hay líneas «✗», se muestran esas con su detalle
+    const why = () => {
+      const lines = log.trim().split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("@hf"));
+      const i = lines.findIndex((l) => l.startsWith("✗"));
+      return (i >= 0 ? [...new Set(lines.slice(i, i + 3))] : lines.slice(-2)).join(" ");
+    };
+    child.on("close", (code) => (code === 0 ? resolve(log) : reject(new Error(`${cmd} ${args.find((a) => !a.startsWith("-") && a !== "--yes" && !a.startsWith("hyperframes@")) ?? ""} falló: ${why()}`))));
   });
 }
 
@@ -775,7 +787,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
     Object.assign(state, { status: "listo", outputs: [path.relative(path.join(root, "output"), output)], project: path.relative(root, project), finishedAt: Date.now() });
     if (state.kind === "film") {
       const r = state.req;
-      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, kind: "pelicula", ...(caption ? { caption } : {}), style: r.style, styleName: r.styleName, language: r.language, model: r.model, ...(r.voice && !r.mute && !r.song ? { vozProveedor: vozConfig().proveedor, noComercial: vozConfig().proveedor === "voicestudio" } : {}), project: path.relative(root, project), createdAt: Date.now() }, null, 1));
+      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, kind: "pelicula", ...(caption ? { caption } : {}), style: r.style, styleName: r.styleName, language: r.language, model: r.model, ...(r.voice && !r.mute && !r.song ? { vozProveedor: vozConfig().proveedor, noComercial: vozConfig().proveedor === "voicestudio" } : {}), ...(r.keep ?? {}), project: path.relative(root, project), createdAt: Date.now() }, null, 1));
     } else if (state.kind === "lyrics" || state.kind === "clip") {
       const r = state.req;
       fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, format: r.format, kind: state.kind === "clip" ? "videoclip" : "letra", fidelity: state.fidelity ?? null, officialLyrics: !!state.officialLyrics, track: r.music ? { id: r.music.id, artist: r.music.artist, title: r.music.title } : { title: r.title ?? r.name, ...(r.artist ? { artist: r.artist } : {}) }, ...(r.music ? { start: r.music.from } : {}), duration: r.duration, project: path.relative(root, project), createdAt: Date.now() }, null, 1));
