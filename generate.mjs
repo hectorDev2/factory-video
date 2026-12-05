@@ -16,6 +16,15 @@ import { parseSpec, codexEnv } from "./ai.mjs";
 import { planRoles, writeDirection, reviewVideo } from "./orchestra.mjs";
 import { revisa, apunta } from "./presupuesto.mjs";
 import { vozConfig } from "./voz-tts.mjs";
+// Voz que se USÓ de verdad (no la configurada: si VoiceStudio no responde, la película pasa sola a Supertonic).
+// Se lee de la carpeta: CREDITS y el script de voz que quedó en voice/. Solo OmniVoice (VoiceStudio) es no comercial.
+export function vozUsada(project) {
+  let credits = ""; try { credits = fs.readFileSync(path.join(project, "CREDITS"), "utf8"); } catch {}
+  const has = (f) => fs.existsSync(path.join(project, "voice", f));
+  const p = /elevenlabs/i.test(credits) || has("eleven_tts.mjs") ? "elevenlabs" : /pocket ?tts/i.test(credits) ? "pockettts"
+    : /supertonic/i.test(credits) || has("supertonic_tts.py") ? "supertonic" : /voicestudio|omnivoice/i.test(credits) || has("voicestudio_tts.py") ? "voicestudio" : "edge";
+  return { vozProveedor: p, noComercial: p === "voicestudio" };
+}
 
 const HF_VERSION = "0.9.79";
 export const HF = ["--yes", `hyperframes@${HF_VERSION}`];
@@ -787,7 +796,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
     Object.assign(state, { status: "listo", outputs: [path.relative(path.join(root, "output"), output)], project: path.relative(root, project), finishedAt: Date.now() });
     if (state.kind === "film") {
       const r = state.req;
-      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, kind: "pelicula", ...(caption ? { caption } : {}), style: r.style, styleName: r.styleName, language: r.language, model: r.model, ...(r.voice && !r.mute && !r.song ? { vozProveedor: vozConfig().proveedor, noComercial: vozConfig().proveedor === "voicestudio" } : {}), ...(r.keep ?? {}), project: path.relative(root, project), createdAt: Date.now() }, null, 1));
+      fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, kind: "pelicula", ...(caption ? { caption } : {}), style: r.style, styleName: r.styleName, language: r.language, model: r.model, ...(r.voice && !r.mute && !r.song ? vozUsada(project) : {}), ...(r.keep ?? {}), project: path.relative(root, project), createdAt: Date.now() }, null, 1));
     } else if (state.kind === "lyrics" || state.kind === "clip") {
       const r = state.req;
       fs.writeFileSync(output.replace(/\.mp4$/, ".json"), JSON.stringify({ client: r.client, name: r.name, format: r.format, kind: state.kind === "clip" ? "videoclip" : "letra", fidelity: state.fidelity ?? null, officialLyrics: !!state.officialLyrics, track: r.music ? { id: r.music.id, artist: r.music.artist, title: r.music.title } : { title: r.title ?? r.name, ...(r.artist ? { artist: r.artist } : {}) }, ...(r.music ? { start: r.music.from } : {}), duration: r.duration, project: path.relative(root, project), createdAt: Date.now() }, null, 1));
@@ -823,7 +832,8 @@ if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(proces
     if (e.approval) {
       // No es un fallo: la historia y la dirección esperan el visto bueno de la persona.
       let review = ""; try { review = fs.readFileSync(path.join(root, e.project, "DIRECCION.md"), "utf8"); } catch {}
-      Object.assign(state, { status: "por aprobar", phase: "Esperando tu aprobación", pct: 15, review, project: e.project, finishedAt: Date.now() });
+      const board = e.stage === "storyboard";
+      Object.assign(state, { status: "por aprobar", stage: board ? "storyboard" : "historia", phase: board ? "Esperando tu aprobación del storyboard" : "Esperando tu aprobación", pct: board ? 18 : 15, review, project: e.project, finishedAt: Date.now() });
     } else {
     Object.assign(state, { status: "falló", error: e.message, finishedAt: Date.now(), project: e.project ?? state.project, claudeSession: e.session ?? state.claudeSession, limit: e.limit ?? null });
     // Límite de Codex en una película: se apunta cuándo reintentar y la app la retoma sola (factory.mjs, aunque el Mac se haya dormido).
