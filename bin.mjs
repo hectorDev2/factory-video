@@ -24,6 +24,10 @@ export const hasBin = (name) => !!findBin(name);
 // Python: en Windows el lanzador «py» (si está) elige el Python 3 instalado; «python3» suele ser el atajo de la Tienda.
 export const PYTHON = process.platform === "win32" ? (hasBin("py") ? "py" : "python") : "python3";
 
+// tar que lee .zip: en Windows, el de Git (GNU) suele ir primero en el PATH y confunde «C:\…» con un servidor remoto;
+// el que trae Windows (bsdtar, en System32) sí lee zip con rutas normales.
+export const TAR = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
+
 // Muestra un archivo seleccionado en Finder (Mac), el Explorador (Windows) o abre su carpeta (Linux).
 export function revealArgs(file) {
   if (process.platform === "darwin") return ["open", ["-R", file]];

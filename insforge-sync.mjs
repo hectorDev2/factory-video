@@ -2,7 +2,7 @@
 // Solo datos (nombre, tipo, canción, estilo, duración, control de calidad, licencia de la voz…): NO sube los MP4, ni el guion, ni la letra,
 // ni claves, ni rutas del equipo. La tabla es privada (RLS sin políticas): solo la clave de administrador del proyecto vinculado puede escribir.
 // Se activa solo si el directorio está vinculado (`npx @insforge/cli link`, que crea .insforge/project.json) y no se apagó en Ajustes.
-import { NPX, NPX_ARGS } from "./bin.mjs";
+import { NPX, NPX_ARGS, TAR } from "./bin.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -166,7 +166,7 @@ export function registrarPublicacion(p) {
 const MESES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12, january: 1, february: 2, march: 3, april: 4, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
 const dec = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 function leerXlsx(file) {
-  const z = (p) => spawnSync("tar", ["-xOf", file, p], { encoding: "utf8", maxBuffer: 1 << 27 }).stdout || "";
+  const z = (p) => spawnSync(TAR, ["-xOf", file, p], { encoding: "utf8", maxBuffer: 1 << 27 }).stdout || "";
   const ss = [...z("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => dec([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join("")));
   const rows = [];
   for (const r of z("xl/worksheets/sheet1.xml").matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
@@ -192,7 +192,7 @@ export function leerTabla(buf, nombre = "") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tt-"));
   try {
     let f = path.join(dir, path.basename(nombre) || "datos"); fs.writeFileSync(f, buf);
-    if (/\.zip$/i.test(f)) { const x = path.join(dir, "x"); fs.mkdirSync(x); spawnSync("tar", ["-xf", f, "-C", x]); const hallados = fs.readdirSync(x, { recursive: true }).map((r) => path.join(x, String(r))).filter((p) => /\.(xlsx|csv)$/i.test(p) && fs.statSync(p).isFile()); if (!hallados.length) throw new Error("el zip no trae .xlsx ni .csv"); f = hallados[0]; }
+    if (/\.zip$/i.test(f)) { const x = path.join(dir, "x"); fs.mkdirSync(x); spawnSync(TAR, ["-xf", f, "-C", x]); const hallados = fs.readdirSync(x, { recursive: true }).map((r) => path.join(x, String(r))).filter((p) => /\.(xlsx|csv)$/i.test(p) && fs.statSync(p).isFile()); if (!hallados.length) throw new Error("el zip no trae .xlsx ni .csv"); f = hallados[0]; }
     return /\.xlsx$/i.test(f) ? leerXlsx(f) : leerCsv(fs.readFileSync(f, "utf8").replace(/^﻿/, ""));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
