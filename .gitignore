@@ -43,3 +43,6 @@ Overview_*.zip
 .roo
 .trae
 .windsurf
+.cache/
+docs/lab-programador/*.svg
+docs/lab-programador/video/*.svg

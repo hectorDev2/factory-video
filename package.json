@@ -8,7 +8,8 @@
     "preview": "node factory.mjs preview",
     "validate": "node factory.mjs validate",
     "render": "node factory.mjs render",
-    "ui": "node factory.mjs ui"
+    "ui": "node factory.mjs ui",
+    "test": "node --test \"tests/*.test.mjs\""
   },
   "engines": {
     "node": ">=22"

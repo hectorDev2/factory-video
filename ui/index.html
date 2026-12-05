@@ -381,6 +381,9 @@ body { overflow: hidden; }
 .card2 { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 20px; }
 .card2 + .card2 { margin-top: 16px; }
 .hint a { color: var(--accent); }
+.undobar { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 9999; display: flex; align-items: center; gap: 14px; padding: 10px 12px 12px 18px; border-radius: 12px; background: #1d1f24; color: #fff; box-shadow: 0 8px 30px rgba(0,0,0,.35); overflow: hidden; max-width: calc(100vw - 32px); }
+.undobar i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--accent, #7c9cff); transform-origin: left; animation: undodrain 6s linear forwards; }
+@keyframes undodrain { to { transform: scaleX(0); } }
 .card2 h3 { font-family: var(--font-head); margin: 0; font-size: 16px; }
 .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
 .center { text-align: center; }
@@ -1587,7 +1590,14 @@ function renderVideoDetail(box, v, opts = {}) {
   }
   mk("✂ Recortar", () => trimPanel(box, v, video)).title = "Quita segundos del inicio o del final; se guarda como una copia";
   mk("🎵 Poner canción", () => songDialog(v)).title = "Une una canción descargada a este video y lo guarda como un video nuevo (el original no se toca)";
+  if (v.type === "pelicula" && v.project) mk("🛠 Pedir correcciones", async () => {
+    const notes = prompt("¿Qué hay que corregir? Di la escena o el segundo y qué cambiar (el resto se mantiene igual).");
+    if (!notes?.trim()) return;
+    try { const { id } = await api("/api/film/fix", { path: v.path, notes }); closeModal(); pollRuns(); bgRun(id, "Corregir película"); toast("Codex corrige la película…"); } catch (e) { toast(e.message, true); }
+  }).title = "Codex retoma la película, hace solo esos cambios y la vuelve a renderizar (gasta poco: esfuerzo bajo)";
+  if (v.type === "pelicula") mk("🔁 Rehacer", () => { closeModal(); go("guion", { recreate: v.path }); }).title = "Abre «Película por guion» con el mismo guion, estilo y ajustes, listo para cambiar lo que quieras y volver a hacerla";
   mk("🎙 Poner voz", () => { closeModal(); go("voz", v.path); }).title = "Añade una voz clonada que diga tu texto; se guarda como un video nuevo";
+  { const db = mk(v.drive ? "✓ En Drive" : "☁ Subir a Drive", () => uploadDrive(v.path, db)); db.title = v.drive ? "Ya está en tu Drive; pulsa para subirlo otra vez (lo reemplaza)" : "Lo sube a tu Google Drive"; }
   mk("📤 Enviar a TikTok", () => tiktokDialog(v)).title = "Lo sube como borrador a la bandeja de tu app de TikTok, ahora o a la hora que elijas";
   mk("🗑 Eliminar", () => confirmDelete([v], afterDelete)).classList.add("danger");
   mk("Mostrar en Finder", () => api("/api/reveal", { path: v.path }).catch((e) => toast(e.message, true)));
@@ -1820,15 +1830,16 @@ function drawRunsInto(box) {
     if (!bad) $(".progress div", row).style.width = `${r.pct}%`;
     const ago = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 90 ? `${s} s` : `${Math.round(s / 60)} min`; };
     const debug = !bad && r.status === "trabajando" ? `${r.alive ? "🟢 Activo" : "🔴 Sin proceso"}${r.updatedAt ? ` · última señal hace ${ago(r.updatedAt)}` : ""}${r.startedAt ? ` · lleva ${ago(r.startedAt)}` : ""}${r.last ? ` · ${r.last.slice(0, 60)}` : ""}` : "";
-    $(".hint", row).textContent = wait ? "La historia y la dirección esperan tu visto bueno antes de construir." : r.retryAt && bad ? "Codex llegó a su límite de uso. Lo hecho está guardado y la película se retoma sola a esa hora (con la app abierta)." : bad ? (r.limit ? (reset ? "Tu plan de Claude ya debería haberse reiniciado. Lo hecho está guardado: pulsa «Continuar con Claude»." : "Tu plan de Claude llegó a su límite. Lo hecho está guardado.") : (r.error ?? "")) : r.phase ?? "";
+    $(".hint", row).textContent = wait ? (r.stage === "storyboard" ? "El storyboard (un dibujo por escena) espera tu visto bueno antes de construir." : "La historia y la dirección esperan tu visto bueno antes de construir.") : r.retryAt && bad ? "Codex llegó a su límite de uso. Lo hecho está guardado y la película se retoma sola a esa hora (con la app abierta)." : bad ? (r.limit ? (reset ? "Tu plan de Claude ya debería haberse reiniciado. Lo hecho está guardado: pulsa «Continuar con Claude»." : "Tu plan de Claude llegó a su límite. Lo hecho está guardado.") : (r.error ?? "")) : r.phase ?? "";
     const acts = $(".rr-actions", row);
     if (debug) row.insertAdjacentHTML("beforeend", '<span class="hint rr-debug"></span>'), ($(".rr-debug", row).textContent = debug);
     if (bad || r.stalled) {
       const mk = (label, fn, primary) => { const b = document.createElement("button"); b.className = "btn" + (primary ? " primary" : ""); b.textContent = label; b.onclick = fn; acts.append(b); };
       if (wait) {
         mk("✅ Aprobar y construir", async () => { try { await api("/api/film/approve", { id: r.id }); toast("Construyendo la película…"); pollRuns(); } catch (e) { toast(e.message, true); } }, true);
-        mk("👁 Ver la historia", async () => { try { const d = await api("/api/generate/status?id=" + encodeURIComponent(r.id)); const w = window.open("", "_blank"); if (w) { w.document.title = r.name; const pre = w.document.createElement("pre"); pre.style.cssText = "white-space:pre-wrap;font:15px/1.5 system-ui;max-width:760px;margin:24px auto"; pre.textContent = d.review || ""; w.document.body.append(pre); } } catch (e) { toast(e.message, true); } });
-        mk("✏️ Pedir cambios", async () => { const notes = prompt("¿Qué cambiarías de la historia?"); if (!notes?.trim()) return; try { await api("/api/film/approve", { id: r.id, notes }); toast("Claude rehace la historia…"); pollRuns(); } catch (e) { toast(e.message, true); } });
+        if (r.stage === "storyboard") mk("🖼 Ver el storyboard", () => window.open(`/api/film/board?id=${enc(r.id)}`, "_blank"));
+        else mk("👁 Ver la historia", async () => { try { const d = await api("/api/generate/status?id=" + encodeURIComponent(r.id)); const w = window.open("", "_blank"); if (w) { w.document.title = r.name; const pre = w.document.createElement("pre"); pre.style.cssText = "white-space:pre-wrap;font:15px/1.5 system-ui;max-width:760px;margin:24px auto"; pre.textContent = d.review || ""; w.document.body.append(pre); } } catch (e) { toast(e.message, true); } });
+        mk("✏️ Pedir cambios", async () => { const sb = r.stage === "storyboard"; const notes = prompt(sb ? "¿Qué cambiarías del storyboard? (di el número del panel)" : "¿Qué cambiarías de la historia?"); if (!notes?.trim()) return; try { await api("/api/film/approve", { id: r.id, notes }); toast(sb ? "Codex rehace esos paneles…" : "Claude rehace la historia…"); pollRuns(); } catch (e) { toast(e.message, true); } });
         mk("Descartar", async () => { try { await api("/api/runs/dismiss", { id: r.id }); pollRuns(); } catch (e) { toast(e.message, true); } });
       } else {
       if (r.canResume) mk("▶ Continuar la película", async () => { try { await api("/api/film/continue", { id: r.id }); toast("Retomando la película…"); pollRuns(); } catch (e) { toast(e.message, true); } }, true);
@@ -2226,6 +2237,25 @@ function go(view, arg) {
 }
 $$(".nav2 button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go); });
+
+// ☁ Subir a Drive desde cualquier sitio donde haya un video terminado: botones <button data-drive="ruta"> o uploadDrive(ruta, botón).
+const driveBtn = (rel) => `<button class="btn" type="button" data-drive="${esc(rel)}">${state.videos?.find((x) => x.path === rel)?.drive ? "✓ En Drive" : "☁ Subir a Drive"}</button>`;
+async function uploadDrive(rel, btn) {
+  const label = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = "Subiendo a Drive…"; }
+  try {
+    const r = await api("/api/drive/upload", { paths: [rel] });
+    if (!r.ok) throw new Error(r.failed?.[0] ?? "no se pudo subir");
+    toast(`En Drive › ${r.folder}`);
+    if (btn) btn.textContent = "✓ En Drive";
+    await loadVideos().catch(() => {}); refreshVideosView();
+  } catch (e) {
+    toast(/rclone|drive/i.test(e.message) ? `${e.message} · Conéctalo en Ajustes → Drive` : e.message, true);
+    if (btn) btn.textContent = label;
+  }
+  if (btn) btn.disabled = false;
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-drive]"); if (b) uploadDrive(b.dataset.drive, b); });
 
 // Información de cada cliente (carpetas, web) con una caché corta.
 const cinfo = new Map();
@@ -3278,7 +3308,7 @@ async function renderClip() {
       $("#clSt").textContent = "¡Videoclip listo!"; await loadVideos().catch(() => {});
       const fid = typeof run.fidelity === "number" ? `<p class="hint">Fidelidad de la letra: <b>${run.fidelity} %</b> de lo que se oye coincide con la letra oficial${run.officialLyrics ? "" : " (no se pudo usar la oficial)"}.</p>` : "";
       const plan = (run.visualPlan ?? []).length ? `<p class="hint" style="margin:10px 0 4px"><b>Guion visual</b> que diseñó la IA:</p><ol class="cl-lines">${run.visualPlan.map((e) => `<li><small>${mmss(e.inicio)}</small><span><b>${esc(e.animo ?? "")}</b> · ${esc(e.motivo)}${e.motivo2 ? " + " + esc(e.motivo2) : ""}${(e.efectos ?? []).length ? " · " + esc(e.efectos.join(", ")) : ""} — ${esc(e.idea ?? "")}</span></li>`).join("")}</ol>` : "";
-      $("#clRes").innerHTML = `<video class="mo-vid" controls playsinline src="/api/output?path=${enc(run.outputs[0])}&m=${Date.now()}"></video>${fid}${plan}<p class="hint"><button class="linkbtn" data-go="videos">Ver en Videos →</button></p>`;
+      $("#clRes").innerHTML = `<video class="mo-vid" controls playsinline src="/api/output?path=${enc(run.outputs[0])}&m=${Date.now()}"></video><p class="row" style="gap:8px;margin:8px 0 0">${driveBtn(run.outputs[0])}</p>${fid}${plan}<p class="hint"><button class="linkbtn" data-go="videos">Ver en Videos →</button></p>`;
     } catch (e) { if ($("#clSt")) { $("#clSt").textContent = "No se pudo terminar"; $("#clRes").innerHTML = '<pre class="log"></pre>'; $("#clRes pre").textContent = e.message; } else toast(e.message, true); }
     if ($("#clGo")) { $("#clGo").disabled = false; $("#clStop").hidden = true; }
   };
@@ -3286,7 +3316,7 @@ async function renderClip() {
 
 // ===================== Guion → película (Lemo-Opuscar: 99 estilos hechos en código) =====================
 const gu = { data: null, cat: "", style: null };
-async function renderGuion() {
+async function renderGuion(arg) {
   const v = $("#v-guion");
   v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Películas</span><h1>De un guion a una película</h1><p class="hint" style="margin:6px 0 0;max-width:660px">Escribe o pega tu guion, elige uno de los 99 estilos (acuarela, noticiero, pizarra, neón…) y la IA dirige, dibuja, narra y musicaliza una película entera, hecha en código.</p></div></div>
     <div id="guWarn"></div>
@@ -3312,7 +3342,12 @@ async function renderGuion() {
         <label class="field">Idioma<select id="guLang"><option value="es">Español</option><option value="en">Inglés</option></select></label>
         <label class="field">Formato<select id="guFmt"><option value="v">Vertical 9:16 (redes)</option><option value="h">Horizontal 16:9</option></select></label>
         <label class="field">Duración (s)<input id="guSec" type="number" min="20" max="180" value="45" /></label>
-        <label class="field">IA directora<select id="guModel"><option value="claude:sonnet">Claude Sonnet · gasta menos (recomendada con Pro)</option><option value="claude:opus">Claude Opus · máxima calidad</option></select></label><label class="field">Esfuerzo<select id="guEffort"><option value="medium">Medio · más rápido y barato</option><option value="high">Alto · más cuidado</option></select></label><label class="check" style="align-self:end"><input type="checkbox" id="guVoice" checked /> Con narración</label><label class="check" style="align-self:end" title="Antes de construir (lo que más tarda y gasta) te enseña la historia escena por escena para aprobarla o pedir cambios"><input type="checkbox" id="guApprove" checked /> Revisar la historia antes de construir</label><label class="check" style="align-self:end" title="El video sale mudo (con una pista de silencio): ideal para ponerle después un sonido o la canción desde la biblioteca de TikTok o Instagram"><input type="checkbox" id="guMute" /> <span id="guMuteLbl">Sin audio (video mudo)</span></label><label class="check" style="align-self:end" title="Ningún texto sobre la imagen: ni narración, ni letra, ni versos, ni títulos. Solo queda el de los objetos dibujados, como un cartel"><input type="checkbox" id="guNoSubs" /> Sin subtítulos</label></div>
+        <label class="field">IA directora<select id="guModel"><option value="claude:sonnet">Claude Sonnet · gasta menos (recomendada con Pro)</option><option value="claude:opus">Claude Opus · máxima calidad</option></select></label><label class="field">Esfuerzo<select id="guEffort"><option value="medium">Medio · más rápido y barato</option><option value="high">Alto · más cuidado</option></select></label><label class="check" style="align-self:end"><input type="checkbox" id="guVoice" checked /> Con narración</label><label class="check" style="align-self:end" title="Antes de construir (lo que más tarda y gasta) te enseña la historia escena por escena para aprobarla o pedir cambios"><input type="checkbox" id="guApprove" checked /> Revisar la historia antes de construir</label><label class="check" style="align-self:end" title="Después de aprobar la historia, Codex dibuja un fotograma por escena (con el código de la película) para que lo apruebes con imágenes antes del render"><input type="checkbox" id="guBoard" checked /> Storyboard con dibujos</label><label class="check" style="align-self:end" title="El video sale mudo (con una pista de silencio): ideal para ponerle después un sonido o la canción desde la biblioteca de TikTok o Instagram"><input type="checkbox" id="guMute" /> <span id="guMuteLbl">Sin audio (video mudo)</span></label><label class="check" style="align-self:end" title="Ningún texto sobre la imagen: ni narración, ni letra, ni versos, ni títulos. Solo queda el de los objetos dibujados, como un cartel"><input type="checkbox" id="guNoSubs" /> Sin subtítulos</label></div>
+      <div class="row" id="guVozRow" style="margin-top:12px;align-items:end"><label class="field">Voz de la narración<select id="guVoz"><option value="">La de Ajustes</option></select></label>
+        <label class="field grow">Frase de prueba<input id="guVozTxt" maxlength="220" placeholder="Pulsa 🎲 para elegir una frase de tu guion" /></label>
+        <button class="btn" type="button" id="guVozRand" title="Elige una frase al azar de tu guion">🎲 Frase al azar</button>
+        <button class="btn" type="button" id="guVozPlay">▶ Escuchar</button><audio id="guVozAudio" hidden></audio></div>
+      <p class="hint" id="guVozHint" style="margin:6px 0 0">Solo voces de uso comercial. Escúchalas con una frase de tu historia antes de generar.</p>
     </section>
     <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>2 · Elige el estilo</h3><span class="hint" id="guPick">Ninguno elegido</span></div>
       <div class="chips" id="guCats"></div><div class="gu-grid" id="guGrid"></div></section>
@@ -3326,6 +3361,7 @@ async function renderGuion() {
   $("#guClient").innerHTML = state.clients.map((c) => `<option${c === state.client ? " selected" : ""}>${esc(c)}</option>`).join("");
   const sc = $("#guScript"); sc.oninput = () => ($("#guCount").textContent = `${sc.value.length} / 6000`);
   drawGuionStyles();
+  setupVozPicker();
   $("#guGo").onclick = startFilm;
   gu.mode = "text";
   $("#guTrack").innerHTML = state.tracks.map((t) => `<option value="${esc(t.id)}">${esc(t.artist ? t.artist + " — " : "")}${esc(t.title ?? t.id)} (${mmss(t.duration)})</option>`).join("");
@@ -3388,6 +3424,64 @@ async function renderGuion() {
     } catch (e) { msg.textContent = e.message; toast(e.message, true); }
     btn.disabled = false; btn.textContent = "✨ Armar el guion con la IA";
   };
+  if (arg?.recreate) fillRecreate(arg.recreate);
+}
+// Voz de la narración: catálogo (solo comerciales) + muestra con una frase del guion antes de generar.
+async function setupVozPicker() {
+  const sel = $("#guVoz"), hint = $("#guVozHint");
+  try {
+    const { grupos } = await api("/api/voces/catalogo");
+    sel.innerHTML = '<option value="">La de Ajustes</option>' + grupos.map((g) => `<optgroup label="${esc(g.titulo)}">${g.voces.map((v) => `<option value="${esc(g.proveedor)}:${esc(v.id)}">${esc(v.nombre)}</option>`).join("")}</optgroup>`).join("");
+    const saved = localGet("factory.voz"); if (saved && [...sel.options].some((o) => o.value === saved)) sel.value = saved;
+    sel.onchange = () => { localSet("factory.voz", sel.value); hint.textContent = sel.value.startsWith("elevenlabs:") ? "⚠ ElevenLabs gasta caracteres de tu plan, también al escuchar la muestra." : "Solo voces de uso comercial. Escúchalas con una frase de tu historia antes de generar."; };
+    sel.onchange();
+  } catch (e) { hint.textContent = e.message; }
+  const showVoz = () => { $("#guVozRow").hidden = $("#guVozHint").hidden = !$("#guVoice").checked || gu.mode === "song" || $("#guMute").checked; };
+  $("#guVoice").addEventListener("change", showVoz); $("#guMute").addEventListener("change", showVoz); $$("#guMode button").forEach((b) => b.addEventListener("click", () => setTimeout(showVoz)));
+  showVoz();
+  // Frases del guion (sin encabezados, dirección de arte ni indicaciones): lo que de verdad dirá la voz.
+  const frasesGuion = () => {
+    let t = $("#guScript").value;
+    const g = t.search(/^\s*\**\s*GUION[^\n]*:?\s*\**\s*$/im); if (g >= 0) t = t.slice(g).replace(/^[^\n]*\n/, "");
+    t = t.split(/^\s*\**\s*(INDICACIONES|NOTAS|DIRECCI[ÓO]N DE ARTE)/im)[0];
+    return t.split("\n").filter((l) => l.trim() && !/^\s*[-*#>]|^[A-ZÁÉÍÓÚÑ ]{4,}:/.test(l)).join(" ")
+      .match(/[^.!?…]+[.!?…]+/g)?.map((x) => x.trim()).filter((x) => x.length >= 15 && x.length <= 220) ?? [];
+  };
+  $("#guVozRand").onclick = () => {
+    const f = frasesGuion();
+    if (!f.length) { $("#guScript").focus(); return toast("Primero escribe o pega el guion.", true); }
+    const cur = $("#guVozTxt").value; let pick = f[Math.floor(Math.random() * f.length)];
+    if (f.length > 1) while (pick === cur) pick = f[Math.floor(Math.random() * f.length)];
+    $("#guVozTxt").value = pick;
+  };
+  $("#guVozPlay").onclick = async () => {
+    const b = $("#guVozPlay"), v = sel.value || "";
+    if (!v) return toast("Elige una voz de la lista para escucharla.", true);
+    if (!$("#guVozTxt").value.trim()) $("#guVozRand").click();
+    const texto = $("#guVozTxt").value.trim() || "Había una vez, en la Lima colonial, una historia que nadie se atrevía a contar.";
+    const [proveedor, voz] = v.split(":");
+    b.disabled = true; b.textContent = "Generando…";
+    try { const { url } = await api("/api/voz/muestra", { proveedor, voz, texto }); const a = $("#guVozAudio"); a.src = url; await a.play(); }
+    catch (e) { toast(e.message, true); }
+    b.disabled = false; b.textContent = "▶ Escuchar";
+  };
+}
+// «Rehacer» desde la galería: el formulario queda con el guion, el estilo y los ajustes de esa película.
+async function fillRecreate(p) {
+  try {
+    const r = await api("/api/film/recreate?path=" + enc(p));
+    const set = (id, val) => { const el = $("#" + id); if (el && val != null) el[el.type === "checkbox" ? "checked" : "value"] = val; };
+    if (r.client && [...$("#guClient").options].some((o) => o.value === r.client)) set("guClient", r.client);
+    set("guScript", r.script); $("#guScript").oninput?.(); set("guName", r.name); set("guLang", r.language);
+    set("guFmt", r.vertical ? "v" : "h"); set("guSec", r.seconds); set("guVoice", r.voice); set("guMute", r.mute); set("guNoSubs", r.noSubs);
+    if (r.model && [...$("#guModel").options].some((o) => o.value === r.model)) set("guModel", r.model);
+    set("guEffort", r.effort);
+    if (r.voz && [...$("#guVoz").options].some((o) => o.value === r.voz)) set("guVoz", r.voz);
+    const st = gu.data?.styles.find((y) => y.slug === r.style);
+    if (st) { gu.style = st.slug; $("#guPick").textContent = st.name; drawGuionStyles(); }
+    toast("Listo para rehacer: cambia lo que quieras y pulsa crear");
+    $("#guScript").scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (e) { toast(e.message, true); }
 }
 function drawGuionStyles() {
   const { styles } = gu.data, cats = ["", ...new Set(styles.map((x) => x.category))], box = $("#guCats");
@@ -3406,12 +3500,37 @@ function drawGuionStyles() {
 }
 // Historia y dirección para aprobar antes de construir. Devuelve el id del trabajo que sigue (construir o rehacer con cambios).
 function reviewFilm(r) {
+  if (r.stage === "storyboard") return reviewBoard(r);
   $("#guSt").textContent = "Revisa la historia antes de construir";
   $("#guRes").innerHTML = `<div class="card2" style="margin-top:10px"><p class="hint" style="margin:0 0 8px">Esto es lo que va a contar la película, escena por escena. Construirla es lo que más tarda y gasta: si algo no te convence, pídelo ahora.</p>
+    <details open style="margin:0 0 10px"><summary class="hint" style="cursor:pointer">📐 Composición de cada escena (Layout Pass): dónde va cada personaje, hacia dónde mira y qué no puede taparse</summary>
+      <a href="/api/film/layout?id=${enc(r.id)}" target="_blank" rel="noopener"><img src="/api/film/layout?id=${enc(r.id)}&m=${Date.now()}" alt="" style="width:100%;margin-top:8px;border-radius:8px;background:#f4f1ea" onerror="this.closest('details').hidden=true" /></a></details>
     <pre class="log" id="guReview" style="white-space:pre-wrap;max-height:420px;overflow:auto"></pre>
     <label class="field">¿Qué cambiarías? (opcional)<textarea id="guNotes" rows="3" placeholder="Ej.: más corta, que Lina hable más, quita la escena del sueño, final más claro…"></textarea></label>
     <div class="row"><button class="btn primary" id="guOk" type="button">✅ Aprobar y construir</button><button class="btn" id="guRedo" type="button">✏️ Rehacer con estos cambios</button></div></div>`;
   $("#guReview").textContent = r.review || "(no se pudo leer la dirección)";
+  $("#guRes").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  return new Promise((done) => {
+    const go = async (notes) => {
+      if (notes !== null && !notes) { $("#guNotes").focus(); return toast("Escribe qué quieres cambiar.", true); }
+      $("#guOk").disabled = $("#guRedo").disabled = true;
+      try { const { id } = await api("/api/film/approve", { id: r.id, notes: notes ?? "" }); done(id); }
+      catch (e) { toast(e.message, true); $("#guOk").disabled = $("#guRedo").disabled = false; }
+    };
+    $("#guOk").onclick = () => go(null);
+    $("#guRedo").onclick = () => go($("#guNotes").value.trim());
+  });
+}
+// Storyboard: un fotograma clave por escena, dibujado con el código de la película. Se aprueba o se piden cambios por panel.
+function reviewBoard(r) {
+  $("#guSt").textContent = "Revisa el storyboard antes de construir";
+  const src = `/api/film/board?id=${enc(r.id)}&m=${Date.now()}`;
+  $("#guRes").innerHTML = `<div class="card2" style="margin-top:10px"><p class="hint" style="margin:0 0 8px">Un dibujo por escena, hecho con el mismo código que usará la película. Mira encuadres, tamaños, caras y que la imagen llene la pantalla: corregirlo aquí cuesta mucho menos que después.</p>
+    <details open style="margin:0 0 10px"><summary class="hint" style="cursor:pointer">🧍 Hojas de modelo: cada personaje de frente, tres cuartos, perfil y espalda (la referencia de toda la película)</summary>
+      <a href="/api/film/modelos?id=${enc(r.id)}" target="_blank" rel="noopener"><img src="/api/film/modelos?id=${enc(r.id)}&m=${Date.now()}" alt="" style="width:100%;margin-top:8px;border-radius:8px;background:#f6f3ec" onerror="this.closest('details').hidden=true" /></a></details>
+    <a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="Storyboard" style="width:100%;border-radius:8px;border:1px solid var(--line, #333)" /></a>
+    <label class="field" style="margin-top:10px">¿Qué cambiarías? (opcional; di el número del panel)<textarea id="guNotes" rows="3" placeholder="Ej.: panel 4, Gladys más cerca; panel 9, que se vea la escotilla; panel 12 sin el farol…"></textarea></label>
+    <div class="row"><button class="btn primary" id="guOk" type="button">✅ Aprobar y construir</button><button class="btn" id="guRedo" type="button">✏️ Rehacer esos paneles</button></div></div>`;
   $("#guRes").scrollIntoView({ behavior: "smooth", block: "nearest" });
   return new Promise((done) => {
     const go = async (notes) => {
@@ -3436,7 +3555,7 @@ async function startFilm() {
   $("#guGo").disabled = true; $("#guMsg").textContent = "";
   try {
     if (gu.mode === "song" && !gu.songName) { $("#guHear")?.scrollIntoView({ block: "center" }); $("#guGo").disabled = false; return toast("Primero arma el guion con la IA a partir del fragmento.", true); }
-    const { id } = await api("/api/film", { client: $("#guClient").value, name: gu.mode === "song" ? gu.songName : (name || x.film), song: gu.mode === "song", style: gu.style, script, language: $("#guLang").value, vertical: $("#guFmt").value === "v", seconds: gu.mode === "song" ? gu.songSec : (Number($("#guSec").value) || 45), voice: $("#guVoice").checked, mute: $("#guMute").checked, noSubs: $("#guNoSubs").checked, approve: $("#guApprove").checked, model: $("#guModel").value, effort: $("#guEffort").value });
+    const { id } = await api("/api/film", { client: $("#guClient").value, name: gu.mode === "song" ? gu.songName : (name || x.film), song: gu.mode === "song", style: gu.style, script, language: $("#guLang").value, vertical: $("#guFmt").value === "v", seconds: gu.mode === "song" ? gu.songSec : (Number($("#guSec").value) || 45), voice: $("#guVoice").checked, mute: $("#guMute").checked, noSubs: $("#guNoSubs").checked, voz: $("#guVoz")?.value || undefined, approve: $("#guApprove").checked, storyboard: $("#guApprove").checked && $("#guBoard").checked, model: $("#guModel").value, effort: $("#guEffort").value });
     const box = $("#guRun"); box.hidden = false; $("#guRes").innerHTML = ""; $("#guBar").style.width = "0"; box.scrollIntoView({ behavior: "smooth", block: "nearest" });
     let r = await pollRun(id, { bar: $("#guBar"), status: $("#guSt"), time: $("#guTm"), act: $("#guAct") });
     while (r.status === "por aprobar") {
@@ -3446,7 +3565,7 @@ async function startFilm() {
     }
     $("#guSt").textContent = "¡Película lista!"; await loadVideos().catch(() => {});
     const vid = state.videos.find((y) => y.path === r.outputs?.[0]);
-    $("#guRes").innerHTML = `<video class="mo-vid" controls playsinline src="/api/output?path=${enc(r.outputs[0])}&m=${Date.now()}" style="width:min(360px,100%)"></video><p class="hint"><button class="linkbtn" data-go="videos">Ver en Videos →</button>${vid ? "" : ""}</p>`;
+    $("#guRes").innerHTML = `<video class="mo-vid" controls playsinline src="/api/output?path=${enc(r.outputs[0])}&m=${Date.now()}" style="width:min(360px,100%)"></video><p class="row" style="gap:8px;margin:8px 0 0">${driveBtn(r.outputs[0])}</p><p class="hint"><button class="linkbtn" data-go="videos">Ver en Videos →</button>${vid ? "" : ""}</p>`;
   } catch (e) { if ($("#guSt")) { $("#guSt").textContent = "No se pudo terminar"; $("#guRes").innerHTML = '<pre class="log"></pre>'; $("#guRes pre").textContent = e.message; } else toast(e.message, true); }
   if ($("#guGo")) $("#guGo").disabled = false;
 }
@@ -3495,7 +3614,7 @@ function setupMotionAi() {
       const box = $("#maRun"); box.hidden = false; $("#maRes").innerHTML = ""; $("#maBar").style.width = "0"; box.scrollIntoView({ behavior: "smooth", block: "nearest" });
       const r = await pollRun(id, { bar: $("#maBar"), status: $("#maSt"), time: $("#maTm"), act: $("#maAct") });
       $("#maSt").textContent = "¡Animación lista!"; await loadVideos().catch(() => {});
-      $("#maRes").innerHTML = `<video class="mo-vid" controls playsinline src="/api/output?path=${enc(r.outputs[0])}&m=${Date.now()}"></video><p class="hint"><button class="linkbtn" data-go="videos">Ver en Videos →</button></p>`;
+      $("#maRes").innerHTML = `<video class="mo-vid" controls playsinline src="/api/output?path=${enc(r.outputs[0])}&m=${Date.now()}"></video><p class="row" style="gap:8px;margin:8px 0 0">${driveBtn(r.outputs[0])}</p><p class="hint"><button class="linkbtn" data-go="videos">Ver en Videos →</button></p>`;
     } catch (e) { if ($("#maSt")) { $("#maSt").textContent = "No se pudo terminar"; $("#maRes").innerHTML = '<pre class="log"></pre>'; $("#maRes pre").textContent = e.message; } else toast(e.message, true); }
     finally { if ($("#maGo")) $("#maGo").disabled = false; }
   };
@@ -3579,7 +3698,7 @@ function pollMotion(b, kind) {
     if (st.kind === "preview") { msg.textContent = "Así se verá, en 6 momentos de la animación:"; out.innerHTML = `<img class="mo-sheet" alt="Vista previa" src="/api/motion/sheet?client=${enc(b.client)}&name=${enc(b.name)}&id=${enc(b.id)}&t=${Date.now()}" />`; }
     else {
       msg.textContent = "¡Listo! Ya está en Videos."; await loadVideos().catch(() => {});
-      out.innerHTML = `<video class="mo-vid" controls playsinline src="/api/output?path=${enc(st.output)}&m=${Date.now()}"></video><p class="hint"><button class="linkbtn" data-go="videos">Ver en Videos →</button> · Desde ahí puedes enviarlo a Drive.</p>`;
+      out.innerHTML = `<video class="mo-vid" controls playsinline src="/api/output?path=${enc(st.output)}&m=${Date.now()}"></video><p class="row" style="gap:8px;margin:8px 0 0">${driveBtn(st.output)}</p><p class="hint"><button class="linkbtn" data-go="videos">Ver en Videos →</button></p>`;
     }
   };
   mo.timer = setInterval(tick, 2000); tick();
@@ -3739,7 +3858,7 @@ async function renderAjustes() {
         <p class="hint" style="margin:10px 0 0">«Video con IA» necesita una IA que escriba archivos y ejecute comandos: <b>Claude Code</b> (recomendada) o <b>ChatGPT (Codex)</b> (experimental). Gemini solo responde preguntas cortas por ahora.</p></section>
       <section class="card2"><div class="wz-card-h"><h3>Voz de las películas</h3><span class="hint" id="vzNote"></span></div>
         <p class="hint" style="margin:0 0 12px">Quién locuta la narración. <b>edge-tts</b> usa las voces en línea de Microsoft (lo de siempre). <b>VoiceStudio</b> es una app local y gratis (puerto 3900): sin internet y con voces que puedes elegir o clonar con permiso de su dueño. Revisa la licencia del modelo que uses en VoiceStudio si vas a publicar para clientes.</p>
-        <label class="field">Proveedor<select id="vzProv"><option value="edge">edge-tts (Microsoft, en línea)</option><option value="voicestudio">VoiceStudio (local, no comercial)</option><option value="supertonic">Supertonic 3 (local, ligero, comercial)</option></select></label>
+        <label class="field">Proveedor<select id="vzProv"><option value="edge">edge-tts (Microsoft, en línea)</option><option value="voicestudio">VoiceStudio (local, no comercial)</option><option value="supertonic">Supertonic 3 (local, ligero, comercial)</option><option value="pockettts">PocketTTS · lola (local, comercial con crédito)</option></select></label>
         <div id="vzVs" hidden>
           <label class="field" style="margin-top:10px">Dirección<input id="vzUrl" placeholder="http://127.0.0.1:3900" /></label>
           <label class="field" style="margin-top:10px">Voz<select id="vzVoz"><option value="">La predeterminada</option></select></label>
@@ -3793,7 +3912,7 @@ async function renderAjustes() {
     const sel = $("#vzVoz"); sel.innerHTML = '<option value="">La predeterminada</option>';
     for (const v of d.estado?.voces ?? []) { const o = document.createElement("option"); o.value = v.id; o.textContent = v.nombre; sel.append(o); }
     sel.value = c.voz;
-    $("#vzNote").textContent = c.proveedor === "edge" ? "Usando edge-tts" : d.estado?.ok ? `✅ ${c.proveedor === "supertonic" ? "Supertonic" : "VoiceStudio"} listo (${d.estado.voces.length} voces)` : "⚠ " + (d.estado?.error ?? "");
+    $("#vzNote").textContent = c.proveedor === "edge" ? "Usando edge-tts" : d.estado?.ok ? `✅ ${({ supertonic: "Supertonic", pockettts: "PocketTTS" })[c.proveedor] ?? "VoiceStudio"} listo (${d.estado.voces.length} voces)` : "⚠ " + (d.estado?.error ?? "");
   };
   const vzBody = () => ({ proveedor: $("#vzProv").value, url: $("#vzUrl").value, voz: $("#vzVoz").value, idioma: $("#vzLang").value });
   try { drawVoz(await api("/api/voz/status")); } catch (e) { $("#vzNote").textContent = e.message; }
@@ -4094,7 +4213,7 @@ async function renderVoz(videoPath) {
     $("#voGo").onclick = (e) => busy(e.currentTarget, "Uniendo…", async () => {
       const r = await api("/api/voces/asignar", { path: $("#voVid").value, audio: $("#voAud").value, desde: Number($("#voAt").value) || 0, mantener: $("#voKeep").checked });
       await loadVideos(); if (!$("#voRes")) return;
-      $("#voRes").innerHTML = `<video class="mo-vid" controls playsinline src="/api/output?path=${enc(r.path)}&m=${Date.now()}"></video>${r.ritmo > 1.01 ? `<p class="hint">La voz se aceleró un ${Math.round((r.ritmo - 1) * 100)} % para que cupiera.</p>` : ""}<p class="hint"><button class="linkbtn" data-go="videos">Ver en Videos →</button></p>`;
+      $("#voRes").innerHTML = `<video class="mo-vid" controls playsinline src="/api/output?path=${enc(r.path)}&m=${Date.now()}"></video><p class="row" style="gap:8px;margin:8px 0 0">${driveBtn(r.path)}</p>${r.ritmo > 1.01 ? `<p class="hint">La voz se aceleró un ${Math.round((r.ritmo - 1) * 100)} % para que cupiera.</p>` : ""}<p class="hint"><button class="linkbtn" data-go="videos">Ver en Videos →</button></p>`;
       toast("Video con voz listo");
     });
   }
@@ -4449,18 +4568,37 @@ function confirmDelete(videos, onDone) {
     $("#delHint", dlg).textContent = all ? "Se borra para siempre: no se puede recuperar." : "Se mueven a la papelera: puedes recuperarlos de ahí.";
     $("#delGo", dlg).textContent = all ? "Borrar todo para siempre" : goLabel;
   };
-  $("#delGo", dlg).onclick = async () => {
-    const btn = $("#delGo", dlg); btn.disabled = true; btn.textContent = "Eliminando…";
-    const all = $("#delAll", dlg).checked;
-    try {
-      const r = await api("/api/videos/delete", { paths: videos.map((v) => v.path), project: !!$("#delProj", dlg)?.checked, all });
-      dlg.close();
+  $("#delGo", dlg).onclick = () => {
+    const all = $("#delAll", dlg).checked, payload = { paths: videos.map((v) => v.path), project: !!$("#delProj", dlg)?.checked, all };
+    dlg.close();
+    // Se quitan de la vista ya, y se borran de verdad a los 6 s salvo que se pulse «Deshacer».
+    const gone = new Set(payload.paths), keep = state.videos;
+    state.videos = state.videos.filter((v) => !gone.has(v.path));
+    state.vSel.clear(); closeModal(); refreshVideosView(); updateSelBar();
+    undoBar(`${videos.length === 1 ? "Video eliminado" : `${videos.length} videos eliminados`}${all ? " para siempre" : ""}`, async () => {
+      try {
+      const r = await api("/api/videos/delete", payload);
       if (all) toast(`${r.videos} video${r.videos === 1 ? "" : "s"} borrado${r.videos === 1 ? "" : "s"} con todo lo suyo · ${(r.freed / 1048576).toFixed(0)} MB liberados${r.skipped ? ` · ${r.skipped} sigue${r.skipped === 1 ? "" : "n"} generándose y no se tocó` : ""}`);
       else toast(`${r.videos} video${r.videos === 1 ? "" : "s"} movido${r.videos === 1 ? "" : "s"} a ${r.trash}${r.projects ? ` (y ${r.projects} proyecto${r.projects === 1 ? "" : "s"})` : ""}`);
       await onDone?.();
-    } catch (e) { toast(e.message, true); btn.disabled = false; btn.textContent = "Reintentar"; }
+      } catch (e) { toast(e.message, true); await loadVideos(); refreshVideosView(); }
+    }, () => { state.videos = keep; refreshVideosView(); toast("Recuperado"); }, payload);
   };
   dlg.showModal();
+}
+// Barra «Deshacer» de 6 s con una línea que se vacía. Si se cierra la página antes, la acción se envía igual (sendBeacon).
+let undoPending = null;
+function undoBar(text, commit, undo, beacon) {
+  undoPending?.flush();
+  const bar = document.createElement("div"); bar.className = "undobar";
+  bar.innerHTML = `<span></span><button class="btn" type="button">↩ Deshacer</button><i></i>`;
+  $("span", bar).textContent = text; document.body.append(bar);
+  const onUnload = () => navigator.sendBeacon?.("/api/videos/delete", new Blob([JSON.stringify(beacon)], { type: "application/json" }));
+  const done = () => { clearTimeout(timer); bar.remove(); removeEventListener("pagehide", onUnload); undoPending = null; };
+  const timer = setTimeout(() => { done(); commit(); }, 6000);
+  addEventListener("pagehide", onUnload);
+  $("button", bar).onclick = () => { done(); undo(); };
+  undoPending = { flush: () => { done(); commit(); } };
 }
 async function afterDelete() {
   state.vSel.clear(); closeModal();
