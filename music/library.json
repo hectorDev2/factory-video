@@ -253,5 +253,14 @@
     "source": "descarga",
     "license": "ninguna — solo experimental",
     "experimental": true
+  },
+  "eisson-a-mi-hermano-miguel-cesar-vallejo-poemas": {
+    "artist": "eisson",
+    "title": "A mi hermano miguel - Cesar Vallejo - Poemas",
+    "hook": 0,
+    "source": "youtube (yt-dlp)",
+    "youtube": "kZ2K5OZdzaU",
+    "license": "ninguna — solo experimental",
+    "experimental": true
   }
 }
