@@ -7,6 +7,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { NPX, NPX_ARGS, resolveBin } from "./bin.mjs";
+import { checkComposition } from "./hfcheck.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
