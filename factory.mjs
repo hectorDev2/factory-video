@@ -813,8 +813,12 @@ function ui() {
     },
     "POST /api/voces/cuenta": async (req, res) => { await clon.conectar((await body(req)).apiKey); json(res, { ok: true }); },
     "POST /api/voces/clonar": async (req, res) => {
-      if (Number(req.headers["content-length"]) > 200e6) return json(res, { error: "las grabaciones pesan demasiado (máximo 200 MB en total)" }, 413);
-      const f = await new Response(await rawBody(req), { headers: { "content-type": req.headers["content-type"] ?? "" } }).formData();
+      const big = () => json(res, { error: "las grabaciones pesan demasiado (máximo 200 MB en total)" }, 413);
+      if (Number(req.headers["content-length"]) > 200e6) return big();
+      // content-length puede faltar (envío por trozos): se cuenta lo recibido y se corta al pasar el límite
+      const parts = []; let size = 0;
+      for await (const c of req) { size += c.length; if (size > 200e6) { res.once("finish", () => req.destroy()); return big(); } parts.push(c); }
+      const f = await new Response(Buffer.concat(parts), { headers: { "content-type": req.headers["content-type"] ?? "" } }).formData();
       json(res, await clon.clonar({ nombre: f.get("nombre"), archivos: f.getAll("archivos").filter((x) => typeof x !== "string" && x.size), permiso: f.get("permiso") === "1", limpiar: f.get("limpiar") === "1" }));
     },
     // Texto de una canción o de un video: la letra oficial si existe; si no, la transcripción de lo que se oye.
@@ -1875,12 +1879,30 @@ function toTrash(file) {
   try { fs.renameSync(file, dest); } catch { fs.cpSync(file, dest, { recursive: true }); fs.rmSync(file, { recursive: true, force: true }); }
   return trash.startsWith(path.join(os.homedir(), ".Trash")) ? "la papelera de macOS" : "output/.papelera";
 }
+// ¿Otro video de output/ (distinto de `except`) usa ese proyecto? Entonces no se puede borrar.
+function projectShared(project, except) {
+  const want = path.resolve(ROOT, project);
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name.startsWith(".")) continue;
+      const f = path.join(dir, e.name);
+      if (e.isDirectory()) { if (walk(f)) return true; continue; }
+      if (!e.name.endsWith(".json") || f === except || !fs.existsSync(f.replace(/\.json$/, ".mp4"))) continue;
+      try { const m = JSON.parse(fs.readFileSync(f, "utf8")); if (m.project && path.resolve(ROOT, m.project) === want) return true; } catch {}
+    }
+    return false;
+  };
+  return fs.existsSync(OUTPUT) && walk(OUTPUT);
+}
 // Borra para siempre un video y todo lo que se creó para él. Nunca toca nada fuera de output/, projects/, films/, motion/_clips/ ni runs/.
 function purgeVideo(file) {
   const side = file.replace(/\.mp4$/, ".json");
   let meta = {}; try { meta = JSON.parse(fs.readFileSync(side, "utf8")); } catch {}
+  // Una copia (recortada, con voz…) puede llevar la ficha del original: su nombre y su proyecto son los de otro video.
+  // Entonces solo se borra el archivo y su ficha; el proyecto y las generaciones siguen siendo del original.
+  const own = !meta.name || meta.name === path.basename(file, ".mp4");
   const client = safeName(meta.client ?? path.basename(path.dirname(file)));
-  const name = safeName(meta.name ?? path.basename(file, ".mp4"));
+  const name = safeName(own ? meta.name ?? path.basename(file, ".mp4") : path.basename(file, ".mp4"));
   const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
   // sus generaciones (runs/<id>.json) — si alguna sigue en marcha, no se borra nada
   const runs = [];
@@ -1896,12 +1918,12 @@ function purgeVideo(file) {
   const targets = new Set([file, side, file.replace(/\.mp4$/, ".srt"), ...runs]);
   try { const st = fs.statSync(file); const rel = path.relative(OUTPUT, file).split(path.sep).join("/"); targets.add(path.join(OUTPUT, ".posters", `${createHash("sha1").update(`${rel}:${st.mtimeMs}:${st.size}`).digest("hex").slice(0, 16)}.jpg`)); } catch {}
   let projects = 0;
-  if (meta.project) {
+  if (own && meta.project && !projectShared(meta.project, side)) {
     const dir = path.resolve(ROOT, meta.project);
     if ((inside(dir, path.join(ROOT, "projects")) || inside(dir, path.join(ROOT, "films"))) && fs.existsSync(dir)) { targets.add(dir); projects++; }
   }
   // videoclip con Lemo: la película base, su copia en .clipbase y el fondo animado
-  if (meta.kind === "videoclip") {
+  if (own && meta.kind === "videoclip") {
     for (const p of [path.join(ROOT, "films", client, `clip-${name}`), path.join(OUTPUT, ".clipbase", client, `${name}.mp4`), path.join(ROOT, "motion", "_clips", `${client}-${name}`)])
       if (fs.existsSync(p)) { targets.add(p); projects++; }
   }

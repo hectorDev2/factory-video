@@ -200,58 +200,5 @@
     "youtube": "ITX-SEsyGRg",
     "license": "ninguna — solo experimental",
     "experimental": true
-  },
-  "flying-steps-we-are-electric": {
-    "artist": "Flying Steps",
-    "title": "We Are Electric",
-    "hook": 0,
-    "source": "spotdl (yt-dlp)",
-    "youtube": "1li8W2vVKCw",
-    "license": "ninguna — solo experimental",
-    "experimental": true
-  },
-  "the-war-on-drugs-thinking-of-a-place": {
-    "artist": "The War On Drugs",
-    "title": "Thinking of a Place",
-    "hook": 0,
-    "source": "spotdl (yt-dlp)",
-    "youtube": "NVKbnXRXQog",
-    "license": "ninguna — solo experimental",
-    "experimental": true
-  },
-  "toto-africa": {
-    "artist": "Toto",
-    "title": "Africa",
-    "hook": 0,
-    "source": "spotdl (yt-dlp)",
-    "youtube": "QAo_Ycocl1E",
-    "license": "ninguna — solo experimental",
-    "experimental": true
-  },
-  "the-xx-fiction": {
-    "artist": "The xx",
-    "title": "Fiction",
-    "hook": 0,
-    "source": "spotdl (yt-dlp)",
-    "youtube": "bgBGg-pBUpg",
-    "license": "ninguna — solo experimental",
-    "experimental": true
-  },
-  "eisson-espergesia-cesar-vallejo-poemas": {
-    "artist": "eisson",
-    "title": "Espergesia  - Cesar Vallejo - Poemas",
-    "hook": 0,
-    "source": "youtube (yt-dlp)",
-    "youtube": "OalPGB4Rahk",
-    "license": "ninguna — solo experimental",
-    "experimental": true
-  },
-  "espergesia-cesar-vallejo-poemas": {
-    "artist": "eisson",
-    "title": "Espergesia  - Cesar Vallejo - Poemas",
-    "hook": 0,
-    "source": "descarga",
-    "license": "ninguna — solo experimental",
-    "experimental": true
   }
 }
