@@ -201,6 +201,96 @@
     "license": "ninguna — solo experimental",
     "experimental": true
   },
+  "labrinth-still-don-t-know-my-name-from-euphoria-season-1-sou": {
+    "artist": "Labrinth",
+    "title": "Still Don't Know My Name (From \"Euphoria: Season 1\" Soundtrack)",
+    "hook": 0,
+    "source": "spotdl (yt-dlp)",
+    "license": "ninguna — solo experimental",
+    "experimental": true,
+    "youtube": "3TDHRSjR0s0"
+  },
+  "labrinth-never-felt-so-alone": {
+    "artist": "Labrinth",
+    "title": "Never Felt So Alone",
+    "hook": 0,
+    "source": "spotdl (yt-dlp)",
+    "youtube": "S6zpJ-S_MTY",
+    "license": "ninguna — solo experimental",
+    "experimental": true
+  },
+  "double-lyrical-never-felt-so-lonely": {
+    "artist": "Double Lyrical",
+    "title": "Never Felt So Lonely",
+    "hook": 0,
+    "source": "spotdl (yt-dlp)",
+    "youtube": "IFXxCbb8ySs",
+    "license": "ninguna — solo experimental",
+    "experimental": true
+  },
+  "the-vibe-guide-labrinth-billie-eilish-never-felt-so-alone": {
+    "artist": "The Vibe Guide",
+    "title": "Labrinth, Billie Eilish - Never Felt So Alone",
+    "hook": 0,
+    "source": "youtube (yt-dlp)",
+    "youtube": "f3PMy9g7OpU",
+    "license": "ninguna — solo experimental",
+    "experimental": true
+  },
+  "sos-music-mbnn-rowald-steyn-ilomilo-billie-eilish": {
+    "artist": "Sos Music",
+    "title": "MBNN & Rowald Steyn - ilomilo (Billie Eilish)",
+    "hook": 0,
+    "source": "youtube (yt-dlp)",
+    "youtube": "udHq9Mg14Os",
+    "license": "ninguna — solo experimental",
+    "experimental": true
+  },
+  "claptone-before-i-lose-my-mind-feat-say-yes-dog": {
+    "artist": "Claptone",
+    "title": "Before I Lose My Mind (feat. Say Yes Dog)",
+    "hook": 0,
+    "source": "spotdl (yt-dlp)",
+    "youtube": "3pouAL45hVc",
+    "license": "ninguna — solo experimental",
+    "experimental": true
+  },
+  "ian-asher-phantogram-black-out-days-stay-away": {
+    "artist": "Ian Asher, Phantogram",
+    "title": "Black Out Days (Stay Away)",
+    "hook": 0,
+    "source": "spotdl (yt-dlp)",
+    "youtube": "TkgDHsvxhlo",
+    "license": "ninguna — solo experimental",
+    "experimental": true
+  },
+  "b-o-b-airplanes-feat-hayley-williams-of-paramore": {
+    "artist": "B.o.B",
+    "title": "Airplanes (feat. Hayley Williams of Paramore)",
+    "hook": 0,
+    "source": "spotdl (yt-dlp)",
+    "youtube": "pfEZW-1eDl8",
+    "license": "ninguna — solo experimental",
+    "experimental": true
+  },
+  "hnos-silva-el-perfume": {
+    "artist": "Hnos Silva",
+    "title": "El Perfume",
+    "hook": 0,
+    "source": "spotdl (yt-dlp)",
+    "youtube": "sPkRlkZTt_M",
+    "license": "ninguna — solo experimental",
+    "experimental": true
+  },
+  "claveles-de-la-cumbia-haciendo-el-amor": {
+    "artist": "Claveles de la Cumbia",
+    "title": "Haciendo el Amor",
+    "hook": 0,
+    "source": "spotdl (yt-dlp)",
+    "youtube": "rZsZVgUcVzY",
+    "license": "ninguna — solo experimental",
+    "experimental": true
+  },
   "flying-steps-we-are-electric": {
     "artist": "Flying Steps",
     "title": "We Are Electric",

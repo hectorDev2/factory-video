@@ -184,7 +184,8 @@ function exec(bin, args, { cwd = os.tmpdir(), env = {}, input, timeout = 240000,
 
 async function viaClaude(prompt, schema, model) {
   const args = ["-p", prompt, "--output-format", "json", "--tools", "", "--disable-slash-commands", "--no-session-persistence", "--effort", "low", "--model", model || "sonnet", "--json-schema", JSON.stringify(schema)];
-  const { out, err } = await exec("claude", args);
+  // Una dirección de 20+ escenas con esquema puede tardar más de 4 min: margen de 8 min antes de cortar.
+  const { out, err } = await exec("claude", args, { timeout: 480000 });
   let ev; try { ev = JSON.parse(out); } catch { throw new Error(`respuesta ilegible de Claude: ${(out || err).trim().slice(0, 200)}`); }
   const text = String(ev.result ?? "");
   if (ev.is_error) throw new Error(/hit your .*limit|usage limit|resets \d/i.test(text) ? `Claude: ${text.trim()}` : `Claude falló: ${text.trim().slice(0, 200)}`);

@@ -1,0 +1,25 @@
+{
+ "personaje": "programador",
+ "criterios": {
+  "identidad": true,
+  "manos_unidas": true,
+  "poses_naturales": true,
+  "expresiones": true,
+  "origen_final": true,
+  "contacto_objetos": true,
+  "apoyos": true,
+  "linea_accion": true,
+  "estres_sin_cruces": true,
+  "hoja_sin_solapes": true,
+  "accion_sentarse": true
+ },
+ "problemas": [],
+ "sentarse": {
+  "piesDesliz": 2.1,
+  "largos": 0,
+  "saltoMax": 9.2,
+  "pelvisSobreAsiento": true,
+  "anticipacion": true
+ },
+ "aprobado": true
+}

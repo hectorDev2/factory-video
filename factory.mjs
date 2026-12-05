@@ -559,7 +559,7 @@ function ui() {
         const newer = all.some((x) => x.id !== g.id && x.req.client === g.req.client && x.req.name === g.req.name && x.createdAt > g.createdAt);
         const stalled = status === "trabajando" && g.updatedAt && Date.now() - g.updatedAt > 15 * 60000;
         return { id: g.id, kind: g.kind, status, phase: g.phase, pct: g.pct, error: error ?? g.error, limit: g.limit, createdAt: g.createdAt, name: g.req.name, finishedAt: g.finishedAt, updatedAt: g.updatedAt, startedAt: g.startedAt, pid: g.pid, alive: !!g.pid && alive(g.pid), last: (g.activity ?? []).at(-1) ?? null, cancelled: !!g.cancelled, canResume: g.kind === "film" || (g.kind === "clip" && g.req?.engine === "lemo"),
-                 client: g.req.client, format: g.req.format, outputs: g.outputs ?? [], project: g.project, experimental: g.experimental, stalled, retryAt: g.retryAt ?? null,
+                 client: g.req.client, format: g.req.format, outputs: g.outputs ?? [], project: g.project, stage: g.stage ?? null, experimental: g.experimental, stalled, retryAt: g.retryAt ?? null,
                  hidden: !!g.dismissed || (status === "falló" && (made || newer)) };
       }).filter((g) => !g.hidden).slice(0, 12);
       json(res, { runs });
@@ -588,17 +588,39 @@ function ui() {
       const old = JSON.parse(fs.readFileSync(file, "utf8"));
       if (old.status !== "por aprobar") return json(res, { error: "esa película no está esperando aprobación" }, 400);
       const revise = String(notes ?? "").trim().slice(0, 2000);
-      const g = { id: `${Date.now().toString(36)}-${old.req.name}`, kind: "film", status: "en cola", phase: "En cola", pct: 15, activity: [], createdAt: Date.now(),
-        req: { ...old.req, approved: !revise, revise: revise || undefined }, continuedFrom: old.id };
+      // Dos aprobaciones: la historia (texto) y, después, el storyboard (un fotograma por escena).
+      const board = old.stage === "storyboard";
+      const next = board ? { ...old.req, approved: true, boardApproved: !revise, boardRevise: revise || undefined }
+        : { ...old.req, approved: !revise, revise: revise || undefined, boardApproved: undefined, boardRevise: undefined };
+      const g = { id: `${Date.now().toString(36)}-${old.req.name}`, kind: "film", status: "en cola", phase: "En cola", pct: board ? 18 : 15, activity: [], createdAt: Date.now(),
+        req: next, continuedFrom: old.id };
       old.dismissed = true; fs.writeFileSync(file, JSON.stringify(old, null, 1));
       startRun(g);
       json(res, { id: g.id });
     },
+    // Correcciones sobre una película terminada: Codex retoma su carpeta, hace SOLO esos cambios y la vuelve a renderizar.
+    "POST /api/film/fix": async (req, res) => {
+      const b = await body(req), notes = String(b.notes ?? "").trim().slice(0, 3000);
+      if (notes.length < 5) return json(res, { error: "escribe qué hay que corregir" }, 400);
+      const file = outputVideo(b.path);
+      let meta = {}; try { meta = JSON.parse(fs.readFileSync(file.replace(/\.mp4$/i, ".json"), "utf8")); } catch {}
+      if (meta.kind !== "pelicula" || !meta.project || meta.name !== path.basename(file, ".mp4")) return json(res, { error: "solo se corrigen películas con su proyecto" }, 400);
+      const runs = fs.readdirSync(RUNS).filter((f) => f.endsWith(".json")).map((f) => { try { return JSON.parse(fs.readFileSync(path.join(RUNS, f), "utf8")); } catch { return null; } })
+        .filter((g) => g?.kind === "film" && g.req?.client === meta.client && g.req?.name === meta.name && g.req?.script).sort((a, b) => b.createdAt - a.createdAt);
+      const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+      if (runs.some((g) => ["trabajando", "en cola"].includes(g.status) && g.pid && alive(g.pid))) return json(res, { error: "esa película ya se está trabajando" }, 409);
+      const base = runs[0]?.req; if (!base) return json(res, { error: "no encuentro cómo se hizo esa película" }, 404);
+      const g = { id: `${Date.now().toString(36)}-${meta.name}`, kind: "film", status: "en cola", phase: "En cola", pct: 20, activity: [], createdAt: Date.now(),
+        req: { ...base, resume: true, codexResume: true, approved: true, boardApproved: true, revise: undefined, boardRevise: undefined, fix: notes } };
+      startRun(g);
+      json(res, { id: g.id });
+    },
     "POST /api/film/continue": async (req, res) => {
-      const { id } = await body(req);
+      const { id, voz } = await body(req);
       const file = path.join(RUNS, `${safeName(id)}.json`);
       if (!fs.existsSync(file)) notFound();
       const old = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (/^(pockettts|supertonic|elevenlabs):[A-Za-z0-9_-]{1,40}$/.test(voz ?? "")) old.req.voz = voz;
       if (!(old.kind === "film" || (old.kind === "clip" && old.req?.engine === "lemo"))) return json(res, { error: "solo las películas y los videoclips con Lemo se continúan desde aquí" }, 400);
       if (["trabajando", "en cola"].includes(old.status) && old.pid && (() => { try { process.kill(old.pid, 0); return true; } catch { return false; } })()) return json(res, { error: "esa película sigue en marcha" }, 400);
       const g = { id: `${Date.now().toString(36)}-${old.req.name}`, kind: old.kind, status: "en cola", phase: "En cola", pct: Math.min(old.pct ?? 0, 60), activity: [], createdAt: Date.now(),
@@ -790,7 +812,7 @@ function ui() {
     "GET /api/voz/status": async (req, res) => { const c = vozConfig(); json(res, { config: { ...c, apiKey: "", keySet: !!c.apiKey }, estado: c.proveedor !== "edge" ? await vozEstado(c) : null }); },
     "POST /api/voz/config": async (req, res) => {
       const b = await body(req), cur = vozConfig(), next = { ...cur };
-      if (["edge", "voicestudio", "supertonic"].includes(b.proveedor)) next.proveedor = b.proveedor;
+      if (["edge", "voicestudio", "supertonic", "pockettts"].includes(b.proveedor)) next.proveedor = b.proveedor;
       if (typeof b.url === "string") { const u = b.url.trim().replace(/\/+$/, ""); if (!urlSegura(u)) return json(res, { error: "La dirección debe ser local (http://127.0.0.1:3900) o https://…" }, 400); next.url = u; }
       if (typeof b.voz === "string") next.voz = b.voz.trim().slice(0, 120);
       if (typeof b.idioma === "string") next.idioma = b.idioma.trim().slice(0, 12) || "es";
@@ -914,11 +936,67 @@ function ui() {
     },
     // ----- Películas por guion (Lemo-Opuscar) -----
     "GET /api/film/styles": (req, res) => json(res, { styles: filmStyles(ROOT), status: filmStatus(ROOT), noSubs: true }),
+    // Voces para la narración (solo de uso comercial) y muestra de una frase para elegir antes de generar.
+    "GET /api/voces/catalogo": async (req, res) => json(res, { grupos: await (await import("./voces.mjs")).catalogo() }),
+    "POST /api/voz/muestra": async (req, res) => {
+      const f = await (await import("./voces.mjs")).muestra(await body(req));
+      json(res, { url: `/api/voz/muestra?f=${path.basename(f)}` });
+    },
+    "GET /api/voz/muestra": async (req, res, q) => streamAudio(req, res, (await import("./voces.mjs")).muestraPath(q.get("f")) ?? notFound()),
+    // «Rehacer» una película: guion y ajustes del último trabajo que la hizo (o de su ficha y GUION.md si ya no está).
+    "GET /api/film/recreate": (req, res, q) => {
+      const file = outputVideo(q.get("path"));
+      let meta = {}; try { meta = JSON.parse(fs.readFileSync(file.replace(/\.mp4$/i, ".json"), "utf8")); } catch {}
+      const name = meta.name ?? path.basename(file, ".mp4"), client = meta.client;
+      const runs = fs.existsSync(RUNS) ? fs.readdirSync(RUNS).filter((f) => f.endsWith(".json")).map((f) => { try { return JSON.parse(fs.readFileSync(path.join(RUNS, f), "utf8")); } catch { return null; } })
+        .filter((g) => g?.kind === "film" && g.req?.client === client && g.req?.name === name && g.req?.script && !g.req.strip).sort((a, b) => b.createdAt - a.createdAt) : [];
+      const r = runs[0]?.req ?? {};
+      let script = r.script ?? "";
+      if (!script && meta.project) try { script = fs.readFileSync(path.join(path.resolve(ROOT, meta.project), "GUION.md"), "utf8"); } catch {}
+      if (!script) return json(res, { error: "no encuentro el guion de esa película" }, 404);
+      const info = videoInfo(file);
+      json(res, { client, name: `${name}-v2`, script, style: r.style ?? meta.style, language: r.language ?? meta.language ?? "es", vertical: r.vertical ?? info.h >= info.w,
+        seconds: r.seconds ?? Math.round(info.duration), voz: r.voz ?? null, voice: r.voice ?? true, mute: !!r.mute, noSubs: !!r.noSubs, model: r.model ?? meta.model, effort: r.effort ?? "medium" });
+    },
+    // Layout Pass: el esquema de composición de cada escena (sale del contrato de direccion.json, sin arte).
+    "GET /api/film/layout": (req, res, q) => {
+      const file = path.join(RUNS, `${safeName(q.get("id") ?? "")}.json`);
+      if (!fs.existsSync(file)) notFound();
+      const g = JSON.parse(fs.readFileSync(file, "utf8")), dir = path.resolve(ROOT, String(g.project ?? ""));
+      if (!g.project || !dir.startsWith(path.join(ROOT, "films") + path.sep)) notFound();
+      const svg = path.join(dir, "layout.svg");
+      if (!fs.existsSync(svg)) notFound();
+      res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store", "Content-Security-Policy": "script-src 'none'" });
+      fs.createReadStream(svg).pipe(res);
+    },
+    // Hojas de modelo (4 vistas de cada personaje con anatomy.js), para aprobar junto al storyboard.
+    "GET /api/film/modelos": (req, res, q) => {
+      const file = path.join(RUNS, `${safeName(q.get("id") ?? "")}.json`);
+      if (!fs.existsSync(file)) notFound();
+      const g = JSON.parse(fs.readFileSync(file, "utf8")), dir = path.resolve(ROOT, String(g.project ?? ""));
+      if (!g.project || !dir.startsWith(path.join(ROOT, "films") + path.sep)) notFound();
+      const svg = path.join(dir, "review", "modelos.svg"), png = path.join(dir, "review", "modelos.png"), f = fs.existsSync(png) ? png : svg;
+      if (!fs.existsSync(f)) notFound();
+      res.writeHead(200, { "Content-Type": f.endsWith(".png") ? "image/png" : "image/svg+xml", "Cache-Control": "no-store", "Content-Security-Policy": "script-src 'none'" });
+      fs.createReadStream(f).pipe(res);
+    },
+    // Storyboard de una película que espera aprobación: la hoja (o un panel con ?n=3).
+    "GET /api/film/board": (req, res, q) => {
+      const file = path.join(RUNS, `${safeName(q.get("id") ?? "")}.json`);
+      if (!fs.existsSync(file)) notFound();
+      const g = JSON.parse(fs.readFileSync(file, "utf8")), dir = path.resolve(ROOT, String(g.project ?? ""));
+      if (!g.project || !dir.startsWith(path.join(ROOT, "films") + path.sep)) notFound();
+      const n = q.get("n"), img = n ? path.join(dir, "review", "storyboard", `${String(Number(n) || 0).padStart(2, "0")}.png`) : path.join(dir, "review", "storyboard.png");
+      if (!fs.existsSync(img)) notFound();
+      res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "no-store" });
+      fs.createReadStream(img).pipe(res);
+    },
     "GET /api/film/poster": (req, res, q) => {
       const slug = String(q.get("slug") ?? "");
-      const file = path.join(ROOT, "vendor", "lemo-opuscar", "styles", slug, "poster.jpg");
+      const anim = slug.startsWith("animate-"), own = path.join(ROOT, "styles", slug, "poster.jpg");
+      const file = anim ? path.join(ROOT, "vendor", "animate", "styles", slug.slice(8), "sample.png") : fs.existsSync(own) ? own : path.join(ROOT, "vendor", "lemo-opuscar", "styles", slug, "poster.jpg");
       if (!/^[a-z0-9-]+$/.test(slug) || !fs.existsSync(file)) notFound();
-      res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "max-age=86400" });
+      res.writeHead(200, { "Content-Type": anim ? "image/png" : "image/jpeg", "Cache-Control": "max-age=86400" });
       fs.createReadStream(file).pipe(res);
     },
     // Letra oficial (LRCLIB) de una canción y las líneas que caen en el fragmento elegido.
@@ -1015,7 +1093,7 @@ function ui() {
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "film", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, style: style.slug, styleName: style.name, script, language: b.language === "en" ? "en" : "es", vertical: b.vertical !== false,
-               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, noSubs: !!b.noSubs, voice: b.song || b.mute ? false : b.voice !== false, approve: !b.song && b.approve !== false, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
+               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, noSubs: !!b.noSubs, voice: b.song || b.mute ? false : b.voice !== false, approve: !b.song && b.approve !== false, storyboard: !b.song && b.approve !== false && b.storyboard !== false, voz: /^(pockettts|supertonic|elevenlabs):[A-Za-z0-9_-]{1,40}$/.test(b.voz ?? "") ? b.voz : undefined, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
       };
       startRun(g);
       json(res, { id: g.id });
