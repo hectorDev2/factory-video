@@ -1,0 +1,10 @@
+{
+  "id": "abuela",
+  "headPx": 104,
+  "skin": "#c98e6b",
+  "eyes": "#2a1d1a",
+  "hair": { "style": "mono", "color": "#d9d4cc" },
+  "outfit": { "top": { "type": "camisa", "color": "#4f8a6e" }, "bottom": { "type": "falda", "color": "#7a3b4a" }, "shoes": "#3b2a24" },
+  "proportions": { "torso": 1.0, "thigh": 0.78, "shin": 0.7 },
+  "nota": "Segundo personaje del estilo para comprobar que las correcciones (mirada, sentarse) no dependen del programador."
+}

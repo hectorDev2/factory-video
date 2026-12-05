@@ -1,4 +1,7 @@
 // rig.js — esqueleto 2.5D para personajes dibujados en código (Canvas 2D, SVG o lo que sea). Solo matemáticas, sin dependencias.
+// ⚠ Para dibujar CUERPOS usa anatomy.js (jerarquía, límites articulares, IK con restricciones, poses, contornos orgánicos,
+//   ropa separada, contactos y validación). rig.js sigue sirviendo para la marcha sin patinar (distance), la escala del
+//   reparto (makeCast/makeStage/auditShot), la vida en reposo (idle/blink/contactShadow), faceView y los muelles.
 //
 // POR QUÉ: los fallos típicos de un personaje hecho a mano con senos sueltos son brazos que se balancean juntos (o con la
 // pierna del mismo lado), pies que patinan, codos y rodillas doblados al revés, brazos que se separan del hombro y poses
@@ -325,3 +328,27 @@ export function contactShadow(scale = 1, lift = 0) {
 // Tamaño mínimo en pantalla: el protagonista de cada plano ocupa ≥ 35 % del alto del cuadro (55–65 % en primer plano).
 // Se usa en auditShot con frameH; si nadie llega, el plano está demasiado abierto: acerca la cámara (todo el plano).
 export const MIN_HERO = 0.35;
+
+// Muelles en forma cerrada (de cth9191/animate, kit/core.js, MIT): lo que tiene masa se mueve con muelle, no con easing.
+// Son funciones puras del tiempo: cualquier fotograma se dibuja solo (render determinista, en paralelo).
+//   springMove(t, t0, a, b, SPRING.smooth)    un valor que va de a a b desde el instante t0
+//   springTrack(t, [[t0, v0], [t1, v1], …])   un valor con varios destinos: un muelle por cambio, sumados (continuo aunque
+//                                             cambie de destino a medio camino: cámara, posiciones, anchos)
+export const SPRING = {
+  snappy: { k: 320, d: 30 },  // gestos rápidos, objetos pequeños
+  smooth: { k: 170, d: 26 },  // personajes, objetos, la cámara
+  heavy: { k: 90, d: 19 },    // texto grande, objetos enormes (sin rebote visible)
+  playful: { k: 260, d: 14 }, // mascotas, cosas que rebotan a propósito
+};
+export function springEase(t, k = 170, d = 26) {
+  if (t <= 0) return 0;
+  const w0 = Math.sqrt(k), z = d / (2 * w0);
+  if (z < 1) { const wd = w0 * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + (z * w0 / wd) * Math.sin(wd * t)); }
+  return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+}
+export const springMove = (t, t0, a, b, p = SPRING.smooth) => a + (b - a) * springEase(t - t0, p.k, p.d);
+export function springTrack(t, keys, p = SPRING.smooth) {
+  let v = keys[0][1];
+  for (let i = 1; i < keys.length; i++) v += (keys[i][1] - keys[i - 1][1]) * springEase(t - keys[i][0], p.k, p.d);
+  return v;
+}
