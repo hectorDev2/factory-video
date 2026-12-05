@@ -1,5 +1,6 @@
 // Videoclip con letra: fondo animado que late con los beats (kit de Motion graphics) + la canción + la letra dinámica encima.
 // Pasos: 1) fondo musical → 2) unirlo al fragmento de la canción → 3) «Reel con subtítulos» sobre ese video (con la letra oficial si hay).
+import { PYTHON } from "./bin.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -70,7 +71,7 @@ const fmtOf = (p) => (p.w > p.h ? "16x9" : p.h === 1350 ? "4x5" : p.w === p.h ? 
 
 function runKit(dir, args, onLine) {
   return new Promise((resolve, reject) => {
-    const p = spawn("node", [path.join("scripts", "render.mjs"), ...args], { cwd: dir, env: { ...process.env, ...chromeEnv() } });
+    const p = spawn(process.execPath, [path.join("scripts", "render.mjs"), ...args], { cwd: dir, env: { ...process.env, ...chromeEnv() } });
     let log = "";
     const on = (d) => { log += d; onLine?.(String(d)); };
     p.stdout.on("data", on); p.stderr.on("data", on);
@@ -134,7 +135,7 @@ export async function makeClip({ root, req, update, deps }) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   const [w, h] = [fmt.w, fmt.h];
-  const mk = spawnSync("python3", [path.join(KIT, "scripts", "nuevo.py"), dir, "--plantilla", "2d", "--escenas", "0", "--ancho", String(w), "--alto", String(h)], { encoding: "utf8" });
+  const mk = spawnSync(PYTHON, [path.join(KIT, "scripts", "nuevo.py"), dir, "--plantilla", "2d", "--escenas", "0", "--ancho", String(w), "--alto", String(h)], { encoding: "utf8" });
   if (mk.status !== 0) throw new Error("no pude preparar el proyecto del fondo: " + (mk.stderr || mk.stdout).slice(-200));
   let html = fs.readFileSync(path.join(root, "clip", "fondo.html"), "utf8");
   // Guion visual: la IA diseña una escena por tramo a partir de la letra (si falla, un fondo único que late).

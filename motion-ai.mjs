@@ -1,6 +1,7 @@
 // Motion graphics dirigidos por IA con el kit motion-graphics-viegas: la persona describe la pieza (o parte de una plantilla
 // como inspiración) y Claude dirige, el obrero (Codex o Claude) la construye en código con el motor del kit, y se revisa
 // dos veces (revisar.py del kit y Claude mirando fotogramas) antes de entregar.
+import { PYTHON } from "./bin.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -68,7 +69,7 @@ export async function makeMotionAI({ root, req, update, deps }) {
   const step = (phase, pct) => update({ phase, ...(pct != null ? { pct } : {}) });
   step("Preparando el proyecto", 3);
   if (!fs.existsSync(path.join(project, "scripts"))) {
-    const r = spawnSync("python3", [path.join(kit, "scripts", "nuevo.py"), project, "--plantilla", "2d", "--escenas", "0", "--ancho", String(w), "--alto", String(h)], { encoding: "utf8" });
+    const r = spawnSync(PYTHON, [path.join(kit, "scripts", "nuevo.py"), project, "--plantilla", "2d", "--escenas", "0", "--ancho", String(w), "--alto", String(h)], { encoding: "utf8" });
     if (r.status !== 0) throw new Error("no pude preparar el proyecto: " + (r.stderr || r.stdout).slice(-200));
   }
   const esc = path.join(project, "escenas");

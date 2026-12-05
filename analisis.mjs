@@ -3,6 +3,7 @@
 // (cortes por minuto, primer corte, cobertura de voz, huecos, brillo, saturación, colores) y lo que COSTÓ (tokens, revisión).
 // Cruzado con las estadísticas de TikTok (vista public.analisis_videos) dice qué técnica funciona con el público.
 // Sin guion completo, sin letras, sin rutas del equipo.
+import { NPX, NPX_ARGS } from "./bin.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -107,7 +108,7 @@ function frames(file, total, dir, scenes) {
 
 function cli(args, timeoutMs = 120000) {
   return new Promise((resolve) => {
-    const p = spawn("npx", ["-y", "@insforge/cli", ...args], { cwd: ROOT, env: { ...process.env, NO_COLOR: "1" } });
+    const p = spawn(NPX, [...NPX_ARGS, "-y", "@insforge/cli", ...args], { cwd: ROOT, windowsHide: true, env: { ...process.env, NO_COLOR: "1" } });
     let out = "", err = ""; const t = setTimeout(() => p.kill(), timeoutMs);
     p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d));
     p.on("error", (e) => resolve({ ok: false, out, err: e.message }));

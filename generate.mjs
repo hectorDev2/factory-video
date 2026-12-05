@@ -661,7 +661,7 @@ export function prettyName(file) {
 
 export function run(cmd, args, cwd, onLine) {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd });
+    const child = cmd === "npx" ? spawn(NPX, [...NPX_ARGS, ...args], { cwd, windowsHide: true }) : spawn(cmd, args, { cwd, windowsHide: true });
     let log = "";
     const on = (d) => { log += d; if (onLine) String(d).split("\n").forEach(onLine); };
     child.stdout.on("data", on);

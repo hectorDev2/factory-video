@@ -33,7 +33,7 @@ import { vozConfig, vozEstado, vozSintetiza, urlSegura } from "./voz-tts.mjs";
 import * as clon from "./clonar-voz.mjs";
 import { componer } from "./musica-eleven.mjs";
 import { syncStatus, syncAll, syncTodo, registrarPublicacion, importarTikTok } from "./insforge-sync.mjs";
-import { findBin, hasBin, NPX, NPX_ARGS } from "./bin.mjs";
+import { findBin, hasBin, NPX, NPX_ARGS, PYTHON, revealArgs } from "./bin.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATES = path.join(ROOT, "templates");
@@ -458,7 +458,7 @@ function ui() {
       if (!file) return json(res, { error: "esa canción no existe" }, 404);
       const len = Math.min(120, Math.max(8, Number(q.get("len")) || 30));
       const spots = [];
-      const py = spawnSync("python3", [path.join(ROOT, "hotspots.py"), file, String(len), "3"], { encoding: "utf8", maxBuffer: 1 << 24, timeout: 120000 });
+      const py = spawnSync(PYTHON, [path.join(ROOT, "hotspots.py"), file, String(len), "3"], { encoding: "utf8", maxBuffer: 1 << 24, timeout: 120000 });
       let total = 0;
       try { const d = JSON.parse(py.stdout); total = d.total ?? 0; for (const s of d.spots ?? []) spots.push({ start: s.start, score: s.score, source: "audio", label: s.repeat > 0.8 ? "Fuerte y se repite: suena a estribillo" : "Una de las partes más fuertes" }); } catch {}
       // «Lo más reproducido» de YouTube (solo canciones que se bajaron de YouTube)
@@ -1295,7 +1295,7 @@ function ui() {
     "POST /api/reveal": async (req, res) => {
       const file = path.resolve(OUTPUT, (await body(req)).path ?? "");
       if (!file.startsWith(OUTPUT + path.sep) || !fs.existsSync(file)) notFound();
-      spawn("open", ["-R", file]);
+      { const [c, a] = revealArgs(file); spawn(c, a, { detached: true, stdio: "ignore" }).on("error", () => {}).unref(); }
       json(res, { ok: true });
     },
     // Búsqueda rápida en YouTube Music con la ytmusicapi que trae spotDL (~1 s, sin pasar por Spotify).
