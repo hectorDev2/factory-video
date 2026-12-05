@@ -21,6 +21,16 @@ export function findBin(name) {
 
 export const hasBin = (name) => !!findBin(name);
 
+// Python: en Windows el lanzador «py» (si está) elige el Python 3 instalado; «python3» suele ser el atajo de la Tienda.
+export const PYTHON = process.platform === "win32" ? (hasBin("py") ? "py" : "python") : "python3";
+
+// Muestra un archivo seleccionado en Finder (Mac), el Explorador (Windows) o abre su carpeta (Linux).
+export function revealArgs(file) {
+  if (process.platform === "darwin") return ["open", ["-R", file]];
+  if (process.platform === "win32") return ["explorer.exe", [`/select,${file}`]];
+  return ["xdg-open", [path.dirname(file)]];
+}
+
 // En Windows, los lanzadores npm .cmd no se pueden pasar directamente a spawn().
 // Para las CLI instaladas con npm (Codex, Claude Code) se usa su entrypoint JavaScript con el mismo Node de la factory.
 const NPM_ENTRY = { codex: ["@openai", "codex", "bin", "codex.js"], claude: ["@anthropic-ai", "claude-code", "cli.js"] };
@@ -34,6 +44,14 @@ export function resolveBin(name) {
   if (cmd && NPM_ENTRY[name]) {
     const entry = path.join(path.dirname(cmd), "node_modules", ...NPM_ENTRY[name]);
     if (fs.existsSync(entry)) return { executable: process.execPath, prefix: [entry] };
+  }
+  // Cualquier otra CLI de npm (gemini, junie…): el .cmd apunta a su .js con «%dp0%\…»; se lanza ese .js con este Node.
+  if (cmd) {
+    try {
+      const m = fs.readFileSync(cmd, "utf8").match(/"%~?dp0%?\\([^"]+?\.[cm]?js)"/i);
+      const entry = m && path.join(path.dirname(cmd), m[1]);
+      if (entry && fs.existsSync(entry)) return { executable: process.execPath, prefix: [entry] };
+    } catch {}
   }
   return { executable: "", prefix: [] };
 }

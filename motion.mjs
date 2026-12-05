@@ -1,5 +1,6 @@
 // Motion graphics: usa el kit `motion-graphics-viegas/` (plantillas HTML que se fotografían cuadro a cuadro con Chrome)
 // desde la interfaz. Cada pieza vive en motion/<cliente>-<nombre>/ y su MP4 se copia a output/motion/<cliente>/ para que salga en «Videos».
+import { PYTHON } from "./bin.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -65,7 +66,7 @@ export function createMotion({ root, output }) {
     fs.mkdirSync(WORK, { recursive: true });
     if (!fs.existsSync(path.join(dir, "scripts"))) {
       const fmt = params?.formato ?? tpl.params.formato ?? "9x16", [w, h] = SIZES[fmt] ?? SIZES["9x16"];
-      const r = spawnSync("python3", [path.join(KIT, "scripts", "nuevo.py"), dir, "--plantilla", "2d", "--escenas", "0", "--ancho", String(w), "--alto", String(h)], { encoding: "utf8" });
+      const r = spawnSync(PYTHON, [path.join(KIT, "scripts", "nuevo.py"), dir, "--plantilla", "2d", "--escenas", "0", "--ancho", String(w), "--alto", String(h)], { encoding: "utf8" });
       if (r.status !== 0) throw fail("no pude preparar el proyecto: " + (r.stderr || r.stdout).slice(-200), 500);
     }
     const esc = path.join(dir, "escenas");
@@ -83,7 +84,7 @@ export function createMotion({ root, output }) {
   const jobs = new Map();
   function spawnJob(dir, args, state, onDone) {
     writeState(dir, { ...state, status: "trabajando", startedAt: Date.now(), log: "" });
-    const p = spawn("node", [path.join("scripts", "render.mjs"), ...args], { cwd: dir, detached: true, env: { ...process.env, ...chromeEnv() } });
+    const p = spawn(process.execPath, [path.join("scripts", "render.mjs"), ...args], { cwd: dir, detached: true, env: { ...process.env, ...chromeEnv() } });
     jobs.set(dir, p);
     let log = "";
     const feed = (d) => { log += d; writeState(dir, { ...state, status: "trabajando", startedAt: state.startedAt ?? Date.now(), log: log.slice(-1500) }); };
