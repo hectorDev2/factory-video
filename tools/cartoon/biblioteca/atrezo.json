@@ -1,18 +1,84 @@
 {
   "_nota": "Biblioteca de atrezo: cada objeto tiene una BASE y variantes que solo cambian parámetros (color, desgaste, grosor de patas…). Una escena pide {tipo, variante, ajustes} y el motor adapta la misma geometría: la mesa vieja y la nueva comparten perspectiva, patas y puntos de apoyo (por eso el teclado y las manos siguen encajando).",
   "escritorio": {
-    "base": { "color": "#c98b5a", "look": {} },
+    "base": {
+      "color": "#c98b5a",
+      "look": {}
+    },
     "variantes": {
-      "viejo":   { "descripcion": "madera oscura y gastada: vetas, rayones, cerco de taza, esquina astillada, patas y tablero más gruesos", "color": "#8d6a4b", "look": { "desgaste": 0.85, "vetas": 1, "patas": 1.2, "tablero": 1.25 } },
-      "moderno": { "descripcion": "madera clara, tablero fino y patas delgadas", "color": "#e3dccd", "look": { "patas": 0.7, "tablero": 0.7 } },
-      "oscuro":  { "descripcion": "madera oscura limpia, con vetas suaves", "color": "#5c4033", "look": { "vetas": 0.6 } }
+      "viejo": {
+        "descripcion": "madera oscura y gastada: vetas, rayones, cerco de taza, esquina astillada, patas y tablero más gruesos",
+        "color": "#8d6a4b",
+        "look": {
+          "desgaste": 0.85,
+          "vetas": 1,
+          "patas": 1.2,
+          "tablero": 1.25
+        }
+      },
+      "moderno": {
+        "descripcion": "madera clara, tablero fino y patas delgadas",
+        "color": "#e3dccd",
+        "look": {
+          "patas": 0.7,
+          "tablero": 0.7
+        }
+      },
+      "oscuro": {
+        "descripcion": "madera oscura limpia, con vetas suaves",
+        "color": "#5c4033",
+        "look": {
+          "vetas": 0.6
+        }
+      },
+      "virreinal": {
+        "descripcion": "mesa virreinal: madera oscura, tablero muy grueso y patas robustas",
+        "color": "#4a2f22",
+        "look": {
+          "desgaste": 0.4,
+          "vetas": 0.9,
+          "patas": 1.5,
+          "tablero": 1.6
+        }
+      },
+      "rustico": {
+        "descripcion": "mesa andina de madera tosca, gastada",
+        "color": "#9a7a52",
+        "look": {
+          "desgaste": 1,
+          "vetas": 1,
+          "patas": 1.35,
+          "tablero": 1.3
+        }
+      }
     }
   },
   "silla": {
-    "base": { "color": "#3a4f9a", "look": {} },
+    "base": {
+      "color": "#3a4f9a",
+      "look": {}
+    },
     "variantes": {
-      "vieja": { "descripcion": "tapizado descolorido", "color": "#6f7a8f", "look": {} },
-      "roja":  { "descripcion": "tapizado rojo", "color": "#a33a3a", "look": {} }
+      "vieja": {
+        "descripcion": "tapizado descolorido",
+        "color": "#6f7a8f",
+        "look": {}
+      },
+      "roja": {
+        "descripcion": "tapizado rojo",
+        "color": "#a33a3a",
+        "look": {}
+      },
+      "virreinal": {
+        "descripcion": "silla de cuero marrón oscuro",
+        "color": "#6b3a22",
+        "look": {}
+      },
+      "rustica": {
+        "descripcion": "silla de madera y cuero crudo",
+        "color": "#9a7a52",
+        "look": {}
+      }
     }
   }
 }

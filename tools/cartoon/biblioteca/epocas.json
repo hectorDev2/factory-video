@@ -89,6 +89,9 @@
     "peinado": {
      "style": "paje",
      "color": "#1f1612"
+    },
+    "rostro": {
+     "edad": "mayor"
     }
    },
    "chasqui": {
@@ -175,6 +178,10 @@
     },
     "vello": {
      "tipo": "barba_bigote"
+    },
+    "rostro": {
+     "cejas": "gruesas",
+     "edad": "adulto"
     }
    },
    "arcabucero": {
@@ -248,6 +255,9 @@
     },
     "vello": {
      "tipo": "barba"
+    },
+    "rostro": {
+     "edad": "mayor"
     }
    },
    "indigena_trabajador": {
@@ -388,6 +398,9 @@
     "peinado": {
      "style": "rapado",
      "color": "#3a2a22"
+    },
+    "rostro": {
+     "edad": "mayor"
     }
    },
    "arriero": {
@@ -745,6 +758,10 @@
     },
     "vello": {
      "tipo": "bigote"
+    },
+    "rostro": {
+     "pecas": true,
+     "cejas": "gruesas"
     }
    }
   }

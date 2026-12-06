@@ -30,5 +30,5 @@ function vestirEpoca(ficha, nombre) {
   const tr = ep.trajes?.[t];
   if (!tr) throw new Error(`la época ${e} no tiene el traje «${t}» (hay: ${Object.keys(ep.trajes ?? {}).join(", ")})`);
   const { vestuario, ...resto } = ficha;
-  return { ...resto, outfit: { ...(ficha.outfit ?? {}), ...tr.outfit, bottom: tr.outfit.bottom ?? (tr.outfit.top.type === "vestido" ? { type: "falda", color: tr.outfit.top.color } : { type: "pantalon", color: tr.outfit.top.color }) }, hair: { ...ficha.hair, ...(tr.peinado ?? {}) }, accessories: [...(tr.accesorios ?? [])], vello: tr.vello ?? null };
+  return { ...resto, outfit: { ...(ficha.outfit ?? {}), ...tr.outfit, bottom: tr.outfit.bottom ?? (tr.outfit.top.type === "vestido" ? { type: "falda", color: tr.outfit.top.color } : { type: "pantalon", color: tr.outfit.top.color }) }, hair: { ...ficha.hair, ...(tr.peinado ?? {}) }, accessories: [...(tr.accesorios ?? [])], vello: tr.vello ?? null, rostro: { ...(ficha.rostro ?? {}), ...(tr.rostro ?? {}) } };
 }

@@ -65,5 +65,10 @@
         "shoes": "#2a211d"
       }
     }
+  },
+  "rostro": {
+    "edad": "mayor",
+    "nariz": "aguilena",
+    "cejas": "finas"
   }
 }

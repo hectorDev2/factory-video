@@ -217,3 +217,31 @@ export function accesorio(tipo, ac, c) {
   }
   return out;
 }
+
+// ─── ROSTRO: nariz, cejas, edad (arrugas, ojeras), pecas y lunar ───
+export const NARICES = ["recta", "aguilena", "chata", "grande"];
+export const CEJAS = { finas: 0.7, gruesas: 1.9, pobladas: 2.6 };
+export const EDADES = { joven: { arrugas: 0, ojeras: 0 }, adulto: { arrugas: 0.25, ojeras: 0.1 }, mayor: { arrugas: 0.85, ojeras: 0.4 } };
+export const ROSTRO_CLAVES = ["nariz", "cejas", "edad", "arrugas", "ojeras", "pecas", "lunar"];
+export const cejaGrosor = (r) => CEJAS[r?.cejas] ?? 1;
+
+/** r: { nariz, cejas, edad, arrugas 0..1, ojeras 0..1, pecas, lunar }. c: { hx, hy, R, X, hv, side, ink, lw, depth, skin } */
+export function rostroShapes(r, c) {
+  const { hy, R, X, hv, side, ink, lw, depth, skin } = c, out = [], e = { ...(EDADES[r.edad] ?? {}), ...(r.arrugas != null ? { arrugas: r.arrugas } : {}), ...(r.ojeras != null ? { ojeras: r.ojeras } : {}) };
+  const per = hv === "perfil", FW = 2 * R, h0 = 0.2 * FW, c0 = per ? R * 0.5 : hv === "tres" ? side * R * 0.45 : 0, ey = hy + 0.04 * R, eyes = per ? [c0] : hv === "tres" ? [c0 - h0 * 0.85, c0 + h0 * 0.95] : [-h0, h0];
+  const nx = per ? R * 0.86 : side * R * 0.32, line = (d, a, w = 0.6) => out.push({ d, stroke: ink, lw: lw * w, alpha: a, depth });
+  if (r.nariz === "aguilena" || r.nariz === "grande") {
+    const k = r.nariz === "grande" ? 1.5 : 1;
+    if (per) out.push({ d: `M${X(R * 0.8)},${hy - R * 0.1} Q${X(R * (0.95 + 0.3 * k))},${hy + R * 0.15} ${X(R * 0.86)},${hy + R * (0.3 + 0.08 * k)} L${X(R * 0.7)},${hy + R * 0.3}`, fill: skin, stroke: ink, lw, depth: depth + 0.05 });
+    else { line(`M${X(nx + R * 0.04)},${hy - R * 0.12} Q${X(nx + R * 0.1 * k)},${hy + R * 0.12} ${X(nx + R * 0.08 * k)},${hy + R * 0.3}`, 0.8, 0.9); line(`M${X(nx - R * 0.12 * k)},${hy + R * 0.3} Q${X(nx)},${hy + R * (0.36 + 0.04 * k)} ${X(nx + R * 0.14 * k)},${hy + R * 0.3}`, 0.9, 0.9); }
+  } else if (r.nariz === "chata") out.push({ d: `M${X(nx - R * 0.08)},${hy + R * 0.2} Q${X(nx)},${hy + R * 0.14} ${X(nx + R * 0.08)},${hy + R * 0.2}`, stroke: skin, lw: lw * 2, depth: depth + 0.04 });
+  if (e.ojeras > 0) for (const x of eyes) line(`M${X(x - R * 0.12)},${ey + R * 0.2} Q${X(x)},${ey + R * 0.28} ${X(x + R * 0.12)},${ey + R * 0.2}`, 0.5 * e.ojeras + 0.1, 0.5);
+  if (e.arrugas > 0) {
+    const a = 0.25 + 0.5 * e.arrugas;
+    for (const [i, x] of eyes.entries()) { const out1 = per ? 1 : (hv === "tres" ? (i === 0 ? -1 : 1) : (i === 0 ? -1 : 1)); for (const dy of [-0.05, 0.05]) line(`M${X(x + out1 * R * 0.2)},${ey + dy * R} L${X(x + out1 * R * 0.34)},${ey + (dy * 2.2) * R}`, a, 0.45); }
+    if (e.arrugas > 0.4) { for (const k of per ? [] : [-1, 1]) line(`M${X(nx + k * R * 0.2)},${hy + R * 0.3} Q${X(nx + k * R * 0.34)},${hy + R * 0.45} ${X(nx + k * R * 0.3 + (per ? R * 0.1 : 0))},${hy + R * 0.58}`, a, 0.5); for (const dy of [-0.62, -0.5]) if (!per) line(`M${X(-R * 0.4)},${hy + R * dy} Q${X(0)},${hy + R * (dy - 0.05)} ${X(R * 0.4)},${hy + R * dy}`, a * 0.7, 0.45); }
+  }
+  if (r.pecas) for (const [dx, dy] of [[-0.3, 0.22], [-0.18, 0.3], [-0.05, 0.2], [0.28, 0.22], [0.16, 0.31], [0.4, 0.3], [0.04, 0.3]]) out.push({ d: `M${X((per ? 0.45 : side * 0.3 + dx) * R)},${hy + R * dy} l0.1,0`, stroke: "#8a4f33", lw: lw * 1.1, alpha: 0.7, depth });
+  if (r.lunar) out.push({ d: `M${X((per ? 0.5 : side * R * 0.001 / R + 0.36 + side * 0.3) * R)},${hy + R * 0.58} l0.1,0`, stroke: "#2a1d1a", lw: lw * 1.6, depth });
+  return out;
+}

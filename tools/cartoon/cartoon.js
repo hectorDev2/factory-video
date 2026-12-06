@@ -22,8 +22,8 @@ import * as F from "./figure.js";
 export { HOLDS, holdReach, keyboard3q, deskTopFor, HAND_K, PERSPECTIVA } from "./holds.js";
 import { PERSPECTIVA as PERSP } from "./holds.js";
 export { postura, POSTURAS, lineOfAction } from "./figure.js";
-import { peloExtra, accesorio, velloShapes, PELOS_NUEVOS, ACC_NUEVOS, VELLOS } from "./rasgos.js";
-export { VELLOS };
+import { peloExtra, accesorio, velloShapes, rostroShapes, cejaGrosor, PELOS_NUEVOS, ACC_NUEVOS, VELLOS, NARICES, CEJAS, EDADES, ROSTRO_CLAVES } from "./rasgos.js";
+export { VELLOS, NARICES, CEJAS, EDADES, ROSTRO_CLAVES };
 export { HANDS, GRIPS, reachObject, figureIssues, figureParts, handGeometry, limbSpine, limbOutline, torsoOutline, sentarse, caminar, caminarEnTiempo, clavesCaminar, ACCIONES, CAPAS, zSide, garmentHull, ropaIssues } from "./figure.js";
 
 const D = Math.PI / 180;
@@ -208,10 +208,10 @@ export const OUTFITS = { top: ["camiseta", "sudadera", "camisa", "vestido", "cha
 
 /** Plantilla de personaje: proporciones, colores, pelo, ropa y accesorios intercambiables. */
 export function makeCharacter({ id = "personaje", headPx = 110, proportions = {}, skin = "#f2c7a5", eyes = "#2b1d2e", cheeks = true,
-  hair = { style: "corto", color: "#3b2416" }, outfit = {}, accessories = [], vello = null, ink = "#241a2a", outline = 0.075, seed = 1 } = {}) {
+  hair = { style: "corto", color: "#3b2416" }, outfit = {}, accessories = [], vello = null, rostro = null, ink = "#241a2a", outline = 0.075, seed = 1 } = {}) {
   const body = A.makeBody({ build: { ...CARTOON_BUILD, ...proportions }, headPx: headPx * 0.62 });
   const top = { type: "camiseta", color: "#ff7a59", ...(outfit.top ?? {}) }, bottom = { type: "pantalon", color: "#2f3e66", ...(outfit.bottom ?? {}) };
-  const ch = { id, headPx, body, skin, eyes, cheeks, hair, top, bottom, shoes: outfit.shoes ?? "#2b2b33", accessories, vello, ink, lw: headPx * outline * 0.5, seed, mirada: arguments[0]?.mirada ?? null };
+  const ch = { id, headPx, body, skin, eyes, cheeks, hair, top, bottom, shoes: outfit.shoes ?? "#2b2b33", accessories, vello, rostro, ink, lw: headPx * outline * 0.5, seed, mirada: arguments[0]?.mirada ?? null };
   ch.pose = (p, { contacts = true, view = "tres" } = {}) => { const b = A.bodyInView(body, view); const sk = A.pose(b, { ...p, view }); return contacts ? A.solveContacts(b, sk) : sk; };
   return ch;
 }
@@ -365,10 +365,11 @@ export function drawCharacter(ch, sk, opts = {}) {
       if (E.eyeShape === "angry") { const k = (i === 0 ? 1 : -1) * dir * (hv === "frente" ? 1 : -1); out.push({ d: `M${f(px - rx * 1.3)},${f(py - ryFull * 0.9 + k * ryFull * 0.5)} L${f(px + rx * 1.3)},${f(py - ryFull * 0.9 - k * ryFull * 0.5)}`, stroke: ink, lw: lw * 0.8, depth: dH + 1.05 }); }
       // ceja: la que más expresa (sorpresa = arriba; enfado = abajo y hacia dentro; miedo/tristeza = el extremo interior sube)
       const [ang, hgt] = E.brow, bw = rx * 1.6, by = ey - ry0 * 2.3 + hgt * R * 0.9, inner = hv === "frente" ? (u < 0 ? 1 : -1) : (i === 0 ? 1 : -1), tilt = ang * D * inner * dir;
-      out.push({ d: `M${f(ex - bw * Math.cos(tilt))},${f(by - bw * Math.sin(tilt))} Q${f(ex)},${f(by - bw * 0.22)} ${f(ex + bw * Math.cos(tilt))},${f(by + bw * Math.sin(tilt))}`, stroke: ink, lw: lw * 1.1, depth: dH + 1.4 });
+      out.push({ d: `M${f(ex - bw * Math.cos(tilt))},${f(by - bw * Math.sin(tilt))} Q${f(ex)},${f(by - bw * 0.22)} ${f(ex + bw * Math.cos(tilt))},${f(by + bw * Math.sin(tilt))}`, stroke: ink, lw: lw * 1.1 * cejaGrosor(ch.rostro), depth: dH + 1.4 });
     });
     // nariz
     out.push(hv === "perfil" ? { d: `M${f(X(R * 0.86))},${f(hy - R * 0.02)} Q${f(X(R * 1.1))},${f(hy + R * 0.2)} ${f(X(R * 0.86))},${f(hy + R * 0.28)}`, fill: skin, stroke: ink, lw, depth: dH + 0.9 } : { d: `M${f(X(side * R * 0.32))},${f(hy + R * 0.22)} Q${f(X(side * R * 0.32 + R * 0.06))},${f(hy + R * 0.3)} ${f(X(side * R * 0.32 - R * 0.02))},${f(hy + R * 0.33)}`, stroke: ink, lw: lw * 0.8, depth: dH + 0.9 });
+    if (ch.rostro) out.push(...rostroShapes(ch.rostro, { hx, hy, R, X, hv, side, ink, lw, depth: dH + 0.95, skin }));
     // boca
     const m = mouthD(mouth && mouth !== "X" ? mouth : E.mouth, X(side * R * 0.3 + (hv === "perfil" ? R * 0.18 : 0)), hy + R * 0.48, R * (hv === "perfil" ? 0.36 : 0.5) * (1 + 0.15 * (E.mouth === "laugh")));
     out.push({ d: m.d, fill: m.fill, stroke: ink, lw: lw * 1.05, depth: dH + 1 });

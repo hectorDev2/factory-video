@@ -73,5 +73,10 @@
         "shoes": "#2a2a33"
       }
     }
+  },
+  "rostro": {
+    "edad": "adulto",
+    "nariz": "recta",
+    "ojeras": 0.35
   }
 }

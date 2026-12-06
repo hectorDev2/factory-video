@@ -99,3 +99,17 @@ test("escena histórica: plaza virreinal al atardecer con trajes del siglo XVII"
   const mal = structuredClone(spec); mal.personajes[0].vestuario = "siglo17/dragon"; mal.escenario.variante = "amanecer";
   assert.match(validarEscena(mal).join("\n"), /no tiene el traje «dragon»[\s\S]*variante «amanecer»|variante «amanecer»[\s\S]*no tiene el traje «dragon»/);
 });
+
+test("rostro y atrezo de época: rasgos válidos, descritos en el catálogo y dibujables", async () => {
+  const C = await import("../tools/cartoon/cartoon.js"), A = await import("../tools/anatomy.js"), LIB = await import("../tools/cartoon/biblioteca/index.mjs"), rasgos = F.rasgos();
+  const rostros = [...Object.values(F.personajes()).map((f) => f.rostro), ...Object.values(F.epocas()).flatMap((e) => Object.values(e.trajes).map((t) => t.rostro))].filter(Boolean);
+  assert.ok(rostros.length >= 8);
+  for (const r of rostros) {
+    assert.ok(Object.keys(r).every((k) => C.ROSTRO_CLAVES.includes(k)), JSON.stringify(r));
+    if (r.nariz) assert.ok(C.NARICES.includes(r.nariz) && rasgos["nariz/" + r.nariz]); if (r.cejas) assert.ok(C.CEJAS[r.cejas] && rasgos["cejas/" + r.cejas]); if (r.edad) assert.ok(C.EDADES[r.edad] && rasgos["edad/" + r.edad]);
+    for (const view of ["frente", "tres", "perfil"]) { const ch = C.makeCharacter({ ...F.ficha("programador"), rostro: r }), sh = C.drawCharacter(ch, A.pose(A.bodyInView(ch.body, view), { ...A.POSES.de_pie(), view }), { x: 300, y: 700, scale: 2, view }); assert.ok(sh.every((s) => !/NaN|undefined/.test(s.d ?? ""))); }
+  }
+  const mayor = C.drawCharacter(C.makeCharacter({ ...F.ficha("programador"), rostro: { edad: "mayor" } }), A.pose(A.bodyInView(C.makeCharacter(F.ficha("programador")).body, "frente"), { ...A.POSES.de_pie(), view: "frente" }), { view: "frente" }), joven = C.drawCharacter(C.makeCharacter({ ...F.ficha("programador"), rostro: null }), A.pose(A.bodyInView(C.makeCharacter(F.ficha("programador")).body, "frente"), { ...A.POSES.de_pie(), view: "frente" }), { view: "frente" });
+  assert.ok(mayor.length > joven.length, "la edad añade arrugas");
+  for (const [t, v] of [["escritorio", "virreinal"], ["escritorio", "rustico"], ["silla", "virreinal"], ["silla", "rustica"]]) assert.ok(LIB.resolver(t, v), `${t}/${v}`);
+});

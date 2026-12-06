@@ -83,5 +83,10 @@
         "shoes": "#1e1e25"
       }
     }
+  },
+  "rostro": {
+    "edad": "adulto",
+    "nariz": "grande",
+    "cejas": "pobladas"
   }
 }

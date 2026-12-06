@@ -433,5 +433,149 @@
    "siglo19",
    "siglo20"
   ]
+ },
+ "nariz/recta": {
+  "categoria": "nariz",
+  "descripcion": "nariz recta (por defecto)",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "nariz/aguilena": {
+  "categoria": "nariz",
+  "descripcion": "nariz aguileña",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "nariz/chata": {
+  "categoria": "nariz",
+  "descripcion": "nariz pequeña y chata",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "nariz/grande": {
+  "categoria": "nariz",
+  "descripcion": "nariz grande",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "cejas/finas": {
+  "categoria": "cejas",
+  "descripcion": "cejas finas",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "cejas/gruesas": {
+  "categoria": "cejas",
+  "descripcion": "cejas gruesas",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "cejas/pobladas": {
+  "categoria": "cejas",
+  "descripcion": "cejas muy pobladas",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "edad/joven": {
+  "categoria": "edad",
+  "descripcion": "piel lisa",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "edad/adulto": {
+  "categoria": "edad",
+  "descripcion": "arrugas leves y ojeras suaves",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "edad/mayor": {
+  "categoria": "edad",
+  "descripcion": "arrugas de expresión y ojeras marcadas",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "rostro/pecas": {
+  "categoria": "rostro",
+  "descripcion": "pecas en mejillas y nariz",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "rostro/lunar": {
+  "categoria": "rostro",
+  "descripcion": "lunar junto a la boca",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
  }
 }

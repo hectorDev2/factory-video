@@ -72,5 +72,10 @@
         "shoes": "#f2c200"
       }
     }
+  },
+  "rostro": {
+    "edad": "joven",
+    "nariz": "chata",
+    "pecas": true
   }
 }
