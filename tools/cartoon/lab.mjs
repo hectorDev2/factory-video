@@ -264,18 +264,20 @@ export async function runLab(spec, outDir) {
         ps.push(label(sp.id, 20, cy - 270)); });
       write("caminata-perfil.svg", ps, 110 + frames * fw, 300 + CAST.length * rowH - 40); }
     write("diagnostico.svg", dshapes, 110 + 5 * 230, 300 + CAST.length * rowH - 40);
-    // fotogramas a 30 fps para el video de previsualización (1,5 ciclos por personaje, todos a la vez)
+    // video de previsualización: 1920×1080 a 30 fps, 4 s. Cada personaje ocupa una columna, GRANDE, y camina en el sitio sobre una cinta:
+    // el suelo (franja con tablones y motas) se desplaza hacia atrás exactamente lo que avanza el cuerpo, así los pies apoyados no patinan.
     const vdir = path.join(outDir, "caminata"); fs.mkdirSync(vdir, { recursive: true });
-    for (let i = 0; i < 60; i++) {
-      const t = i / 30, fsh = [];
-      CAST.forEach((sp, r) => { const c = C.makeCharacter(sp), Bw = A.bodyInView(c.body, "tres"), sc5 = 200 / c.body.height, yb = 260 + r * 290;
-        const paso = C.caminarEnTiempo(Bw, t, { ...(perfiles[sp.id] ?? {}), brazos: opcs(sp.id).brazos }), dist = paso.distancia * sc5;
-        // suelo: franja más oscura con textura (motas y tablones) que se desplaza con la cámara fija: el suelo es estático
-        fsh.push({ d: `M0,${yb} H1080 V${yb + 34} H0 Z`, fill: "#e6dfd0", depth: -60 }, { d: `M0,${yb} L1080,${yb}`, stroke: "#1c1730", lw: 3, depth: -9 },
-          ...Array.from({ length: 36 }, (_, k) => ({ d: `M${k * 30},${yb} L${k * 30 - 8},${yb + 34}`, stroke: "#cfc6b2", lw: 1.5, depth: -59 })),
-          ...Array.from({ length: 70 }, (_, k) => { const px = (k * 97 + r * 41) % 1080, py = yb + 6 + ((k * 53 + r * 17) % 24); return { d: `M${px},${py} h${6 + (k % 4) * 3}`, stroke: "#c4baa4", lw: 2, depth: -58 }; }));
-        fsh.push(...C.drawCharacter(c, A.pose(Bw, { ...C.postura(paso.pose, { t }), view: "tres" }), { x: 120 + dist, y: yb, scale: sc5, view: "tres", expression: "neutral", ropa: paso.ropa, lookAt: { x: 1080, y: yb - 130 } })); });
-      fs.writeFileSync(path.join(vdir, `f${String(i).padStart(2, "0")}.svg`), C.toSVG(fsh, { w: 1080, h: 260 + CAST.length * 290 - 250, bg: "#f6f3ec" }));
+    const VW = 1920, VH = 1080, colW = VW / CAST.length, yb = 960;
+    for (let i = 0; i < 120; i++) {
+      const t = i / 30, fsh = [{ d: `M0,0 H${VW} V${VH} H0 Z`, fill: "#f6f3ec", depth: -70 }];
+      CAST.forEach((sp, r) => { const c = C.makeCharacter(sp), Bw = A.bodyInView(c.body, "tres"), sc5 = 560 / c.body.height, x0 = r * colW, cx = x0 + colW * 0.42;
+        const paso = C.caminarEnTiempo(Bw, t, { ...(perfiles[sp.id] ?? {}), brazos: opcs(sp.id).brazos }), dist = paso.distancia * sc5, off = ((dist % 80) + 80) % 80;
+        fsh.push({ d: `M${x0},${yb} H${x0 + colW} V${yb + 90} H${x0} Z`, fill: "#e6dfd0", depth: -60 }, { d: `M${x0},${yb} H${x0 + colW}`, stroke: "#1c1730", lw: 4, depth: -9 },
+          ...Array.from({ length: Math.ceil(colW / 80) + 2 }, (_, k) => { const px = x0 + k * 80 - off; return px < x0 || px > x0 + colW ? null : { d: `M${px},${yb} L${px - 22},${yb + 90}`, stroke: "#cfc6b2", lw: 2.5, depth: -59 }; }).filter(Boolean),
+          ...Array.from({ length: 16 }, (_, k) => { const px = x0 + ((k * 137 + r * 61 - dist) % colW + colW) % colW, py = yb + 14 + ((k * 53 + r * 17) % 60); return { d: `M${px},${py} h${10 + (k % 4) * 5}`, stroke: "#c4baa4", lw: 3, depth: -58 }; }),
+          { ...label(sp.id, x0 + 24, 56), align: "left" });
+        fsh.push(...C.drawCharacter(c, A.pose(Bw, { ...C.postura(paso.pose, { t }), view: "tres" }), { x: cx, y: yb, scale: sc5, view: "tres", expression: "neutral", ropa: paso.ropa, lookAt: { x: cx + 900, y: yb - 380 } })); });
+      fs.writeFileSync(path.join(vdir, `f${String(i).padStart(3, "0")}.svg`), C.toSVG(fsh, { w: VW, h: VH, bg: "#f6f3ec" }));
     } }
 
   // 8 · Pruebas de estrés de animación: cada fotograma se valida; la hoja se monta con el recuadro REAL de lo dibujado
