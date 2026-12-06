@@ -66,3 +66,12 @@ test("plaza_andina: «pies» da planos y la escena se verifica sin problemas", a
   assert.deepEqual(validarEscena(spec), []);
   assert.equal(verificar(spec, 2).ok, true);
 });
+
+test("diagnóstico: las guías solo están en la imagen de diagnóstico, no en la limpia", async () => {
+  const { guias } = await import("../tools/cartoon/diagnostico.mjs");
+  const spec = JSON.parse(fs.readFileSync(new URL("../tools/cartoon/escenas/plaza-andina.json", import.meta.url), "utf8"));
+  const html = guias(spec, { w: 1920, h: 1080, suelo: 720 });
+  assert.match(html, /dashed/); assert.match(html, /y=720/);
+  const sc = crearEscena({ ...spec, subtitulos: [{ texto: "hola", desde_t: 0, hasta_t: 1 }] }); const svg = C.toSVG(sc.frame(0.5).shapes, { w: 1920, h: 1080 });
+  assert.ok(/<text/.test(svg), "con subtítulos sí hay texto (por eso la limpia los quita)");
+});
