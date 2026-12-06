@@ -492,12 +492,12 @@ export function propScaleFor(ch, name, scale = 1) {
  * puerta | ventana | pizarra. x = centro, floorY = suelo (o tablero para objetos de mesa), s = escala, color = principal.
  * → { shapes, anchors } — anchors da los puntos de contacto reales (seatY, topY, screen…) para anatomy.solveContacts.
  */
-export function prop(name, { x = 540, floorY = 1380, s = 1, color = "#c98b5a", palette = PALETTES.atardecer, depth = 1, screen = null, surface = 0 } = {}) {
+export function prop(name, { x = 540, floorY = 1380, s = 1, color = "#c98b5a", palette = PALETTES.atardecer, depth = 1, screen = null, surface = 0, look = {} } = {}) {
   const ink = palette.ink, lw = 4 * Math.max(0.6, s), out = [], an = {}, S = (v) => v * s;
   const add = (d, fill, dd = 0, st = ink) => out.push({ d, fill, stroke: st, lw, depth: depth + dd });
   switch (name) {
     case "escritorio": {
-      const w = S(520), h = S(300), top = floorY - h, th = S(36), leg = S(30);
+      const w = S(520), h = S(300), top = floorY - h, th = S(36) * (look.tablero ?? 1), leg = S(30) * (look.patas ?? 1);
       an.topY = top; an.width = w;
       if (surface > 0) {
         // MESA en perspectiva oblicua (la MISMA de teclado y taza): el fondo se aleja hacia arriba-derecha. Se ven la tapa, el borde frontal y
@@ -510,6 +510,16 @@ export function prop(name, { x = 540, floorY = 1380, s = 1, color = "#c98b5a", p
         add(rrect(xL, top, w, th, S(6)), soft(color, top, top + th, 0.12), 0.2);                                                        // borde frontal (alineado con el frente de la tapa)
         for (const px of [xL + leg * 0.7, xR - leg * 0.7]) add(rrect(px - leg / 2, top + th, leg, h - th, S(6)), shade(color, -0.15), 0.18);   // patas delanteras hasta el suelo
         an.surface = { y0: top, y1: top - surface, skew: sk / surface, x0: xL, x1: xR };
+        // DESGASTE (variantes de la biblioteca: «viejo»…): vetas, rayones, un cerco de taza y el canto astillado, todo sobre el MISMO plano de la tapa
+        const dg = look.desgaste ?? 0, vetas = look.vetas ?? 0;
+        if (dg > 0 || vetas > 0) {
+          let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), on = (u, v) => P(xL + u * w + sk * v, top - surface * v), line = (a, b, st, lw2, al = 1) => out.push({ d: `M${f(a.x)},${f(a.y)} L${f(b.x)},${f(b.y)}`, stroke: st, lw: lw2, alpha: al, depth: depth + 0.17 });
+          for (let k = 0; k < Math.round(4 + 8 * vetas); k++) { const v = 0.06 + 0.88 * rnd(), u0 = rnd() * 0.5, u1 = u0 + 0.2 + rnd() * 0.4; line(on(u0, v), on(Math.min(u1, 0.98), v), shade(color, -0.22), 1.6 * Math.max(0.6, s), 0.55); }   // vetas paralelas al borde frontal
+          for (let k = 0; k < Math.round(dg * 7); k++) { const u = 0.05 + 0.85 * rnd(), v = 0.1 + 0.8 * rnd(), a = on(u, v), b = on(u + 0.04 + rnd() * 0.05, v + (rnd() - 0.5) * 0.12); line(a, b, shade(color, -0.4), 1.8 * Math.max(0.6, s), 0.7); }   // rayones
+          if (dg > 0.3) { const c = on(0.72, 0.5); out.push({ d: ellipse(c.x, c.y, S(30), S(30) * 0.28), stroke: shade(color, -0.35), lw: 2.4 * Math.max(0.6, s), alpha: 0.6, depth: depth + 0.17 }); }   // cerco de una taza
+          if (dg > 0.5) out.push({ d: poly([[xL, top], [xL + S(34), top], [xL + S(22), top + S(14)], [xL, top + S(20)]]), fill: shade(color, -0.45), depth: depth + 0.25 });   // esquina astillada
+          if (dg > 0.2) line(P(xL + S(6), top + th - S(7)), P(xR - S(6), top + th - S(7)), shade(color, -0.3), 2 * Math.max(0.6, s), 0.5);   // canto gastado
+        }
       } else {
         add(rrect(x - w / 2, top, w, th, S(10)), soft(color, top, top + th, 0.12), 0.2); for (const k of [-1, 1]) add(rrect(x + k * (w / 2 - S(40)) - S(18), top + S(30), S(36), h - S(30), S(8)), shade(color, -0.15)); add(rrect(x + S(40), top + th, S(180), S(110), S(8)), shade(color, -0.05), 0.1);
       }

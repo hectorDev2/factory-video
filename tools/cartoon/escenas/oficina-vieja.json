@@ -1,0 +1,59 @@
+{
+  "meta": {
+    "w": 1920,
+    "h": 1080,
+    "suelo": 900,
+    "fondo": "#f6f3ec"
+  },
+  "personajes": [
+    {
+      "id": "ana",
+      "ficha": "programador",
+      "x": 160,
+      "alto": 520
+    }
+  ],
+  "objetos": [
+    {
+      "id": "silla",
+      "tipo": "silla",
+      "x": 1050,
+      "variante": "vieja"
+    },
+    {
+      "id": "mesa",
+      "tipo": "escritorio",
+      "junto": "silla",
+      "variante": "viejo"
+    }
+  ],
+  "acciones": [
+    {
+      "quien": "ana",
+      "tipo": "esperar",
+      "desde_t": 0,
+      "hasta_t": 0.6
+    },
+    {
+      "quien": "ana",
+      "tipo": "caminar",
+      "hasta": "silla",
+      "desde_t": 0.6,
+      "hasta_t": 4.2
+    },
+    {
+      "quien": "ana",
+      "tipo": "sentarse",
+      "en": "silla",
+      "desde_t": 4.2,
+      "hasta_t": 5.4
+    },
+    {
+      "quien": "ana",
+      "tipo": "teclear",
+      "en": "mesa",
+      "desde_t": 5.4,
+      "hasta_t": 8
+    }
+  ]
+}

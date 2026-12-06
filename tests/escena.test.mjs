@@ -40,3 +40,20 @@ test("escena: llega EXACTO a la silla (ciclos enteros, sin patinar), se sienta s
   assert.equal(sc.frame(spec.acciones.at(-1).hasta_t - 0.05).checks.length, 0);
   assert.ok(caminar.hasta_t < spec.acciones.find((x) => x.tipo === "sentarse").hasta_t);
 });
+
+test("biblioteca: la variante adapta la MISMA mesa (color y desgaste), se valida y la escena sigue pasando las comprobaciones", async () => {
+  const { resolver, listar } = await import("../tools/cartoon/biblioteca/index.mjs");
+  assert.deepEqual(listar().escritorio.slice(0, 2), ["base", "viejo"]);
+  const base = resolver("escritorio"), viejo = resolver("escritorio", "viejo"), custom = resolver("escritorio", "viejo", { color: "#123456", look: { desgaste: 0.2 } });
+  assert.notEqual(base.color, viejo.color); assert.ok(viejo.look.desgaste > 0.5 && !base.look.desgaste);
+  assert.equal(custom.color, "#123456"); assert.equal(custom.look.desgaste, 0.2); assert.equal(custom.look.vetas, 1, "los ajustes se mezclan con la variante, no la sustituyen");
+  assert.throws(() => resolver("escritorio", "futurista"), /variante «futurista».*base, viejo/);
+  assert.throws(() => resolver("nave"), /no tiene «nave»/);
+  // misma geometría de la mesa: el viejo solo añade marcas (más formas) y engrosa patas/tablero
+  const n = (look) => C.prop("escritorio", { x: 0, floorY: 300, s: 1, surface: 120, look }).shapes.length;
+  assert.ok(n(viejo.look) > n(base.look) + 8);
+  const spec = oficina(); spec.objetos[1].variante = "viejo"; spec.objetos[0].variante = "vieja";
+  assert.equal(verificar(spec, 10).ok, true);
+  const mal = oficina(); mal.objetos[1].variante = "dorado";
+  assert.match(validarEscena(mal).join("\n"), /variante «dorado»/);
+});

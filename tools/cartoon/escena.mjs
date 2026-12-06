@@ -20,6 +20,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const C = await import(path.join(HERE, "cartoon.js"));
 const A = await import(path.join(HERE, "..", "anatomy.js"));
 const F = await import(path.join(HERE, "figure.js"));
+const LIB = await import(path.join(HERE, "biblioteca", "index.mjs"));
 
 export const TIPOS_ACCION = ["esperar", "caminar", "sentarse", "teclear"];
 export const TIPOS_OBJETO = ["silla", "escritorio"];
@@ -38,6 +39,7 @@ export function validarEscena(spec) {
   for (const c of chars.values()) { try { cargarFicha(c.ficha); } catch (e) { p.push(`${c.id}: ${e.message}`); } if (!(c.alto > 0)) p.push(`${c.id}: falta «alto» en px`); }
   for (const o of objs.values()) {
     if (!TIPOS_OBJETO.includes(o.tipo)) p.push(`objeto ${o.id}: tipo «${o.tipo}» desconocido (${TIPOS_OBJETO.join(", ")})`);
+    if (TIPOS_OBJETO.includes(o.tipo)) { try { LIB.resolver(o.tipo, o.variante ?? "base", o.ajustes); } catch (e) { p.push(`objeto ${o.id}: ${e.message}`); } }
     if (o.tipo === "silla" && !Number.isFinite(o.x)) p.push(`objeto ${o.id}: la silla necesita «x»`);
     if (o.junto && objs.get(o.junto)?.tipo !== "silla") p.push(`objeto ${o.id}: «junto» debe nombrar una silla`);
     if (o.tipo === "escritorio" && !o.junto) p.push(`objeto ${o.id}: el escritorio necesita «junto» (la silla donde se sienta quien lo usa)`);
@@ -152,8 +154,8 @@ export function crearEscena(spec) {
     const shapes = [{ d: `M0,0 H${meta.w} V${meta.h} H0 Z`, fill: meta.fondo, depth: -70 }, { d: `M0,${floor} H${meta.w}`, stroke: "#1c1730", lw: 4, depth: -9 },
       { d: `M0,${floor} H${meta.w} V${meta.h} H0 Z`, fill: "#e6dfd0", depth: -60 }], checks = [];
     for (const o of objs.values()) {
-      if (o.tipo === "silla") { const a = [...actors.values()].find((q) => q.acts.some((ac) => ac.tipo === "sentarse" && ac.en === o.id)) ?? [...actors.values()][0]; shapes.push(...C.prop("silla", { x: o.x, floorY: floor, s: C.propScaleFor(a.ch, "silla", a.sc), color: "#3a4f9a", depth: -1 }).shapes); }
-      if (o.tipo === "escritorio" && desks.has(o.id)) { const d = desks.get(o.id); shapes.push(...C.prop("escritorio", { x: d.deskX, floorY: floor, s: d.s, color: "#c98b5a", depth: -0.5, surface: d.sd }).shapes, ...d.kb.shapes); }
+      if (o.tipo === "silla") { const a = [...actors.values()].find((q) => q.acts.some((ac) => ac.tipo === "sentarse" && ac.en === o.id)) ?? [...actors.values()][0]; const r = LIB.resolver("silla", o.variante, o.ajustes); shapes.push(...C.prop("silla", { x: o.x, floorY: floor, s: C.propScaleFor(a.ch, "silla", a.sc), color: r.color, depth: -1 }).shapes); }
+      if (o.tipo === "escritorio" && desks.has(o.id)) { const d = desks.get(o.id); const r = LIB.resolver("escritorio", o.variante, o.ajustes); shapes.push(...C.prop("escritorio", { x: d.deskX, floorY: floor, s: d.s, color: r.color, depth: -0.5, surface: d.sd, look: r.look }).shapes, ...d.kb.shapes); }
     }
     for (const a of actors.values()) {
       const e = estado(a, t), place = { x: e.x, y: floor, scale: a.sc, facing: 1 };
