@@ -251,6 +251,16 @@ export async function runLab(spec, outDir) {
       const sk2 = body.find((q) => q.part === "falda" || q.part === "faldon"); if (sk2 && !(sk2.depth > nearLeg)) fail("profundidad", `${sp.id}: la ${sk2.part} queda detrás de la pierna`);
     });
     write("caminata.svg", shapes, 110 + frames * fw, 300 + CAST.length * rowH - 40);
+    // hoja de revisión de PERFIL: sin tapar un pie con otro se lee cuál sostiene el peso y cuál avanza
+    { const ps = [];
+      CAST.forEach((sp, r) => { const c = C.makeCharacter(sp), Bp = A.bodyInView(c.body, "perfil"), keysP = C.clavesCaminar(Bp, { view: "perfil" }), cy = 300 + r * rowH, sc5 = 250 / c.body.height;
+        [0, keysP.abajo, keysP.paso, keysP.arriba, 0.5, 0.5 + keysP.abajo, 0.5 + keysP.paso, 0.5 + keysP.arriba].forEach((u, k) => {
+          const p = C.caminar(Bp, u, { ...opcs(sp.id), view: "perfil" }), sk = A.pose(Bp, { ...C.postura(p, { t: u }), view: "perfil" }), cx = 110 + k * fw;
+          ps.push(...C.drawCharacter(c, sk, { x: cx, y: cy, scale: sc5, view: "perfil", expression: "neutral", ropa: { vx: speed / sc5, t: u * (p.avance / speed) * sc5 } }));
+          ps.push(label(`${k + 1} ${["contacto", "apoyo", "paso", "impulso"][k % 4]}`, cx - 10, cy + 30));
+          for (const q of ["L", "R"]) if (p.apoyo[q]) { const a = sk.joints[p.pivote[q] ?? "ankle"][q]; ps.push({ d: C.ellipse(cx + a.x * sc5, cy + a.y * sc5 + 9, 6, 6), fill: q === "R" ? "#0a84ff" : "#ff6b6b", stroke: "#111", lw: 1.5, depth: 998 }); } });
+        ps.push(label(sp.id, 20, cy - 270)); });
+      write("caminata-perfil.svg", ps, 110 + frames * fw, 300 + CAST.length * rowH - 40); }
     write("diagnostico.svg", dshapes, 110 + 5 * 230, 300 + CAST.length * rowH - 40);
     // fotogramas a 30 fps para el video de previsualización (1,5 ciclos por personaje, todos a la vez)
     const vdir = path.join(outDir, "caminata"); fs.mkdirSync(vdir, { recursive: true });
