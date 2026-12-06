@@ -58,3 +58,11 @@ test("biblioteca: la variante adapta la MISMA mesa (color y desgaste), se valida
   const mal = oficina(); mal.objetos[1].variante = "dorado";
   assert.match(validarEscena(mal).join("\n"), /variante «dorado»/);
 });
+
+test("plaza_andina: «pies» da planos y la escena se verifica sin problemas", async () => {
+  const { decorado } = await import("../tools/cartoon/decorados.mjs");
+  assert.ok(decorado("plaza_andina", { floorY: 720 }).length > 40);
+  const spec = JSON.parse(fs.readFileSync(new URL("../tools/cartoon/escenas/plaza-andina.json", import.meta.url), "utf8"));
+  assert.deepEqual(validarEscena(spec), []);
+  assert.equal(verificar(spec, 2).ok, true);
+});

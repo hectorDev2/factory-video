@@ -40,7 +40,7 @@ export function validarEscena(spec) {
   const climaId = typeof spec.clima === "string" ? spec.clima : spec.clima?.id;
   if (climaId && !FUENTE.climas()[climaId]) p.push(`clima «${climaId}» desconocido (${Object.keys(FUENTE.climas()).join(", ")})`);
   if (spec.escenario) { const e = FUENTE.escenarios()[spec.escenario.id]; if (!e) p.push(`escenario «${spec.escenario.id}» desconocido (${Object.keys(FUENTE.escenarios()).join(", ")})`); else if (spec.escenario.variante && !e.variantes?.[spec.escenario.variante]) p.push(`escenario «${spec.escenario.id}» no tiene la variante «${spec.escenario.variante}» (hay: ${Object.keys(e.variantes ?? {}).join(", ")})`); }
-  for (const c of chars.values()) { try { const f = cargarFicha(c.ficha); if (c.vestuario && c.vestuario !== "auto") VEST.vestir(f, c.vestuario); } catch (e) { p.push(`${c.id}: ${e.message}`); } if (!(c.alto > 0)) p.push(`${c.id}: falta «alto» en px`); for (const l of c.lleva ?? []) { if (!OBJ.TIPOS_MANO.includes(l.objeto)) p.push(`${c.id}: no puede llevar «${l.objeto}» (hay: ${OBJ.TIPOS_MANO.join(", ")})`); else { try { LIB.resolver(l.objeto, l.variante ?? "base", l.ajustes); } catch (e) { p.push(`${c.id}: ${e.message}`); } } if (l.mano && !["R", "L"].includes(l.mano)) p.push(`${c.id}: «mano» debe ser R o L`); } if (c.mira && !["izquierda", "derecha"].includes(c.mira)) p.push(`${c.id}: «mira» debe ser izquierda o derecha`); }
+  for (const c of chars.values()) { try { const f = cargarFicha(c.ficha); if (c.vestuario && c.vestuario !== "auto") VEST.vestir(f, c.vestuario); } catch (e) { p.push(`${c.id}: ${e.message}`); } if (!(c.alto > 0)) p.push(`${c.id}: falta «alto» en px`); if (c.pies !== undefined && !Number.isFinite(c.pies)) p.push(`${c.id}: «pies» debe ser un número (y de los pies en px)`); for (const l of c.lleva ?? []) { if (!OBJ.TIPOS_MANO.includes(l.objeto)) p.push(`${c.id}: no puede llevar «${l.objeto}» (hay: ${OBJ.TIPOS_MANO.join(", ")})`); else { try { LIB.resolver(l.objeto, l.variante ?? "base", l.ajustes); } catch (e) { p.push(`${c.id}: ${e.message}`); } } if (l.mano && !["R", "L"].includes(l.mano)) p.push(`${c.id}: «mano» debe ser R o L`); } if (c.mira && !["izquierda", "derecha"].includes(c.mira)) p.push(`${c.id}: «mira» debe ser izquierda o derecha`); }
   for (const o of objs.values()) {
     if (!TIPOS_OBJETO.includes(o.tipo)) p.push(`objeto ${o.id}: tipo «${o.tipo}» desconocido (${TIPOS_OBJETO.join(", ")})`);
     if (TIPOS_OBJETO.includes(o.tipo)) { try { LIB.resolver(o.tipo, o.variante ?? "base", o.ajustes); } catch (e) { p.push(`objeto ${o.id}: ${e.message}`); } }
@@ -80,8 +80,10 @@ export function crearEscena(spec) {
   const actors = new Map();
   for (const c of spec.personajes) {
     const base = cargarFicha(c.ficha), vest = c.vestuario === "auto" ? VEST.vestuarioPara(base, climaId) : (c.vestuario ?? "base"), vf = VEST.vestir(base, vest), ch = C.makeCharacter(c.rostro ? { ...vf, rostro: { ...(vf.rostro ?? {}), ...c.rostro } } : vf), sc = c.alto / ch.body.height, Bt = A.bodyInView(ch.body, "tres");
-    actors.set(c.id, { id: c.id, ch, sc, Bt, x0: c.x ?? 0, mira: c.mira === "izquierda" ? -1 : 1, lleva: c.lleva ?? [], acts: spec.acciones.filter((a) => a.quien === c.id).sort((a, b) => a.desde_t - b.desde_t), seatY: -C.propScaleFor(ch, "silla", 1) * 190 });
+    actors.set(c.id, { id: c.id, ch, sc, Bt, fy: c.pies ?? floor, x0: c.x ?? 0, mira: c.mira === "izquierda" ? -1 : 1, lleva: c.lleva ?? [], acts: spec.acciones.filter((a) => a.quien === c.id).sort((a, b) => a.desde_t - b.desde_t), seatY: -C.propScaleFor(ch, "silla", 1) * 190 });
   }
+  const usaPlanos = (spec.personajes ?? []).some((c) => c.pies !== undefined);   // «pies» = y de los pies: da planos de profundidad
+  [...actors.values()].sort((p, q) => p.fy - q.fy).forEach((q, i) => { q.rank = i; });
   // sillas: la pelvis sentada cae sobre la silla → de ahí sale el punto donde el personaje se queda de pie
   for (const a of actors.values()) {
     a.sitU1 = A.pose(a.Bt, { ...F.sentarse(a.Bt, 1, { seatY: a.seatY }), view: "tres" });
@@ -169,7 +171,7 @@ export function crearEscena(spec) {
       if (o.tipo === "escritorio" && desks.has(o.id)) { const d = desks.get(o.id); const r = LIB.resolver("escritorio", o.variante, o.ajustes); shapes.push(...C.prop("escritorio", { x: d.deskX, floorY: floor, s: d.s, color: r.color, depth: -0.5, surface: d.sd, look: r.look }).shapes, ...d.kb.shapes); }
     }
     for (const a of actors.values()) {
-      const e = estado(a, t), place = { x: e.x, y: floor, scale: a.sc, facing: e.facing };
+      const e = estado(a, t), place = { x: e.x, y: a.fy, scale: a.sc, facing: e.facing }, i0 = shapes.length;
       const hl = { ...(e.hands ?? {}) }; for (const l of a.lleva) hl[l.mano ?? "R"] = "puno";
       for (const l of a.lleva) {   // objeto en la mano: se agarra por el centro de la mano, siguiendo el antebrazo
         const side = l.mano ?? "R", J = e.sk.joints, W = (q) => ({ x: place.x + q.x * a.sc * e.facing, y: place.y + q.y * a.sc }), w = W(J.wrist[side]), el = W(J.elbow[side]), dx = w.x - el.x, dy = w.y - el.y, n = Math.hypot(dx, dy) || 1, Hc = a.ch.body.height * a.sc, r = LIB.resolver(l.objeto, l.variante, l.ajustes);
@@ -196,6 +198,11 @@ export function crearEscena(spec) {
         }
         if (opts.marcas) for (const [pt, lab] of [[{ x: pel.x, y: seatTop }, "1 pelvis·asiento"], [{ x: face, y: pel.y - H * 0.12 }, "2 espalda·respaldo"], [{ x: e.x + (j.heel.R.x + j.toe.R.x) * a.sc / 2, y: floor }, "3 pies·suelo"]])
           shapes.push({ d: C.ellipse(pt.x, pt.y, 9, 9), fill: "#ffcc00", stroke: "#111", lw: 2, depth: 998 }, { text: lab, x: pt.x + 14, y: pt.y + (lab[0] === "3" ? 34 : lab[0] === "1" ? -18 : 0), size: 20, fill: "#111", weight: 700, align: "left", depth: 999 });
+      }
+      if (usaPlanos) {   // sombra de contacto (siempre hacia la derecha, como la de las casas) y orden por profundidad: el que está más cerca del espectador se dibuja delante
+        const Hc = a.ch.body.height * a.sc;
+        shapes.push({ d: C.ellipse(e.x + Hc * 0.07, a.fy + Hc * 0.006, Hc * 0.2, Hc * 0.032), fill: "#2b1d2e", alpha: 0.28, depth: -58.5 + a.fy / 1000, layer: "sombra" });
+        for (let k = i0; k < shapes.length; k++) if (shapes[k].layer !== "sombra") shapes[k].depth = (shapes[k].depth ?? 0) + a.rank * 25;
       }
     }
     for (const sub of spec.subtitulos ?? []) if (t >= sub.desde_t && t < sub.hasta_t) {   // subtítulo: caja oscura con el texto, abajo y centrado

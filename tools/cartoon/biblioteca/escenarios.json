@@ -202,5 +202,25 @@
         "hora": "tarde"
       }
     }
+  },
+  "plaza_andina": {
+    "descripcion": "plaza andina en planos: cordillera, lomas, casas de adobe e iglesia apoyadas en una línea de suelo, plaza de tierra al frente",
+    "constructor": "decorado",
+    "tipo": "plaza_andina",
+    "hora": "dia",
+    "epocas": [
+      "siglo17",
+      "siglo18",
+      "siglo19",
+      "siglo20"
+    ],
+    "variantes": {
+      "tarde": {
+        "hora": "tarde"
+      },
+      "noche": {
+        "hora": "noche"
+      }
+    }
   }
 }

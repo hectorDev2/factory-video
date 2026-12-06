@@ -2,7 +2,7 @@
 // decorado(tipo, { W, H, floorY, hora }) — hora: "dia" | "tarde" | "noche". Para la biblioteca: escenarios.json (constructor "decorado").
 import { rrect, poly, smoothPath, ellipse, shade } from "./cartoon.js";
 
-export const TIPOS_DECORADO = ["andenes_inca", "ciudad_inca", "campamento_conquista", "plaza_virreinal", "casona_interior", "pueblo_andino", "calle_republicana", "puerto_callao"];
+export const TIPOS_DECORADO = ["andenes_inca", "ciudad_inca", "campamento_conquista", "plaza_virreinal", "casona_interior", "pueblo_andino", "plaza_andina", "calle_republicana", "puerto_callao"];
 export const HORAS = ["dia", "tarde", "noche"];
 
 const rnd = (i, seed = 7) => { const x = Math.sin(i * 91.7 + seed * 13.1) * 43758.5; return x - Math.floor(x); };
@@ -30,6 +30,23 @@ const balcon = (x, y, w, h, madera, noche, depth) => [   // balcón de cajón li
   ...[0.2, 0.5, 0.8].map((k) => ({ d: `M${x + w * k},${y + 14} V${y + h - 14} M${x + w * k - w * 0.12},${y + h / 2} H${x + w * k + w * 0.12}`, stroke: shade(madera, -0.4), lw: 2, depth: depth + 0.03 }))];
 const arco = (x, w, yTop, floorY, fill, depth) => ({ d: `M${x},${floorY} V${yTop + w / 2} A${w / 2},${w / 2} 0 0 1 ${x + w},${yTop + w / 2} V${floorY} Z`, fill, stroke: "#2b1d2e", lw: 3, depth });
 const techoTeja = (x, y, w, h, c, depth) => ({ d: poly([[x - 14, y + h], [x + w * 0.15, y], [x + w * 0.85, y], [x + w + 14, y + h]]), fill: c, stroke: "#2b1d2e", lw: 3, depth });
+
+// Casa de adobe en perspectiva sencilla de un punto de fuga: fachada + muro lateral que se achica hacia vpx + techo de teja. Apoyada en yb.
+const SOMBRA = "#2b1d2e", LUZ = { dx: 1, k: 0.34 };   // la luz viene de la izquierda: todas las sombras caen hacia la derecha
+const sombraSuelo = (x0, x1, yb, largo, depth, alpha = 0.2) => ({ d: poly([[x0, yb], [x1, yb], [x1 + largo, yb + largo * 0.22], [x0 + largo, yb + largo * 0.22]]), fill: SOMBRA, alpha, depth, layer: "sombra" });
+function casa3d({ x, yb, w, h, vpx, fondo = 70, pared = "#d4b48a", teja = "#b5533c", puerta, ventanas = [], noche, depth }) {
+  const o = [], lado = x + w / 2 < vpx ? 1 : -1, xe = lado > 0 ? x + w : x, dx = lado * fondo, dy = -fondo * 0.12;
+  o.push({ d: poly([[xe, yb], [xe + dx, yb + dy], [xe + dx, yb + dy - h], [xe, yb - h]]), fill: shade(pared, -0.22), stroke: SOMBRA, lw: 3, depth });   // muro lateral
+  o.push({ d: rrect(x, yb - h, w, h, 3), fill: pared, stroke: SOMBRA, lw: 3, depth: depth + 0.1 });   // fachada
+  const th = h * 0.34, ty = yb - h;   // techo: faldón frontal + faldón lateral
+  o.push({ d: poly([[xe, ty], [xe + dx, ty + dy], [xe + dx - lado * w * 0.12, ty + dy - th], [xe - lado * w * 0.12, ty - th]]), fill: shade(teja, -0.2), stroke: SOMBRA, lw: 3, depth: depth + 0.15 });
+  o.push({ d: poly([[x - 16, ty + 6], [x + w * 0.12, ty - th], [x + w * 0.88, ty - th], [x + w + 16, ty + 6]]), fill: teja, stroke: SOMBRA, lw: 3, depth: depth + 0.2 });
+  for (let i = 1; i < 6; i++) o.push({ d: `M${x + w * (0.12 * (1 - i / 6) + (i / 6) * -0.02) + i * (w * 0.76 + 32) / 6 - 12},${ty - th + 4} L${x - 16 + i * (w + 32) / 6},${ty + 2}`, stroke: shade(teja, -0.3), lw: 2, depth: depth + 0.25 });
+  if (puerta) o.push({ d: rrect(puerta.x, yb - puerta.h, puerta.w, puerta.h, 3), fill: "#5b3a24", stroke: SOMBRA, lw: 3, depth: depth + 0.3 }, { d: rrect(puerta.x - 6, yb - 6, puerta.w + 12, 6, 2), fill: shade(pared, -0.3), depth: depth + 0.31 }, { d: ellipse(puerta.x + puerta.w * 0.82, yb - puerta.h * 0.48, 4, 4), fill: "#d4a73a", depth: depth + 0.32 });
+  for (const v of ventanas) o.push({ d: rrect(v.x - 6, v.y - 6, v.w + 12, v.h + 12, 4), fill: shade(pared, -0.12), stroke: SOMBRA, lw: 2, depth: depth + 0.3 }, ventana(v.x, v.y, v.w, v.h, noche, depth + 0.32, false), { d: `M${v.x + v.w / 2},${v.y} V${v.y + v.h} M${v.x},${v.y + v.h / 2} H${v.x + v.w}`, stroke: SOMBRA, lw: 2, depth: depth + 0.33 });
+  o.push(sombraSuelo(Math.min(x, xe + dx), Math.max(x + w, xe + dx), yb, h * 0.42, -58.9));
+  return o;
+}
 
 function oscurecer(shapes, k) {
   const mix = (c) => (typeof c === "string" && c[0] === "#" ? shade(c, k) : c);
@@ -113,6 +130,25 @@ const BUILD = {
     o.push({ d: rrect(800, fy - 330, 380, 330, 3), fill: "#efe6d2", stroke: "#2b1d2e", lw: 4, depth: -80 }, techoTeja(780, fy - 420, 420, 92, "#b5533c", -79.9), { d: rrect(1060, fy - 520, 110, 190, 3), fill: "#efe6d2", stroke: "#2b1d2e", lw: 4, depth: -79.8 }, ventana(1090, fy - 480, 50, 74, noche, -79.7, true), arco(900, 140, fy - 250, fy, "#4a2f22", -79.6));
     for (const x of [620, 1230, 1560]) o.push({ d: rrect(x - 7, fy - 210, 14, 210, 3), fill: "#6a4a30", stroke: "#2b1d2e", lw: 2, depth: -76 }, { d: smoothPath([[x - 70, fy - 190], [x - 40, fy - 330], [x, fy - 380], [x + 40, fy - 330], [x + 70, fy - 190]], true), fill: "#4f7a4a", stroke: "#2b1d2e", lw: 3, depth: -75.9 });
     o.push(...suelo(W, H, fy, "#c1a477", "#ae9164"));
+    return o;
+  },
+  plaza_andina(W, H, yb, hora) {   // planos: cielo y cordilleras · lomas · casas e iglesia apoyadas en yb · plaza de tierra en primer plano. Los personajes se ubican con «pies» entre yb+60 y H-80.
+    const o = [], noche = hora === "noche", vpx = W / 2;
+    o.push({ d: `M-10,-10 H${W + 10} V${yb} H-10 Z`, fill: { type: "linear", x0: 0, y0: 0, x1: 0, y1: yb, stops: [[0, CIELO[hora][0]], [1, CIELO[hora][1]]] }, depth: -100 });
+    o.push(...cadena(W, yb - 250, 380, 190, 11, "#7d8fb0", -95, true), ...cadena(W, yb - 60, 210, 150, 12, "#6b8a52", -92));
+    o.push({ d: poly([[-10, yb - 70], [W * 0.25, yb - 105], [W * 0.55, yb - 85], [W * 0.8, yb - 110], [W + 10, yb - 80], [W + 10, yb], [-10, yb]]), fill: "#5d7d4a", depth: -90 });   // loma cercana tras las casas
+    o.push(...casa3d({ x: 40, yb, w: 430, h: 330, vpx, pared: "#d4b48a", puerta: { x: 80, w: 100, h: 235 }, ventanas: [{ x: 310, y: yb - 250, w: 90, h: 100 }], noche, depth: -80 }));
+    const ix = 860, iw = 400;   // iglesia al centro con torre y portada
+    o.push({ d: rrect(ix + iw - 140, yb - 560, 120, 330, 3), fill: "#efe6d2", stroke: SOMBRA, lw: 4, depth: -80.5 }, { d: poly([[ix + iw - 150, yb - 560], [ix + iw - 80, yb - 640], [ix + iw - 10, yb - 560]]), fill: "#b5533c", stroke: SOMBRA, lw: 3, depth: -80.4 }, ventana(ix + iw - 108, yb - 520, 56, 90, noche, -80.3, true));
+    o.push({ d: rrect(ix, yb - 330, iw, 330, 3), fill: "#efe6d2", stroke: SOMBRA, lw: 4, depth: -80 }, techoTeja(ix - 24, yb - 440, iw + 48, 112, "#b5533c", -79.9), arco(ix + iw / 2 - 60, 120, yb - 250, yb, "#4a2f22", -79.8), { d: ellipse(ix + iw / 2, yb - 300, 26, 26), fill: "#bfe1f2", stroke: SOMBRA, lw: 3, depth: -79.7 }, { d: rrect(ix - 8, yb - 14, iw + 16, 14, 2), fill: "#cfc3a6", stroke: SOMBRA, lw: 3, depth: -79.6 });
+    o.push(sombraSuelo(ix, ix + iw, yb, 150, -58.9, 0.2), { d: poly([[ix + iw - 140, yb], [ix + iw - 20, yb], [ix + iw + 70, yb + 40], [ix + iw - 50, yb + 40]]), fill: SOMBRA, alpha: 0.16, depth: -58.8, layer: "sombra" });
+    o.push(...casa3d({ x: 1350, yb, w: 440, h: 320, vpx, pared: "#e0c9a0", teja: "#a8472f", puerta: { x: 1580, w: 100, h: 235 }, ventanas: [{ x: 1395, y: yb - 245, w: 90, h: 100 }], noche, depth: -80 }));
+    for (const [x, s] of [[640, 0.9], [1290, 1]]) o.push({ d: rrect(x - 7 * s, yb - 150 * s, 14 * s, 150 * s, 3), fill: "#6a4a30", stroke: SOMBRA, lw: 2, depth: -76 }, { d: smoothPath([[x - 62 * s, yb - 130 * s], [x - 36 * s, yb - 250 * s], [x, yb - 300 * s], [x + 36 * s, yb - 250 * s], [x + 62 * s, yb - 130 * s]], true), fill: "#4f7a4a", stroke: SOMBRA, lw: 3, depth: -75.9 }, sombraSuelo(x - 40 * s, x + 40 * s, yb, 70 * s, -58.9, 0.18));
+    // primer plano: plaza de tierra con degradado hacia el espectador, camino y piedras
+    o.push({ d: `M-10,${yb} H${W + 10} V${H + 10} H-10 Z`, fill: { type: "linear", x0: 0, y0: yb, x1: 0, y1: H, stops: [[0, "#c9ad80"], [1, "#a98a5c"]] }, depth: -60 }, { d: `M-10,${yb} H${W + 10}`, stroke: SOMBRA, lw: 4, depth: -59.99 });
+    o.push({ d: poly([[ix + iw / 2 - 70, yb], [ix + iw / 2 + 70, yb], [ix + iw / 2 + 330, H], [ix + iw / 2 - 330, H]]), fill: "#d9c196", alpha: 0.7, depth: -59.5 });
+    for (let i = 0; i < 16; i++) { const f = 0.15 + 0.85 * rnd(i, 4), y = yb + 14 + (H - yb - 30) * f, r = 4 + 12 * f; o.push({ d: ellipse(40 + rnd(i, 9) * (W - 80), y, r * 1.6, r * 0.7), fill: i % 2 ? "#b79a6c" : "#9b7f55", depth: -59.4 }); }
+    for (let i = 1; i < 6; i++) o.push({ d: `M-10,${yb + (H - yb) * (i / 6) ** 1.6} H${W + 10}`, stroke: "#ae9164", lw: 1 + i * 0.5, alpha: 0.5, depth: -59.45 });
     return o;
   },
   calle_republicana(W, H, fy, hora) {
