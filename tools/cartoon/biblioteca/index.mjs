@@ -7,14 +7,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const CATALOGO = JSON.parse(fs.readFileSync(path.join(HERE, "atrezo.json"), "utf8"));
+import { atrezo, modo } from "./fuente.mjs";
+export { modo };
 
 /** Tipos y variantes disponibles: { escritorio: ["base","viejo",…], … } */
-export const listar = () => Object.fromEntries(Object.entries(CATALOGO).filter(([k]) => !k.startsWith("_")).map(([k, v]) => [k, ["base", ...Object.keys(v.variantes ?? {})]]));
+export const listar = () => Object.fromEntries(Object.entries(atrezo()).filter(([k]) => !k.startsWith("_")).map(([k, v]) => [k, ["base", ...Object.keys(v.variantes ?? {})]]));
 
 /** BASE → variante → ajustes de la escena (cada capa pisa a la anterior; `look` se mezcla clave a clave). */
 export function resolver(tipo, variante = "base", ajustes = {}) {
-  const def = CATALOGO[tipo]; if (!def || tipo.startsWith("_")) throw new Error(`la biblioteca no tiene «${tipo}» (hay: ${Object.keys(listar()).join(", ")})`);
+  const def = atrezo()[tipo]; if (!def || tipo.startsWith("_")) throw new Error(`la biblioteca no tiene «${tipo}» (hay: ${Object.keys(listar()).join(", ")})`);
   const v = variante === "base" ? {} : def.variantes?.[variante];
   if (!v) throw new Error(`«${tipo}» no tiene la variante «${variante}» (hay: ${listar()[tipo].join(", ")})`);
   return { color: ajustes.color ?? v.color ?? def.base.color, look: { ...def.base.look, ...(v.look ?? {}), ...(ajustes.look ?? {}) } };

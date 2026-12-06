@@ -1,3 +1,4 @@
+process.env.FABRICA_BIBLIOTECA = "semilla";   // las pruebas leen las semillas del repositorio, no la copia local de la base de datos
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

@@ -21,16 +21,13 @@ const C = await import(path.join(HERE, "cartoon.js"));
 const A = await import(path.join(HERE, "..", "anatomy.js"));
 const F = await import(path.join(HERE, "figure.js"));
 const LIB = await import(path.join(HERE, "biblioteca", "index.mjs"));
+const FUENTE = await import(path.join(HERE, "biblioteca", "fuente.mjs"));
 
 export const TIPOS_ACCION = ["esperar", "caminar", "sentarse", "teclear"];
 export const TIPOS_OBJETO = ["silla", "escritorio"];
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-export function cargarFicha(id) {
-  const file = path.join(HERE, "characters", `${id}.json`);
-  if (!fs.existsSync(file)) throw new Error(`ficha desconocida: ${id}`);
-  return JSON.parse(fs.readFileSync(file, "utf8"));
-}
+export const cargarFicha = (id) => FUENTE.ficha(id);   // la biblioteca: copia de la base de datos o, sin ella, las semillas del repo
 
 /** Revisa la descripción ANTES de dibujar: referencias, tipos, tiempos y orden de las acciones. → lista de problemas. */
 export function validarEscena(spec) {
