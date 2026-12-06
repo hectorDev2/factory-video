@@ -13,26 +13,26 @@
   {
    "id": "a",
    "ficha": "robusto",
-   "x": 500,
-   "pies": 810,
-   "alto": 256,
+   "x": 535,
+   "pies": 850,
+   "alto": 311,
    "vestuario": "siglo20/campesino_andino"
   },
   {
    "id": "b",
    "ficha": "abuela",
-   "x": 780,
-   "pies": 880,
-   "alto": 299,
+   "x": 760,
+   "pies": 905,
+   "alto": 345,
    "vestuario": "siglo20/campesina_andina",
    "mira": "izquierda"
   },
   {
    "id": "c",
    "ficha": "nino",
-   "x": 1275,
-   "pies": 960,
-   "alto": 349,
+   "x": 1250,
+   "pies": 970,
+   "alto": 385,
    "mira": "derecha"
   }
  ],
