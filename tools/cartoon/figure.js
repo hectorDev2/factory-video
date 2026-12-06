@@ -449,11 +449,13 @@ export function lineOfAction(sk, { x = 0, y = 0, scale = 1, facing = 1 } = {}) {
  * → pose de anatomy.js + { avance }: cuánto avanza el personaje por ciclo (unidades del cuerpo). En la película:
  *   u = distancia / avance; x del personaje = x0 + distancia * escala * facing. Así el pie apoyado no patina.
  */
-export function caminar(body, u, { zancada = 1, view = "tres", altura = 1, brazos = 1, lean = 5 } = {}) {
+export function caminar(body, u, { zancada = 1, view = "tres", altura = 1, brazos = 1, lean = 5, pista = 1 } = {}) {
   const B = body, legL = B.thigh + B.shin, SL = legL * 0.55 * zancada, ST = 0.6;
   const base = A.pose(B, { view }), j0 = base.joints, standY = j0.pelvis.y;
   const hipOff = { L: P(j0.hip.L.x - j0.pelvis.x, j0.hip.L.y - j0.pelvis.y), R: P(j0.hip.R.x - j0.pelvis.x, j0.hip.R.y - j0.pelvis.y) };
-  const sideX = { L: j0.ankle.L.x - j0.pelvis.x, R: j0.ankle.R.x - j0.pelvis.x };   // separación lateral de los pies (vista)
+  // separación lateral de los pies proyectada en la vista. En tres cuartos esa separación se SUMA a la zancada en un paso y se
+  // RESTA en el otro (los pies parecen juntarse): se camina casi sobre una línea (pista < 1) para que el avance se lea igual en ambos.
+  const sideX = { L: (j0.ankle.L.x - j0.pelvis.x) * pista, R: (j0.ankle.R.x - j0.pelvis.x) * pista };
   const e = (k) => k * k * (3 - 2 * k);
   const foot = (s) => {
     const f = (((u + (s === "R" ? 0.5 : 0)) % 1) + 1) % 1;
@@ -503,7 +505,7 @@ export function caminar(body, u, { zancada = 1, view = "tres", altura = 1, brazo
     if (err < 0.05) break;
   }
   // brazos a contratiempo: el brazo de un lado va hacia atrás cuando su pierna va delante; codo más doblado delante
-  for (const q of ["L", "R"]) { const k = SL === 0 ? 0 : clamp(F[q].x / (SL * 0.6), -1, 1), sh = -18 * brazos * zancada * k; p[q] = { ...p[q], shoulder: sh, elbow: 10 + 22 * Math.max(0, sh / 18) * brazos }; }
+  for (const q of ["L", "R"]) { const k = SL === 0 ? 0 : clamp(F[q].x / (SL * 0.6), -1, 1), sh = -24 * brazos * Math.max(zancada, 0.7) * k; p[q] = { ...p[q], shoulder: sh, elbow: 12 + 34 * Math.max(0, sh / 24) * Math.min(brazos, 1.2) }; }
   p.shrug = 0.04 * Math.cos(4 * Math.PI * u);
   p.contacts = ["L", "R"].filter((q) => F[q].stance).map((q) => ({ point: F[q].pivot === "toe" ? "toe" : "heel", side: q, to: "suelo" }));
   return { ...p, avance: 2 * SL, apoyo: { L: F.L.stance, R: F.R.stance }, pivote: { L: F.L.stance ? key("L") : null, R: F.R.stance ? key("R") : null } };

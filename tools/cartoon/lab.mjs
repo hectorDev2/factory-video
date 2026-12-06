@@ -209,16 +209,19 @@ export async function runLab(spec, outDir) {
   { const F = await import(path.join(HERE, "figure.js"));
     const CAST = [spec, ...["programador", "abuela", "nino", "robusto"].filter((n) => n !== spec.id).map((n) => { try { return JSON.parse(fs.readFileSync(path.join(HERE, "characters", `${n}.json`), "utf8")); } catch { return null; } }).filter(Boolean)];
     const shapes = [], frames = 8, fw = 200, rowH = 360, dshapes = [], speed = 95;
+    const perfiles = { programador: { zancada: 1, cadencia: 0.85, energia: 0.8 }, abuela: { zancada: 0.65, cadencia: 0.7, energia: 0.55, lean: 10 }, nino: { zancada: 0.85, cadencia: 1.2, energia: 1.15 }, robusto: { zancada: 0.8, cadencia: 0.8, energia: 0.7 } };
+    const opcs = (id) => { const { cadencia, energia, ...o } = perfiles[id] ?? {}; return { ...o, brazos: Math.max(0.9, energia ?? 1) }; };
     CAST.forEach((sp, r) => {
       const c = C.makeCharacter(sp), Bw = A.bodyInView(c.body, "tres"), keys = C.clavesCaminar(Bw), cy = 300 + r * rowH, sc5 = 250 / c.body.height;
       // poses clave en orden
       if (!(keys.contacto < keys.abajo && keys.abajo < keys.paso && keys.paso < keys.arriba && keys.arriba < 0.5)) fail("caminar_claves", `${sp.id}: poses clave fuera de orden ${JSON.stringify(keys)}`); else pass("caminar_claves");
-      const us = [0, keys.abajo, keys.paso, keys.arriba, 0.5, 0.5 + keys.abajo, 0.5 + keys.paso, 0.5 + keys.arriba], names = ["contacto", "abajo", "paso", "arriba"];
+      const us = [0, keys.abajo, keys.paso, keys.arriba, 0.5, 0.5 + keys.abajo, 0.5 + keys.paso, 0.5 + keys.arriba], names = ["contacto", "apoyo", "paso", "impulso"];
       us.forEach((u, k) => {
-        const p = C.caminar(Bw, u), sk = A.pose(Bw, { ...C.postura(p, { t: u }), view: "tres" }), cx = 110 + k * fw;
+        const p = C.caminar(Bw, u, opcs(sp.id)), sk = A.pose(Bw, { ...C.postura(p, { t: u }), view: "tres" }), cx = 110 + k * fw;
         const ropa = { vx: speed / sc5, t: u * (p.avance / speed) * sc5 };
         shapes.push(...C.drawCharacter(c, sk, { x: cx, y: cy, scale: sc5, view: "tres", expression: "neutral", ropa }));
-        if (r === 0 || true) shapes.push(label(names[k % 4], cx, cy + 30));
+        shapes.push(label(`${k + 1} ${names[k % 4]}`, cx - 10, cy + 30));
+        for (const q of ["L", "R"]) if (p.apoyo[q]) { const a = sk.joints[p.pivote[q] ?? "ankle"][q]; shapes.push({ d: C.ellipse(cx + a.x * sc5, cy + a.y * sc5 + 9, 6, 6), fill: q === "R" ? "#0a84ff" : "#ff6b6b", stroke: "#111", lw: 1.5, depth: 998 }); }
         const iss = C.ropaIssues(c, sk, { ropa });
         if (iss.length) fail("ropa", `${sp.id} ${names[k % 4]}: ${iss.join("; ")}`); else pass("ropa");
       });
@@ -254,8 +257,7 @@ export async function runLab(spec, outDir) {
     for (let i = 0; i < 60; i++) {
       const t = i / 30, fsh = [];
       CAST.forEach((sp, r) => { const c = C.makeCharacter(sp), Bw = A.bodyInView(c.body, "tres"), sc5 = 200 / c.body.height, yb = 260 + r * 290;
-        const perfiles = { programador: { zancada: 1, cadencia: 0.85, energia: 0.8 }, abuela: { zancada: 0.65, cadencia: 0.7, energia: 0.55, lean: 10 }, nino: { zancada: 0.85, cadencia: 1.2, energia: 1.15 }, robusto: { zancada: 0.8, cadencia: 0.8, energia: 0.7 } };
-        const paso = C.caminarEnTiempo(Bw, t, perfiles[sp.id] ?? {}), dist = paso.distancia * sc5;
+        const paso = C.caminarEnTiempo(Bw, t, { ...(perfiles[sp.id] ?? {}), brazos: opcs(sp.id).brazos }), dist = paso.distancia * sc5;
         fsh.push({ d: `M0,${yb} L1080,${yb}`, stroke: "#1c1730", lw: 3, depth: -9 }, ...Array.from({ length: 36 }, (_, k) => ({ d: `M${k * 30},${yb} L${k * 30},${yb + 10}`, stroke: "#aaa", lw: 2, depth: -9 })));
         fsh.push(...C.drawCharacter(c, A.pose(Bw, { ...C.postura(paso.pose, { t }), view: "tres" }), { x: 120 + dist, y: yb, scale: sc5, view: "tres", expression: "neutral", ropa: paso.ropa, lookAt: { x: 1080, y: yb - 130 } })); });
       fs.writeFileSync(path.join(vdir, `f${String(i).padStart(2, "0")}.svg`), C.toSVG(fsh, { w: 1080, h: 260 + CAST.length * 290 - 250, bg: "#f6f3ec" }));
