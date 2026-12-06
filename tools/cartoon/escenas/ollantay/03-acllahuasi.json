@@ -1,0 +1,88 @@
+{
+ "meta": {
+  "w": 1920,
+  "h": 1080,
+  "suelo": 900,
+  "titulo": "Ollantay — 03-acllahuasi"
+ },
+ "escenario": {
+  "id": "ciudad_inca",
+  "variante": "noche"
+ },
+ "personajes": [
+  {
+   "id": "cusi",
+   "ficha": "abuela",
+   "x": 800,
+   "alto": 470,
+   "vestuario": "siglo15/mujer_inca",
+   "rostro": {
+    "edad": "joven",
+    "nariz": "recta",
+    "cejas": "finas"
+   }
+  },
+  {
+   "id": "ima",
+   "ficha": "nino",
+   "x": 1080,
+   "alto": 330,
+   "vestuario": "siglo15/campesino_inca",
+   "mira": "izquierda",
+   "rostro": {
+    "edad": "joven"
+   }
+  }
+ ],
+ "objetos": [
+  {
+   "id": "b",
+   "tipo": "brasero",
+   "x": 1400
+  },
+  {
+   "id": "v",
+   "tipo": "aribalo",
+   "x": 260
+  }
+ ],
+ "acciones": [
+  {
+   "quien": "cusi",
+   "tipo": "esperar",
+   "desde_t": 0,
+   "hasta_t": 10
+  },
+  {
+   "quien": "ima",
+   "tipo": "esperar",
+   "desde_t": 0,
+   "hasta_t": 2
+  },
+  {
+   "quien": "ima",
+   "tipo": "caminar",
+   "hasta": 930,
+   "desde_t": 2,
+   "hasta_t": 6
+  },
+  {
+   "quien": "ima",
+   "tipo": "esperar",
+   "desde_t": 6,
+   "hasta_t": 10
+  }
+ ],
+ "subtitulos": [
+  {
+   "desde_t": 0.3,
+   "hasta_t": 5,
+   "texto": "Cusi Coyllur es encerrada en el acllahuasi,"
+  },
+  {
+   "desde_t": 5,
+   "hasta_t": 9.8,
+   "texto": "y allí nace su hija, Ima Súmac."
+  }
+ ]
+}

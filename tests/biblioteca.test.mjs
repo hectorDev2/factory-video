@@ -113,3 +113,17 @@ test("rostro y atrezo de época: rasgos válidos, descritos en el catálogo y di
   assert.ok(mayor.length > joven.length, "la edad añade arrugas");
   for (const [t, v] of [["escritorio", "virreinal"], ["escritorio", "rustico"], ["silla", "virreinal"], ["silla", "rustica"]]) assert.ok(LIB.resolver(t, v), `${t}/${v}`);
 });
+
+test("objetos de mano y piezas: se dibujan, se llevan en la escena y los subtítulos salen en SRT", async () => {
+  const O = await import("../tools/cartoon/objetos.mjs"), { validarEscena, verificar, srt } = await import("../tools/cartoon/escena.mjs"), fs = await import("node:fs"), LIB = await import("../tools/cartoon/biblioteca/index.mjs");
+  for (const t of O.TIPOS_MANO) { const sh = O.objetoMano(t, { gx: 300, gy: 400, H: 500, t: 0.3 }); assert.ok(sh.length >= 2 && sh.every((s) => !/NaN|undefined/.test(s.d)), t); assert.ok(LIB.resolver(t)); }
+  for (const t of O.TIPOS_PIEZA) { const sh = O.pieza(t, { x: 300, floorY: 900, H: 500 }); assert.ok(sh.length >= 2 && sh.every((s) => !/NaN|undefined/.test(s.d)), t); assert.ok(LIB.resolver(t)); }
+  assert.throws(() => O.objetoMano("espada", { gx: 0, gy: 0, H: 1 }), /desconocido/);
+  const dir = new URL("../tools/cartoon/escenas/ollantay/", import.meta.url), files = fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
+  assert.equal(files.length, 6);
+  let total = 0, n = 0;
+  for (const f of files) { const spec = JSON.parse(fs.readFileSync(new URL(f, dir), "utf8")); assert.deepEqual(validarEscena(spec), [], f); assert.equal(verificar(spec, 5).ok, true, f); total += 10; n += spec.subtitulos.length; assert.ok(srt(spec, total - 10, n - spec.subtitulos.length).includes("-->")); }
+  assert.equal(total, 60);
+  const mal = JSON.parse(fs.readFileSync(new URL(files[0], dir), "utf8")); mal.personajes[0].lleva = [{ objeto: "espada" }]; mal.subtitulos = [{ desde_t: 3, hasta_t: 1, texto: "x" }];
+  assert.match(validarEscena(mal).join("\n"), /no puede llevar «espada»[\s\S]*subtítulo inválido/);
+});

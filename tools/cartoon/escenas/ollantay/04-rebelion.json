@@ -1,0 +1,102 @@
+{
+ "meta": {
+  "w": 1920,
+  "h": 1080,
+  "suelo": 900,
+  "titulo": "Ollantay — 04-rebelion"
+ },
+ "escenario": {
+  "id": "andenes_inca",
+  "variante": "noche"
+ },
+ "personajes": [
+  {
+   "id": "ollantay",
+   "ficha": "robusto",
+   "x": 900,
+   "alto": 500,
+   "vestuario": "siglo15/guerrero_inca",
+   "lleva": [
+    {
+     "objeto": "estandarte",
+     "mano": "R"
+    }
+   ],
+   "mira": "derecha"
+  },
+  {
+   "id": "guardia",
+   "ficha": "programador",
+   "x": 160,
+   "alto": 500,
+   "vestuario": "siglo15/guerrero_inca",
+   "lleva": [
+    {
+     "objeto": "antorcha",
+     "mano": "R"
+    }
+   ]
+  },
+  {
+   "id": "guardia2",
+   "ficha": "robusto",
+   "x": 1600,
+   "alto": 500,
+   "vestuario": "siglo15/guerrero_inca",
+   "lleva": [
+    {
+     "objeto": "lanza",
+     "mano": "R"
+    }
+   ],
+   "mira": "izquierda"
+  }
+ ],
+ "objetos": [],
+ "acciones": [
+  {
+   "quien": "ollantay",
+   "tipo": "esperar",
+   "desde_t": 0,
+   "hasta_t": 10
+  },
+  {
+   "quien": "guardia",
+   "tipo": "caminar",
+   "hasta": 560,
+   "desde_t": 0.4,
+   "hasta_t": 5
+  },
+  {
+   "quien": "guardia",
+   "tipo": "esperar",
+   "desde_t": 5,
+   "hasta_t": 10
+  },
+  {
+   "quien": "guardia2",
+   "tipo": "caminar",
+   "hasta": 1280,
+   "desde_t": 0.4,
+   "hasta_t": 5
+  },
+  {
+   "quien": "guardia2",
+   "tipo": "esperar",
+   "desde_t": 5,
+   "hasta_t": 10
+  }
+ ],
+ "subtitulos": [
+  {
+   "desde_t": 0.3,
+   "hasta_t": 5,
+   "texto": "Ollantay se rebela y se hace fuerte en Ollantaytambo,"
+  },
+  {
+   "desde_t": 5,
+   "hasta_t": 9.8,
+   "texto": "y su ejército resiste durante años."
+  }
+ ]
+}

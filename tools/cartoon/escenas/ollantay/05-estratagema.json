@@ -1,0 +1,81 @@
+{
+ "meta": {
+  "w": 1920,
+  "h": 1080,
+  "suelo": 900,
+  "titulo": "Ollantay — 05-estratagema"
+ },
+ "escenario": {
+  "id": "ciudad_inca",
+  "variante": "tarde"
+ },
+ "personajes": [
+  {
+   "id": "tupac",
+   "ficha": "programador",
+   "x": 120,
+   "alto": 520,
+   "vestuario": "siglo15/sapa_inca",
+   "lleva": [
+    {
+     "objeto": "baston",
+     "mano": "R"
+    }
+   ]
+  },
+  {
+   "id": "ollantay",
+   "ficha": "robusto",
+   "x": 1500,
+   "alto": 500,
+   "vestuario": "siglo15/guerrero_inca",
+   "mira": "izquierda"
+  }
+ ],
+ "objetos": [
+  {
+   "id": "b",
+   "tipo": "brasero",
+   "x": 1000
+  }
+ ],
+ "acciones": [
+  {
+   "quien": "tupac",
+   "tipo": "esperar",
+   "desde_t": 0,
+   "hasta_t": 0.5
+  },
+  {
+   "quien": "tupac",
+   "tipo": "caminar",
+   "hasta": 820,
+   "desde_t": 0.5,
+   "hasta_t": 5
+  },
+  {
+   "quien": "tupac",
+   "tipo": "esperar",
+   "desde_t": 5,
+   "hasta_t": 10
+  },
+  {
+   "quien": "ollantay",
+   "tipo": "esperar",
+   "desde_t": 0,
+   "hasta_t": 10
+  }
+ ],
+ "subtitulos": [
+  {
+   "desde_t": 0.3,
+   "hasta_t": 5,
+   "texto": "El nuevo Inca, Túpac Yupanqui, lo vence con una estratagema"
+  },
+  {
+   "desde_t": 5,
+   "hasta_t": 9.8,
+   "texto": "y lo toma prisionero."
+  }
+ ]
+}

@@ -23,11 +23,12 @@ const F = await import(path.join(HERE, "figure.js"));
 const LIB = await import(path.join(HERE, "biblioteca", "index.mjs"));
 const FUENTE = await import(path.join(HERE, "biblioteca", "fuente.mjs"));
 const VEST = await import(path.join(HERE, "biblioteca", "vestuario.mjs"));
+const OBJ = await import(path.join(HERE, "objetos.mjs"));
 const DEC = await import(path.join(HERE, "decorados.mjs"));
 const { capaClima } = await import(path.join(HERE, "clima.mjs"));
 
 export const TIPOS_ACCION = ["esperar", "caminar", "sentarse", "teclear"];
-export const TIPOS_OBJETO = ["silla", "escritorio"];
+export const TIPOS_OBJETO = ["silla", "escritorio", ...OBJ.TIPOS_PIEZA];
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export const cargarFicha = (id) => FUENTE.ficha(id);   // la biblioteca: copia de la base de datos o, sin ella, las semillas del repo
@@ -39,15 +40,17 @@ export function validarEscena(spec) {
   const climaId = typeof spec.clima === "string" ? spec.clima : spec.clima?.id;
   if (climaId && !FUENTE.climas()[climaId]) p.push(`clima «${climaId}» desconocido (${Object.keys(FUENTE.climas()).join(", ")})`);
   if (spec.escenario) { const e = FUENTE.escenarios()[spec.escenario.id]; if (!e) p.push(`escenario «${spec.escenario.id}» desconocido (${Object.keys(FUENTE.escenarios()).join(", ")})`); else if (spec.escenario.variante && !e.variantes?.[spec.escenario.variante]) p.push(`escenario «${spec.escenario.id}» no tiene la variante «${spec.escenario.variante}» (hay: ${Object.keys(e.variantes ?? {}).join(", ")})`); }
-  for (const c of chars.values()) { try { const f = cargarFicha(c.ficha); if (c.vestuario && c.vestuario !== "auto") VEST.vestir(f, c.vestuario); } catch (e) { p.push(`${c.id}: ${e.message}`); } if (!(c.alto > 0)) p.push(`${c.id}: falta «alto» en px`); if (c.mira && !["izquierda", "derecha"].includes(c.mira)) p.push(`${c.id}: «mira» debe ser izquierda o derecha`); }
+  for (const c of chars.values()) { try { const f = cargarFicha(c.ficha); if (c.vestuario && c.vestuario !== "auto") VEST.vestir(f, c.vestuario); } catch (e) { p.push(`${c.id}: ${e.message}`); } if (!(c.alto > 0)) p.push(`${c.id}: falta «alto» en px`); for (const l of c.lleva ?? []) { if (!OBJ.TIPOS_MANO.includes(l.objeto)) p.push(`${c.id}: no puede llevar «${l.objeto}» (hay: ${OBJ.TIPOS_MANO.join(", ")})`); else { try { LIB.resolver(l.objeto, l.variante ?? "base", l.ajustes); } catch (e) { p.push(`${c.id}: ${e.message}`); } } if (l.mano && !["R", "L"].includes(l.mano)) p.push(`${c.id}: «mano» debe ser R o L`); } if (c.mira && !["izquierda", "derecha"].includes(c.mira)) p.push(`${c.id}: «mira» debe ser izquierda o derecha`); }
   for (const o of objs.values()) {
     if (!TIPOS_OBJETO.includes(o.tipo)) p.push(`objeto ${o.id}: tipo «${o.tipo}» desconocido (${TIPOS_OBJETO.join(", ")})`);
     if (TIPOS_OBJETO.includes(o.tipo)) { try { LIB.resolver(o.tipo, o.variante ?? "base", o.ajustes); } catch (e) { p.push(`objeto ${o.id}: ${e.message}`); } }
+    if (OBJ.TIPOS_PIEZA.includes(o.tipo) && !Number.isFinite(o.x)) p.push(`objeto ${o.id}: la pieza necesita «x»`);
     if (o.tipo === "silla" && !Number.isFinite(o.x)) p.push(`objeto ${o.id}: la silla necesita «x»`);
     if (o.junto && objs.get(o.junto)?.tipo !== "silla") p.push(`objeto ${o.id}: «junto» debe nombrar una silla`);
     if (o.tipo === "escritorio" && !o.junto) p.push(`objeto ${o.id}: el escritorio necesita «junto» (la silla donde se sienta quien lo usa)`);
   }
   const porQuien = new Map();
+  for (const sub of spec.subtitulos ?? []) if (typeof sub.texto !== "string" || !sub.texto || !(sub.hasta_t > sub.desde_t) || !(sub.desde_t >= 0)) p.push(`subtítulo inválido: ${JSON.stringify(sub).slice(0, 60)}`);
   for (const a of spec.acciones ?? []) {
     if (!TIPOS_ACCION.includes(a.tipo)) p.push(`acción «${a.tipo}» desconocida (${TIPOS_ACCION.join(", ")})`);
     if (!chars.has(a.quien)) { p.push(`acción ${a.tipo}: «${a.quien}» no es un personaje`); continue; }
@@ -76,8 +79,8 @@ export function crearEscena(spec) {
   const objs = new Map(spec.objetos.map((o) => [o.id, o]));
   const actors = new Map();
   for (const c of spec.personajes) {
-    const base = cargarFicha(c.ficha), vest = c.vestuario === "auto" ? VEST.vestuarioPara(base, climaId) : (c.vestuario ?? "base"), ch = C.makeCharacter(VEST.vestir(base, vest)), sc = c.alto / ch.body.height, Bt = A.bodyInView(ch.body, "tres");
-    actors.set(c.id, { id: c.id, ch, sc, Bt, x0: c.x ?? 0, mira: c.mira === "izquierda" ? -1 : 1, acts: spec.acciones.filter((a) => a.quien === c.id).sort((a, b) => a.desde_t - b.desde_t), seatY: -C.propScaleFor(ch, "silla", 1) * 190 });
+    const base = cargarFicha(c.ficha), vest = c.vestuario === "auto" ? VEST.vestuarioPara(base, climaId) : (c.vestuario ?? "base"), vf = VEST.vestir(base, vest), ch = C.makeCharacter(c.rostro ? { ...vf, rostro: { ...(vf.rostro ?? {}), ...c.rostro } } : vf), sc = c.alto / ch.body.height, Bt = A.bodyInView(ch.body, "tres");
+    actors.set(c.id, { id: c.id, ch, sc, Bt, x0: c.x ?? 0, mira: c.mira === "izquierda" ? -1 : 1, lleva: c.lleva ?? [], acts: spec.acciones.filter((a) => a.quien === c.id).sort((a, b) => a.desde_t - b.desde_t), seatY: -C.propScaleFor(ch, "silla", 1) * 190 });
   }
   // sillas: la pelvis sentada cae sobre la silla → de ahí sale el punto donde el personaje se queda de pie
   for (const a of actors.values()) {
@@ -159,13 +162,20 @@ export function crearEscena(spec) {
     const shapes = decorado ? [...decorado] : [{ d: `M0,0 H${meta.w} V${meta.h} H0 Z`, fill: meta.fondo, depth: -70 }, { d: `M0,${floor} H${meta.w}`, stroke: "#1c1730", lw: 4, depth: -9 },
       { d: `M0,${floor} H${meta.w} V${meta.h} H0 Z`, fill: "#e6dfd0", depth: -60 }], checks = [];
     if (clima) shapes.push(...capaClima(clima, { w: meta.w, h: meta.h, floorY: floor, t, seed: 3 }));
+    const refH = Math.max(...[...actors.values()].map((q) => q.ch.body.height * q.sc));
     for (const o of objs.values()) {
       if (o.tipo === "silla") { const a = [...actors.values()].find((q) => q.acts.some((ac) => ac.tipo === "sentarse" && ac.en === o.id)) ?? [...actors.values()][0]; const r = LIB.resolver("silla", o.variante, o.ajustes); shapes.push(...C.prop("silla", { x: o.x, floorY: floor, s: C.propScaleFor(a.ch, "silla", a.sc), color: r.color, depth: -1 }).shapes); }
+      if (OBJ.TIPOS_PIEZA.includes(o.tipo)) { const r = LIB.resolver(o.tipo, o.variante, o.ajustes); shapes.push(...OBJ.pieza(o.tipo, { x: o.x, floorY: floor, H: refH, color: r.color, t })); }
       if (o.tipo === "escritorio" && desks.has(o.id)) { const d = desks.get(o.id); const r = LIB.resolver("escritorio", o.variante, o.ajustes); shapes.push(...C.prop("escritorio", { x: d.deskX, floorY: floor, s: d.s, color: r.color, depth: -0.5, surface: d.sd, look: r.look }).shapes, ...d.kb.shapes); }
     }
     for (const a of actors.values()) {
       const e = estado(a, t), place = { x: e.x, y: floor, scale: a.sc, facing: e.facing };
-      shapes.push(...C.drawCharacter(a.ch, e.sk, { ...place, view: "tres", expression: "neutral", hands: e.hands, look: e.acc?.tipo === "teclear" ? [0.4, 0.3] : [0.2, 0], contorno: true }));
+      const hl = { ...(e.hands ?? {}) }; for (const l of a.lleva) hl[l.mano ?? "R"] = "puno";
+      for (const l of a.lleva) {   // objeto en la mano: se agarra por el centro de la mano, siguiendo el antebrazo
+        const side = l.mano ?? "R", J = e.sk.joints, W = (q) => ({ x: place.x + q.x * a.sc * e.facing, y: place.y + q.y * a.sc }), w = W(J.wrist[side]), el = W(J.elbow[side]), dx = w.x - el.x, dy = w.y - el.y, n = Math.hypot(dx, dy) || 1, Hc = a.ch.body.height * a.sc, r = LIB.resolver(l.objeto, l.variante, l.ajustes);
+        shapes.push(...OBJ.objetoMano(l.objeto, { gx: w.x + (dx / n) * Hc * 0.04, gy: w.y + (dy / n) * Hc * 0.04, H: Hc, ang: (dx / n) * 12 * e.facing, t, color: r.color }));
+      }
+      shapes.push(...C.drawCharacter(a.ch, e.sk, { ...place, view: "tres", expression: "neutral", hands: hl, look: e.acc?.tipo === "teclear" ? [0.4, 0.3] : [0.2, 0], contorno: true }));
       const iss = C.figureIssues(e.sk, { allow: { objeto: true } }); if (iss.length) checks.push(`${a.id} t=${t.toFixed(2)} ${e.nota}: ${iss.join("; ")}`);
       if (e.acc?.tipo === "teclear" && a.holds) for (const [side, r] of a.holds) if (!r.ok) checks.push(`${a.id} t=${t.toFixed(2)}: la mano ${side} queda a ${Math.round(r.error)} px de las teclas`);
       if (e.nota === "sentado" || e.nota === "teclea") {
@@ -188,11 +198,19 @@ export function crearEscena(spec) {
           shapes.push({ d: C.ellipse(pt.x, pt.y, 9, 9), fill: "#ffcc00", stroke: "#111", lw: 2, depth: 998 }, { text: lab, x: pt.x + 14, y: pt.y + (lab[0] === "3" ? 34 : lab[0] === "1" ? -18 : 0), size: 20, fill: "#111", weight: 700, align: "left", depth: 999 });
       }
     }
+    for (const sub of spec.subtitulos ?? []) if (t >= sub.desde_t && t < sub.hasta_t) {   // subtítulo: caja oscura con el texto, abajo y centrado
+      const w = Math.min(meta.w - 120, 34 * 0.52 * sub.texto.length + 70);
+      shapes.push({ d: C.rrect(meta.w / 2 - w / 2, meta.h - 112, w, 70, 16), fill: "#000", alpha: 0.62, depth: 1000 }, { text: sub.texto, x: meta.w / 2, y: meta.h - 77, size: 34, fill: "#fff", weight: 700, depth: 1001 });
+    }
     return { shapes, checks };
   };
   const dur = Math.max(...spec.acciones.map((a) => a.hasta_t));
   return { meta, duracion: dur, frame, plan, actors, estaticos };
 }
+
+const tc = (t) => { const ms = Math.round(t * 1000), z = (n, l = 2) => String(n).padStart(l, "0"); return `${z(Math.floor(ms / 3600000))}:${z(Math.floor(ms / 60000) % 60)}:${z(Math.floor(ms / 1000) % 60)},${z(ms % 1000, 3)}`; };
+/** Subtítulos de la escena en formato SRT (desplazados `offset` segundos, para unir varias escenas). */
+export const srt = (spec, offset = 0, n0 = 0) => (spec.subtitulos ?? []).map((s, i) => `${n0 + i + 1}\n${tc(s.desde_t + offset)} --> ${tc(s.hasta_t + offset)}\n${s.texto}\n`).join("\n");
 
 /** Recorre toda la escena a `fps` y reúne cada fallo medido. → { ok, problemas, fotogramas } */
 export function verificar(spec, fps = 15) {
@@ -215,6 +233,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   }
   const total = Math.ceil(sc.duracion * fps) + 1, problemas = new Set(sc.estaticos);
   for (let i = 0; i < total; i++) { const { shapes, checks } = sc.frame(i / fps); checks.forEach((c) => problemas.add(c)); fs.writeFileSync(path.join(out, `f${String(i).padStart(4, "0")}.svg`), C.toSVG(shapes, { w: sc.meta.w, h: sc.meta.h, bg: sc.meta.fondo })); }
+  if (spec.subtitulos?.length) fs.writeFileSync(path.join(out, "subtitulos.srt"), srt(spec));
   fs.writeFileSync(path.join(out, "informe.json"), JSON.stringify({ escena: path.basename(file), fotogramas: total, fps, duracion: sc.duracion, aprobado: problemas.size === 0, problemas: [...problemas] }, null, 1));
   console.log(problemas.size ? `❌ ${problemas.size} problemas:\n - ${[...problemas].slice(0, 12).join("\n - ")}` : `✅ ${total} fotogramas sin problemas → ${out}`);
   process.exit(problemas.size ? 1 : 0);

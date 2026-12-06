@@ -25,12 +25,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const [cmd, ...rest] = process.argv.slice(2);
   if (cmd === "lista") { for (const [t, vs] of Object.entries(listar())) console.log(`${t}: ${vs.join(", ")}`); }
   else if (cmd === "hoja") {
-    const out = path.resolve(rest[rest.indexOf("--out") + 1] || "."), C = await import(path.join(HERE, "..", "cartoon.js")); fs.mkdirSync(out, { recursive: true });
+    const out = path.resolve(rest[rest.indexOf("--out") + 1] || "."), C = await import(path.join(HERE, "..", "cartoon.js")), O = await import(path.join(HERE, "..", "objetos.mjs")); fs.mkdirSync(out, { recursive: true });
     const shapes = [], lab = (text, x, y) => ({ text, x, y, size: 26, fill: "#333", weight: 700, depth: 999 }); let row = 0;
     for (const [tipo, vs] of Object.entries(listar())) {
       vs.forEach((v, i) => {
         const r = resolver(tipo, v), cx = 340 + i * 640, floor = 470 + row * 610;
-        if (tipo === "escritorio") shapes.push(...C.prop("escritorio", { x: cx, floorY: floor, s: 0.9, color: r.color, depth: 1, surface: 125, look: r.look }).shapes);
+        if (O.TIPOS_MANO.includes(tipo)) shapes.push(...O.objetoMano(tipo, { gx: cx - 120, gy: floor - 250, H: 520, color: r.color }));
+        else if (O.TIPOS_PIEZA.includes(tipo)) shapes.push(...O.pieza(tipo, { x: cx, floorY: floor, H: 520 * 1.3, color: r.color }));
+        else if (tipo === "escritorio") shapes.push(...C.prop("escritorio", { x: cx, floorY: floor, s: 0.9, color: r.color, depth: 1, surface: 125, look: r.look }).shapes);
         else shapes.push(...C.prop(tipo, { x: cx, floorY: floor, s: 1.1, color: r.color, depth: 1 }).shapes);
         shapes.push({ d: `M${cx - 300},${floor} h620`, stroke: "#1c1730", lw: 3, depth: -9 }, lab(`${tipo} · ${v}`, cx - 120, floor + 44));
       });

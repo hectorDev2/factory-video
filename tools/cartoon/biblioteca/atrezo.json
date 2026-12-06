@@ -80,5 +80,98 @@
         "look": {}
       }
     }
+  },
+  "lanza": {
+    "base": {
+      "color": "#7a5a3a",
+      "look": {}
+    },
+    "variantes": {
+      "asta_larga": {
+        "descripcion": "lanza más larga (guardia)",
+        "color": "#5b3a24",
+        "look": {}
+      }
+    }
+  },
+  "baston": {
+    "base": {
+      "color": "#6b4a2e",
+      "look": {}
+    },
+    "variantes": {}
+  },
+  "antorcha": {
+    "base": {
+      "color": "#6b4a2e",
+      "look": {}
+    },
+    "variantes": {}
+  },
+  "estandarte": {
+    "base": {
+      "color": "#b02a30",
+      "look": {}
+    },
+    "variantes": {
+      "azul": {
+        "descripcion": "estandarte azul",
+        "color": "#2f4f8f",
+        "look": {}
+      },
+      "blanco": {
+        "descripcion": "estandarte blanco",
+        "color": "#f1ead7",
+        "look": {}
+      }
+    }
+  },
+  "paraguas": {
+    "base": {
+      "color": "#2f4f8f",
+      "look": {}
+    },
+    "variantes": {
+      "negro": {
+        "descripcion": "paraguas negro",
+        "color": "#2a2630",
+        "look": {}
+      }
+    }
+  },
+  "quipu": {
+    "base": {
+      "color": "#d8c9a0",
+      "look": {}
+    },
+    "variantes": {}
+  },
+  "duho": {
+    "base": {
+      "color": "#7a5a3a",
+      "look": {}
+    },
+    "variantes": {}
+  },
+  "brasero": {
+    "base": {
+      "color": "#4a4a55",
+      "look": {}
+    },
+    "variantes": {}
+  },
+  "baul": {
+    "base": {
+      "color": "#6b3a22",
+      "look": {}
+    },
+    "variantes": {}
+  },
+  "aribalo": {
+    "base": {
+      "color": "#b5532f",
+      "look": {}
+    },
+    "variantes": {}
   }
 }

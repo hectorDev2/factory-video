@@ -1,0 +1,79 @@
+{
+ "meta": {
+  "w": 1920,
+  "h": 1080,
+  "suelo": 900,
+  "titulo": "Ollantay — 01-general"
+ },
+ "escenario": {
+  "id": "andenes_inca"
+ },
+ "personajes": [
+  {
+   "id": "ollantay",
+   "ficha": "robusto",
+   "x": 160,
+   "alto": 500,
+   "vestuario": "siglo15/guerrero_inca",
+   "lleva": [
+    {
+     "objeto": "lanza",
+     "mano": "R"
+    }
+   ]
+  },
+  {
+   "id": "cusi",
+   "ficha": "abuela",
+   "x": 1560,
+   "alto": 470,
+   "vestuario": "siglo15/mujer_inca",
+   "rostro": {
+    "edad": "joven",
+    "nariz": "recta",
+    "cejas": "finas"
+   },
+   "mira": "izquierda"
+  }
+ ],
+ "objetos": [],
+ "acciones": [
+  {
+   "quien": "ollantay",
+   "tipo": "esperar",
+   "desde_t": 0,
+   "hasta_t": 0.6
+  },
+  {
+   "quien": "ollantay",
+   "tipo": "caminar",
+   "hasta": 820,
+   "desde_t": 0.6,
+   "hasta_t": 7
+  },
+  {
+   "quien": "ollantay",
+   "tipo": "esperar",
+   "desde_t": 7,
+   "hasta_t": 10
+  },
+  {
+   "quien": "cusi",
+   "tipo": "esperar",
+   "desde_t": 0,
+   "hasta_t": 10
+  }
+ ],
+ "subtitulos": [
+  {
+   "desde_t": 0.3,
+   "hasta_t": 5,
+   "texto": "Ollantay, el mejor general del Inca Pachacútec,"
+  },
+  {
+   "desde_t": 5,
+   "hasta_t": 9.8,
+   "texto": "se enamora de la princesa Cusi Coyllur."
+  }
+ ]
+}

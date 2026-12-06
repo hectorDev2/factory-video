@@ -1,0 +1,97 @@
+{
+ "meta": {
+  "w": 1920,
+  "h": 1080,
+  "suelo": 900,
+  "titulo": "Ollantay — 06-perdon"
+ },
+ "escenario": {
+  "id": "ciudad_inca",
+  "variante": "tarde"
+ },
+ "personajes": [
+  {
+   "id": "tupac",
+   "ficha": "programador",
+   "x": 760,
+   "alto": 520,
+   "vestuario": "siglo15/sapa_inca"
+  },
+  {
+   "id": "ollantay",
+   "ficha": "robusto",
+   "x": 420,
+   "alto": 500,
+   "vestuario": "siglo15/guerrero_inca"
+  },
+  {
+   "id": "cusi",
+   "ficha": "abuela",
+   "x": 1180,
+   "alto": 470,
+   "vestuario": "siglo15/mujer_inca",
+   "rostro": {
+    "edad": "joven",
+    "nariz": "recta",
+    "cejas": "finas"
+   },
+   "mira": "izquierda"
+  },
+  {
+   "id": "ima",
+   "ficha": "nino",
+   "x": 1500,
+   "alto": 330,
+   "vestuario": "siglo15/campesino_inca",
+   "mira": "izquierda",
+   "rostro": {
+    "edad": "joven"
+   }
+  }
+ ],
+ "objetos": [
+  {
+   "id": "q",
+   "tipo": "duho",
+   "x": 1780
+  }
+ ],
+ "acciones": [
+  {
+   "quien": "tupac",
+   "tipo": "esperar",
+   "desde_t": 0,
+   "hasta_t": 10
+  },
+  {
+   "quien": "ollantay",
+   "tipo": "esperar",
+   "desde_t": 0,
+   "hasta_t": 10
+  },
+  {
+   "quien": "cusi",
+   "tipo": "esperar",
+   "desde_t": 0,
+   "hasta_t": 10
+  },
+  {
+   "quien": "ima",
+   "tipo": "esperar",
+   "desde_t": 0,
+   "hasta_t": 10
+  }
+ ],
+ "subtitulos": [
+  {
+   "desde_t": 0.3,
+   "hasta_t": 5,
+   "texto": "Pero el Inca lo perdona y reúne a la familia,"
+  },
+  {
+   "desde_t": 5,
+   "hasta_t": 9.8,
+   "texto": "y nombra a Ollantay señor de su tierra."
+  }
+ ]
+}

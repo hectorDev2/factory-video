@@ -1,0 +1,82 @@
+{
+ "meta": {
+  "w": 1920,
+  "h": 1080,
+  "suelo": 900,
+  "titulo": "Ollantay — 02-negativa"
+ },
+ "escenario": {
+  "id": "ciudad_inca"
+ },
+ "personajes": [
+  {
+   "id": "inca",
+   "ficha": "programador",
+   "x": 1500,
+   "alto": 520,
+   "vestuario": "siglo15/sapa_inca",
+   "rostro": {
+    "edad": "mayor"
+   },
+   "mira": "izquierda"
+  },
+  {
+   "id": "ollantay",
+   "ficha": "robusto",
+   "x": 100,
+   "alto": 500,
+   "vestuario": "siglo15/guerrero_inca"
+  }
+ ],
+ "objetos": [
+  {
+   "id": "d",
+   "tipo": "duho",
+   "x": 1760
+  },
+  {
+   "id": "b",
+   "tipo": "brasero",
+   "x": 1180
+  }
+ ],
+ "acciones": [
+  {
+   "quien": "inca",
+   "tipo": "esperar",
+   "desde_t": 0,
+   "hasta_t": 10
+  },
+  {
+   "quien": "ollantay",
+   "tipo": "esperar",
+   "desde_t": 0,
+   "hasta_t": 0.5
+  },
+  {
+   "quien": "ollantay",
+   "tipo": "caminar",
+   "hasta": 900,
+   "desde_t": 0.5,
+   "hasta_t": 4.5
+  },
+  {
+   "quien": "ollantay",
+   "tipo": "esperar",
+   "desde_t": 4.5,
+   "hasta_t": 10
+  }
+ ],
+ "subtitulos": [
+  {
+   "desde_t": 0.3,
+   "hasta_t": 4.8,
+   "texto": "Ollantay pide al Inca la mano de la princesa."
+  },
+  {
+   "desde_t": 5,
+   "hasta_t": 9.8,
+   "texto": "Pero el Inca se niega: un general no es digno de ella."
+  }
+ ]
+}
