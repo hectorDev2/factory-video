@@ -68,7 +68,7 @@ export function toCanvas(ctx, shapes) {
       ctx.fillStyle = canvasFill(ctx, s.fill ?? "#fff"); ctx.fillText(s.text, s.x, s.y); ctx.restore(); continue;
     }
     const path = new P2(s.d);
-    if (s.clip) { ctx.clip(new P2(s.clip)); ctx.fillStyle = canvasFill(ctx, s.fill ?? "#000"); ctx.fill(path, s.rule ?? "nonzero"); ctx.restore(); continue; }
+    if (s.clip) { ctx.clip(new P2(s.clip)); if (s.fill) { ctx.fillStyle = canvasFill(ctx, s.fill); ctx.fill(path, s.rule ?? "nonzero"); } else { ctx.lineCap = ctx.lineJoin = "round"; ctx.strokeStyle = s.stroke; ctx.lineWidth = s.lw ?? 2; ctx.stroke(path); } ctx.restore(); continue; }
     if (s.stroke && s.lw) { ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.strokeStyle = s.stroke; ctx.lineWidth = s.lw * (s.fill ? 2 : 1); ctx.stroke(path); }
     if (s.fill) { ctx.fillStyle = canvasFill(ctx, s.fill); ctx.fill(path); }
     ctx.restore();
@@ -91,7 +91,7 @@ export function toSVG(shapes, { w = 1080, h = 1920, bg = null, viewBox = null } 
       body.push(`<text x="${f(s.x)}" y="${f(s.y)}" font-size="${f(s.size)}" font-weight="${s.weight ?? 800}" font-family="${s.font ?? "system-ui, sans-serif"}" text-anchor="${s.align === "left" ? "start" : s.align === "right" ? "end" : "middle"}" dominant-baseline="middle"${s.rot ? ` transform="rotate(${f(s.rot / D)} ${f(s.x)} ${f(s.y)})"` : ""}${a} fill="${paint(s.fill ?? "#fff")}"${s.stroke ? ` stroke="${s.stroke}" stroke-width="${f(s.lw ?? s.size * 0.16)}" paint-order="stroke" stroke-linejoin="round"` : ""}>${t}</text>`);
       continue;
     }
-    if (s.clip) { const cid = "c" + gi++; defs.push(`<clipPath id="${cid}"><path d="${s.clip}"/></clipPath>`); body.push(`<path d="${s.d}" fill="${paint(s.fill)}" fill-rule="${s.rule ?? "nonzero"}" clip-path="url(#${cid})"${a}/>`); continue; }
+    if (s.clip) { const cid = "c" + gi++; defs.push(`<clipPath id="${cid}"><path d="${s.clip}"/></clipPath>`); body.push(s.fill ? `<path d="${s.d}" fill="${paint(s.fill)}" fill-rule="${s.rule ?? "nonzero"}" clip-path="url(#${cid})"${a}/>` : `<g clip-path="url(#${cid})"><path d="${s.d}" fill="none" stroke="${s.stroke}" stroke-width="${f(s.lw ?? 2)}" stroke-linecap="round" stroke-linejoin="round"${a}/></g>`); continue; }
     if (s.stroke && s.lw && s.fill) body.push(`<path d="${s.d}" fill="none" stroke="${s.stroke}" stroke-width="${f(s.lw * 2)}" stroke-linejoin="round" stroke-linecap="round"${a}/>`);
     body.push(`<path d="${s.d}" fill="${paint(s.fill)}"${s.stroke && s.lw && !s.fill ? ` stroke="${s.stroke}" stroke-width="${f(s.lw)}" stroke-linejoin="round" stroke-linecap="round"` : ""}${a}/>`);
   }
@@ -327,8 +327,14 @@ export function drawCharacter(ch, sk, opts = {}) {
   out.push(...hairShapes(ch.hair.style, { x: hx, y: hy }, R, ch.hair.color, ink, lw, hv, dH - 0.2, dH + 0.6).map((s) => ({ ...s, d: facing < 0 ? transformD(s.d, { x: 2 * hx, sx: -1 }) : s.d })));
   out.push({ d: ellipse(hx, hy, R * (hv === "perfil" ? 0.92 : 1), R * 0.96), fill: soft(skin, hy - R, hy + R, 0.08), stroke: ink, lw, depth: dH });
   const volHead = out.slice(headStart);
-  if (hv !== "perfil" && !hback) for (const k of [-1, 1]) { const ex = X(k * R * (0.98 - side * 0.3) + side * R * 0.25); if (side < 0.9 || k === 1) out.push({ d: ellipse(ex, hy + R * 0.12, R * 0.16, R * 0.22), fill: skin, stroke: ink, lw, depth: dH - 0.1 }); }
-  if (hv === "perfil") out.push({ d: ellipse(X(-R * 0.12), hy + R * 0.1, R * 0.15, R * 0.21), fill: skin, stroke: ink, lw, depth: dH + 0.05 });
+  // OREJAS: óvalo sencillo que sobresale de la cabeza (de frente y tres cuartos va DETRÁS del contorno: solo asoma lo necesario)
+  // o se apoya en el lado de la cara (perfil), inclinado hacia atrás, con una curva interior. Anclada a hx/hy: se mueve con la cabeza.
+  const ear = (cx, cy, rx, ry, tilt, dep, inner) => {
+    out.push({ d: ellipse(cx, cy, ry, rx, (90 + tilt * dir) * D), fill: skin, stroke: ink, lw: lw * 0.85, depth: dep });
+    if (inner) out.push({ d: `M${f(cx - dir * rx * 0.15)},${f(cy - ry * 0.5)} Q${f(cx + dir * rx * 0.75)},${f(cy + ry * 0.02)} ${f(cx - dir * rx * 0.15)},${f(cy + ry * 0.5)}`, stroke: ink, lw: lw * 0.5, depth: dep + 0.01 });
+  };
+  if (hv !== "perfil" && !hback) for (const k of [-1, 1]) { const ex = X(k * R * (1.0 - side * 0.3) + side * R * 0.25); if (side < 0.9 || k === 1) ear(ex, hy + R * 0.1, R * 0.12, R * 0.21, k * 8, dH - 0.1, false); }
+  if (hv === "perfil") ear(X(-R * 0.2), hy + R * 0.06, R * 0.12, R * 0.22, -12, dH + 0.05, true);
   if (!hback) {
     const E = EXPRESSIONS[expression] ?? EXPRESSIONS.neutral, G = { ...MIRADA, ...(ch.mirada ?? {}) };
     // MIRADA aprobada del estilo: dos óvalos oscuros pequeños y separados, sin anillos. Tamaño y separación en proporción
@@ -395,6 +401,28 @@ export function drawCharacter(ch, sk, opts = {}) {
       }
       for (const far of parts.filter((q) => (q.part === "pierna" || q.part === "zapato") && q.side === farSide))
         for (const near of parts.filter((q) => (q.part === "pierna" || q.part === "zapato") && q.side !== farSide)) shadow(transformD(near.d, { x: -k * 0.8, y: k * 0.2 }), far.d, far.depth + 0.004, 0.14);   // pierna cercana sobre la lejana
+    }
+    if (VOLUMEN) {   // PLIEGUES discretos, anclados a las articulaciones (no parpadean): codo, rodilla, axila y cintura
+      const J = sk.joints, mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), len = (v) => Math.hypot(v.x, v.y) || 1, Hpx = B.height * scale;
+      const fold = (d, clipPart, alpha = 0.34, w = 0.42) => out.push({ d, clip: clipPart.d, stroke: ink, lw: lw * w, alpha, depth: clipPart.depth + 0.006, layer: "sombra" });
+      // arruga en el lado interior de una flexión: dos líneas que salen del pliegue hacia dentro
+      const crease = (a, b, c, clipParts, minFlex, size) => {
+        const u1 = { x: a.x - b.x, y: a.y - b.y }, u2 = { x: c.x - b.x, y: c.y - b.y }, n1 = len(u1), n2 = len(u2), dot = (u1.x * u2.x + u1.y * u2.y) / (n1 * n2), flex = 180 - Math.acos(Math.max(-1, Math.min(1, dot))) / D;
+        if (flex < minFlex) return;
+        const inw = { x: u1.x / n1 + u2.x / n2, y: u1.y / n1 + u2.y / n2 }, ni = len(inw), ix = inw.x / ni, iy = inw.y / ni, px = -iy, py = ix, k2 = Math.min(1, flex / 70);
+        for (const sgn of [-1, 1]) for (const cp of clipParts) fold(`M${f(b.x + ix * size * 0.15 + px * sgn * size * 0.12)},${f(b.y + iy * size * 0.15 + py * sgn * size * 0.12)} Q${f(b.x + ix * size * 0.55 + px * sgn * size * 0.3)},${f(b.y + iy * size * 0.55 + py * sgn * size * 0.3)} ${f(b.x + ix * size * 0.95 + px * sgn * size * 0.42)},${f(b.y + iy * size * 0.95 + py * sgn * size * 0.42)}`, cp, 0.18 + 0.2 * k2);
+      };
+      for (const q of ["L", "R"]) {
+        const sleeves = parts.filter((p) => p.side === q && p.layer === "ropa" && p.part === "manga"), legs = parts.filter((p) => p.side === q && p.layer === "ropa" && p.part === "pernera");
+        if (sleeves.length) crease(T(J.shoulder[q]), T(J.elbow[q]), T(J.wrist[q]), sleeves, 18, Hpx * 0.05);
+        if (legs.length) crease(T(J.hip[q]), T(J.knee[q]), T(J.ankle[q]), legs, 22, Hpx * 0.06);
+      }
+      // axila y cintura sobre el torso vestido (una curva corta en cada una, hacia atrás respecto a la marcha)
+      for (const t of parts.filter((p) => p.layer === "ropa" && p.part === "prenda")) {
+        const w = T(J.waist), sh = T(J.chest), back = -dir * Hpx * 0.045;
+        fold(`M${f(w.x + back - Hpx * 0.05)},${f(w.y)} Q${f(w.x + back)},${f(w.y + Hpx * 0.018)} ${f(w.x + back + Hpx * 0.06)},${f(w.y - Hpx * 0.004)}`, t, 0.3, 0.45);
+        for (const q of ["L", "R"]) { const a = T(J.shoulder[q]); if (q !== farSide) fold(`M${f(a.x + back * 0.2)},${f(a.y + Hpx * 0.055)} Q${f(a.x + back * 0.8)},${f(a.y + Hpx * 0.085)} ${f(a.x + back * 0.5)},${f(a.y + Hpx * 0.125)}`, t, 0.28, 0.4); }
+      }
     }
     const solid = [...parts, ...volHead.filter((q) => q.fill && q.d && q.stroke === ink)];
     if (CONTORNO && solid.length) {
