@@ -155,3 +155,87 @@ test("gesto: línea de acción continua, postura por emoción, mirada al objetiv
   const parts = C.figureParts(ch, ch.pose(A.POSES.sentado({ seatY: -C.propScaleFor(ch, "silla", 1) * 190 })), {});
   assert.ok(parts.some((p) => p.part === "cadera"), "las piernas salen de una cadera");
 });
+
+test("caminar desde el suelo: el pie apoyado no patina ni flota, el del aire no se hunde", async () => {
+  const fs = await import("node:fs"), A = await import("../tools/anatomy.js");
+  for (const file of ["programador", "abuela"]) for (const zancada of [0.6, 1, 1.25]) {
+    const ch = C.makeCharacter(JSON.parse(fs.readFileSync(new URL(`../tools/cartoon/characters/${file}.json`, import.meta.url), "utf8")));
+    const B = A.bodyInView(ch.body, "tres"); let anchor = {};
+    for (let i = 0; i <= 48; i++) {
+      const u = i / 48, p = C.caminar(B, u, { zancada }), sk = A.pose(B, { ...p, view: "tres" }), j = sk.joints;
+      assert.equal(sk.violations.length, 0, `${file} ${zancada}: articulación fuera de límite`);
+      for (const s of ["L", "R"]) { const low = Math.max(j.heel[s].y, j.toe[s].y);
+        if (p.apoyo[s]) { assert.ok(Math.abs(low) < B.height * 0.01, `${file} ${zancada}: el pie ${s} apoyado flota (${low.toFixed(1)})`);
+          const pk = p.pivote[s], ax = u * p.avance + j[pk][s].x; if (anchor[s]?.k !== pk) anchor[s] = { k: pk, x: ax }; else assert.ok(Math.abs(ax - anchor[s].x) < B.height * 0.02, `${file} ${zancada}: el pie ${s} patina (${pk})`); }
+        else { anchor[s] = null; assert.ok(low < B.height * 0.005, `${file} ${zancada}: el pie ${s} se hunde`); } }
+    }
+  }
+});
+
+test("locomoción, ropa y profundidad: poses clave, rotación, falda/abrigo que cubren, capas coherentes y giro de cabeza", async () => {
+  const fs = await import("node:fs"), A = await import("../tools/anatomy.js");
+  for (const file of ["programador", "abuela", "nino", "robusto"]) {
+    const ch = C.makeCharacter(JSON.parse(fs.readFileSync(new URL(`../tools/cartoon/characters/${file}.json`, import.meta.url), "utf8")));
+    const B = A.bodyInView(ch.body, "tres"), k = C.clavesCaminar(B);
+    assert.ok(k.contacto < k.abajo && k.abajo < k.paso && k.paso < k.arriba && k.arriba < 0.5, `${file}: poses clave ${JSON.stringify(k)}`);
+    const yLow = A.pose(B, { ...C.caminar(B, k.abajo), view: "tres" }).joints.pelvis.y, yUp = A.pose(B, { ...C.caminar(B, k.arriba), view: "tres" }).joints.pelvis.y;
+    assert.ok(yLow > yUp, `${file}: «abajo» más bajo que «arriba»`);
+    for (let i = 0; i < 24; i++) {
+      const u = i / 24, p = C.caminar(B, u), sk = A.pose(B, { ...p, view: "tres" });
+      assert.ok(Math.sign(p.pelvisYaw) === -Math.sign(p.chestYaw) || Math.abs(p.pelvisYaw) < 0.5, "los hombros giran al contrario que la pelvis");
+      assert.deepEqual(C.ropaIssues(ch, sk, { ropa: { vx: 300, t: u } }), [], `${file} u=${u.toFixed(2)}`);
+      const parts = C.drawCharacter(ch, sk, { x: 0, y: 0, scale: 1, view: "tres", ropa: { vx: 300, t: u } });
+      const z = (part, side) => parts.find((q) => q.part === part && (side == null || q.side === side))?.depth;
+      assert.ok(z("brazo", "L") < z("prenda") && z("prenda") < z("brazo", "R") && z("pierna", "L") < z("pierna", "R"), `${file}: capas`);
+      for (const g of ["falda", "faldon"]) if (z(g) != null) assert.ok(z(g) > z("pierna", "R"), `${file}: la ${g} va sobre la pierna`);
+    }
+  }
+  // giro de cabeza independiente: cuerpo de tres cuartos, cara de frente → dos ojos simétricos respecto a la cabeza
+  const ch = C.makeCharacter(JSON.parse(fs.readFileSync(new URL("../tools/cartoon/characters/programador.json", import.meta.url), "utf8")));
+  const sk = ch.pose(A.POSES.de_pie());
+  const eyes = (o) => C.drawCharacter(ch, sk, { x: 0, y: 0, scale: 1, view: "tres", ...o }).filter((s) => s.fill === ch.eyes).map((s) => { const b = C.shapesBBox([s]); return (b[0] + b[2]) / 2; });
+  const [a, b] = eyes({ headView: "frente" }), [c, d] = eyes({});
+  assert.ok(Math.abs((b - a) - (d - c)) > 1, "headView cambia la cara sin cambiar el cuerpo");
+});
+
+test("caminar con zancada cero mantiene una pose finita", async () => {
+  const fs = await import("node:fs"), A = await import("../tools/anatomy.js");
+  const ch = C.makeCharacter(JSON.parse(fs.readFileSync(new URL("../tools/cartoon/characters/programador.json", import.meta.url), "utf8")));
+  const B = A.bodyInView(ch.body, "tres");
+  for (const u of [0, 0.25, 0.5, 0.75]) {
+    const p = C.caminar(B, u, { zancada: 0 });
+    assert.ok(Number.isFinite(p.L.shoulder) && Number.isFinite(p.R.shoulder));
+    assert.ok(Number.isFinite(p.pelvisYaw));
+  }
+});
+
+test("perfil de caminata: fase, desplazamiento y movimiento secundario coherentes", () => {
+  const B = A.bodyInView(ana.body, "tres");
+  const opts = { cadencia: 1.2, zancada: 0.8, energia: 0.6 };
+  const a = C.caminarEnTiempo(B, 0.2, opts), b = C.caminarEnTiempo(B, 0.2 + 1 / opts.cadencia, opts);
+  assert.ok(Math.abs(b.distancia - a.distancia - a.pose.avance) < 1e-8);
+  assert.ok(Math.abs(a.pose.L.shoulder - b.pose.L.shoulder) < 1e-8);
+  assert.ok(Number.isFinite(a.ropa.vx));
+  assert.equal(C.caminarEnTiempo(B, 5, { zancada: 0 }).distancia, 0);
+  assert.throws(() => C.caminarEnTiempo(B, 1, { cadencia: -1 }), RangeError);
+});
+
+test("taza: asa abierta e índice, pulgar y dedos agrupados reutilizables", () => {
+  const args = { o: { x: 100, y: 100 }, u: 35 };
+  const abierto = C.HOLDS.taza({ ...args, agarre: 0 });
+  const cerrado = C.HOLDS.taza({ ...args, agarre: 1 });
+  const role = (h, name) => h.parts.find(p => p.role === name);
+  for (const name of ['asa', 'mano', 'pulgar', 'pliegue1', 'pliegue2']) assert.ok(role(cerrado, name), name);
+  assert.notEqual(role(abierto, 'pulgar').d, role(cerrado, 'pulgar').d);
+  assert.equal(role(abierto, 'asa').d, role(cerrado, 'asa').d);
+  assert.ok(role(cerrado, 'asa').rel < role(cerrado, 'mano').rel, 'mano dibujada delante del asa');
+  assert.ok(role(cerrado, 'mano').d.includes(' Z'), 'la mano se resuelve como silueta cerrada');
+});
+
+test("taza pinza: índice y pulgar separados antes del contacto, asa detrás de ambos", () => {
+  const h = C.HOLDS.taza({ o: { x: 0, y: 0 }, u: 40, pinza: 0.4 });
+  const role = (name) => h.parts.find((p) => p.role === name);
+  for (const name of ["pinza_indice", "pinza_pulgar", "asa", "mano_detras"]) assert.ok(role(name), name);
+  assert.ok(role("asa").rel < role("pinza_indice").rel && role("asa").rel < role("pinza_pulgar").rel);
+  assert.ok(role("pinza_indice").d !== role("pinza_pulgar").d);
+});

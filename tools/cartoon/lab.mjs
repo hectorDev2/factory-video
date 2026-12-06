@@ -179,8 +179,8 @@ export async function runLab(spec, outDir) {
   { const shapes = [], sc4 = 1.15, cw = 260, rowH = ch.body.height * sc4 + 120;
     const rows = [
       ["emoción (de pie)", Object.keys(C.POSTURAS.emocion).filter((e) => e !== "risa").map((e) => [e, () => ch.pose(C.postura(A.POSES.de_pie(), { emocion: e })), C.EXPRESSIONS[e] ? e : "neutral"])],
-      ["acción + emoción", [["camina feliz", () => ch.pose(C.postura(A.POSES.caminar({ phase: 0.25 }), { emocion: "feliz", actividad: "caminar" })), "feliz"],
-        ["camina triste", () => ch.pose(C.postura(A.POSES.caminar({ phase: 0.25 }), { emocion: "triste", actividad: "caminar" })), "triste"],
+      ["acción + emoción", [["camina feliz", () => { const Bw = A.bodyInView(ch.body, "tres"); return A.pose(Bw, { ...C.postura(C.caminar(Bw, 0.25), { emocion: "feliz" }), view: "tres" }); }, "feliz"],
+        ["camina triste", () => { const Bw = A.bodyInView(ch.body, "tres"); return A.pose(Bw, { ...C.postura(C.caminar(Bw, 0.25, { zancada: 0.7 }), { emocion: "triste" }), view: "tres" }); }, "triste"],
         ["sentado leyendo", () => ch.pose(C.postura(A.POSES.sentado({ seatY: -C.propScaleFor(ch, "silla", 1) * 190 }), { actividad: "leer" })), "pensativo"],
         ["sentado cansado", () => ch.pose(C.postura(A.POSES.sentado({ seatY: -C.propScaleFor(ch, "silla", 1) * 190 }), { emocion: "cansado" })), "cansado"],
         ["de pie, miedo", () => ch.pose(C.postura(A.POSES.de_pie(), { emocion: "miedo" })), "miedo"],
@@ -204,12 +204,69 @@ export async function runLab(spec, outDir) {
     });
     write("gesto.svg", shapes, 110 + 10 * cw, y0 + 20); }
 
+  // 7c · LOCOMOCIÓN, ROPA Y PROFUNDIDAD: el reparto de regresión (y este personaje) caminando con su ropa; poses clave
+  //      (contacto, abajo, paso, arriba); diagnóstico de esqueleto, silueta, capas de ropa y orden de profundidad.
+  { const F = await import(path.join(HERE, "figure.js"));
+    const CAST = [spec, ...["programador", "abuela", "nino", "robusto"].filter((n) => n !== spec.id).map((n) => { try { return JSON.parse(fs.readFileSync(path.join(HERE, "characters", `${n}.json`), "utf8")); } catch { return null; } }).filter(Boolean)];
+    const shapes = [], frames = 8, fw = 200, rowH = 360, dshapes = [], speed = 95;
+    CAST.forEach((sp, r) => {
+      const c = C.makeCharacter(sp), Bw = A.bodyInView(c.body, "tres"), keys = C.clavesCaminar(Bw), cy = 300 + r * rowH, sc5 = 250 / c.body.height;
+      // poses clave en orden
+      if (!(keys.contacto < keys.abajo && keys.abajo < keys.paso && keys.paso < keys.arriba && keys.arriba < 0.5)) fail("caminar_claves", `${sp.id}: poses clave fuera de orden ${JSON.stringify(keys)}`); else pass("caminar_claves");
+      const us = [0, keys.abajo, keys.paso, keys.arriba, 0.5, 0.5 + keys.abajo, 0.5 + keys.paso, 0.5 + keys.arriba], names = ["contacto", "abajo", "paso", "arriba"];
+      us.forEach((u, k) => {
+        const p = C.caminar(Bw, u), sk = A.pose(Bw, { ...C.postura(p, { t: u }), view: "tres" }), cx = 110 + k * fw;
+        const ropa = { vx: speed / sc5, t: u * (p.avance / speed) * sc5 };
+        shapes.push(...C.drawCharacter(c, sk, { x: cx, y: cy, scale: sc5, view: "tres", expression: "neutral", ropa }));
+        if (r === 0 || true) shapes.push(label(names[k % 4], cx, cy + 30));
+        const iss = C.ropaIssues(c, sk, { ropa });
+        if (iss.length) fail("ropa", `${sp.id} ${names[k % 4]}: ${iss.join("; ")}`); else pass("ropa");
+      });
+      shapes.push(label(sp.id, 20, cy - 270));
+      // diagnóstico del fotograma «paso»: normal · esqueleto · silueta · ropa · profundidad
+      const u = keys.paso, sk = A.pose(Bw, { ...C.caminar(Bw, u), view: "tres" }), body = C.drawCharacter(c, sk, { x: 0, y: 0, scale: sc5, view: "tres" });
+      const panels = ["normal", "esqueleto", "silueta", "ropa", "profundidad"], dy = 300 + r * rowH;
+      const depths = [...new Set(body.filter((q) => q.d).map((q) => q.depth))].sort((a, b) => a - b);
+      const ramp = (k) => { const t = k / Math.max(1, depths.length - 1); return `hsl(${Math.round(235 - 235 * t)},75%,55%)`; };
+      panels.forEach((pn, k) => {
+        const ox = 110 + k * 230, mv = (q) => ({ ...q, d: q.d ? C.transformD(q.d, { x: ox, y: dy }) : q.d });
+        let src = body.filter((q) => q.d);
+        if (pn === "esqueleto") src = src.map((q) => ({ ...q, fill: "#ece6da", stroke: "#c9c1b2" }));
+        if (pn === "silueta") src = src.map((q) => ({ d: q.d, fill: "#111", depth: 1 }));
+        if (pn === "ropa") src = src.map((q) => ({ ...q, fill: q.layer === "ropa" ? { falda: "#e76f51", faldon: "#e76f51", prenda: "#2a9d8f", manga: "#8ab17d", pernera: "#264653", zapato: "#6d597a", cadera: "#264653" }[q.part] ?? "#e9c46a" : "#f1ece3", stroke: q.layer === "ropa" ? "#222" : "#bbb" }));
+        if (pn === "profundidad") src = src.map((q) => ({ ...q, fill: ramp(depths.indexOf(q.depth)), stroke: "#111" }));
+        dshapes.push(...src.map(mv));
+        if (pn === "esqueleto") { const j = sk.joints, W = (q) => ({ x: ox + q.x * sc5, y: dy + q.y * sc5 }), ln = (a, b, col) => dshapes.push({ d: `M${W(a).x},${W(a).y} L${W(b).x},${W(b).y}`, stroke: col, lw: 3, depth: 900 });
+          for (const s of ["L", "R"]) { const col = s === "R" ? "#0a84ff" : "#ff6b6b"; ln(j.shoulder[s], j.elbow[s], col); ln(j.elbow[s], j.wrist[s], col); ln(j.hip[s], j.knee[s], col); ln(j.knee[s], j.ankle[s], col); ln(j.heel[s], j.toe[s], col); ln(j.pelvis, j.hip[s], "#888"); ln(j.chest, j.shoulder[s], "#888"); for (const k2 of ["heel", "toe"]) dshapes.push({ d: C.ellipse(W(j[k2][s]).x, W(j[k2][s]).y, 4, 4), fill: "#ffcc00", stroke: "#111", lw: 1, depth: 901 }); }
+          ln(j.pelvis, j.waist, "#888"); ln(j.waist, j.chest, "#888"); ln(j.chest, j.neck, "#888"); }
+        dshapes.push(label(r === 0 ? pn : "", ox, 40), label(k === 0 ? sp.id : "", ox, dy + 30));
+      });
+      // profundidad: lo lejano detrás del torso, lo cercano delante, la ropa sobre lo que cubre
+      const dOf = (part, side) => body.find((q) => q.part === part && (side == null || q.side === side))?.depth;
+      const torsoZ = dOf("prenda"), farArm = dOf("brazo", "L"), nearArm = dOf("brazo", "R"), nearLeg = dOf("pierna", "R"), farLeg = dOf("pierna", "L");
+      if (!(farArm < torsoZ && nearArm > torsoZ && farLeg < nearLeg)) fail("profundidad", `${sp.id}: orden de capas incoherente`); else pass("profundidad");
+      const sk2 = body.find((q) => q.part === "falda" || q.part === "faldon"); if (sk2 && !(sk2.depth > nearLeg)) fail("profundidad", `${sp.id}: la ${sk2.part} queda detrás de la pierna`);
+    });
+    write("caminata.svg", shapes, 110 + frames * fw, 300 + CAST.length * rowH - 40);
+    write("diagnostico.svg", dshapes, 110 + 5 * 230, 300 + CAST.length * rowH - 40);
+    // fotogramas a 30 fps para el video de previsualización (1,5 ciclos por personaje, todos a la vez)
+    const vdir = path.join(outDir, "caminata"); fs.mkdirSync(vdir, { recursive: true });
+    for (let i = 0; i < 60; i++) {
+      const t = i / 30, fsh = [];
+      CAST.forEach((sp, r) => { const c = C.makeCharacter(sp), Bw = A.bodyInView(c.body, "tres"), sc5 = 200 / c.body.height, yb = 260 + r * 290;
+        const perfiles = { programador: { zancada: 1, cadencia: 0.85, energia: 0.8 }, abuela: { zancada: 0.65, cadencia: 0.7, energia: 0.55, lean: 10 }, nino: { zancada: 0.85, cadencia: 1.2, energia: 1.15 }, robusto: { zancada: 0.8, cadencia: 0.8, energia: 0.7 } };
+        const paso = C.caminarEnTiempo(Bw, t, perfiles[sp.id] ?? {}), dist = paso.distancia * sc5;
+        fsh.push({ d: `M0,${yb} L1080,${yb}`, stroke: "#1c1730", lw: 3, depth: -9 }, ...Array.from({ length: 36 }, (_, k) => ({ d: `M${k * 30},${yb} L${k * 30},${yb + 10}`, stroke: "#aaa", lw: 2, depth: -9 })));
+        fsh.push(...C.drawCharacter(c, A.pose(Bw, { ...C.postura(paso.pose, { t }), view: "tres" }), { x: 120 + dist, y: yb, scale: sc5, view: "tres", expression: "neutral", ropa: paso.ropa, lookAt: { x: 1080, y: yb - 130 } })); });
+      fs.writeFileSync(path.join(vdir, `f${String(i).padStart(2, "0")}.svg`), C.toSVG(fsh, { w: 1080, h: 260 + CAST.length * 290 - 250, bg: "#f6f3ec" }));
+    } }
+
   // 8 · Pruebas de estrés de animación: cada fotograma se valida; la hoja se monta con el recuadro REAL de lo dibujado
   //     (filas a la medida: el pelo de una fila no invade la de arriba) y se comprueba que cada celda quede en la suya.
   { const F = await import(path.join(HERE, "figure.js"));
     const seatH = C.propScaleFor(ch, "silla", 1) * 190, Bt = A.bodyInView(ch.body, "tres");
     const strips = [
-      ["caminar", (u) => ch.pose(A.POSES.caminar({ phase: u }))],
+      ["caminar", (u) => A.pose(Bt, { ...C.caminar(Bt, u), view: "tres" })],
       ["teclear", (u) => { const s = ch.pose(A.POSES.sentado({ seatY: -seatH })); return C.reachObject(ch, s, "R", "teclado", { x: 95 + 12 * Math.sin(u * 12), y: -C.propScaleFor(ch, "escritorio", 1) * 300 * 0.55 - 20 }, { x: 0, y: 0, scale: 1, facing: 1 }).sk; }],
       ["saludar", (u) => ch.pose({ ...A.POSES.de_pie(), R: { shoulder: 140 + 20 * Math.sin(u * 2 * Math.PI * 2), elbow: 25 + 25 * Math.sin(u * 2 * Math.PI * 2), wrist: 0, hip: 0, knee: 2, ankle: 0 } })],
       // sentarse: construido desde el asiento y el suelo (de pie · anticipación · descenso · contacto · reposo)
@@ -228,7 +285,7 @@ export async function runLab(spec, outDir) {
       const cy = y + 34 - top; let bad = 0;
       cells[r].forEach((c, k) => {
         const cx = 100 + k * fw;
-        for (const s of c.shapes) out.push(s.text != null ? { ...s, x: s.x + cx, y: s.y + cy } : { ...s, d: s.d.replace(/(-?\d*\.?\d+(?:e-?\d+)?),(-?\d*\.?\d+(?:e-?\d+)?)/g, (m, a, b) => `${(+a + cx).toFixed(1)},${(+b + cy).toFixed(1)}`) });
+        for (const s of c.shapes) out.push(s.text != null ? { ...s, x: s.x + cx, y: s.y + cy } : { ...s, d: C.transformD(s.d, { x: cx, y: cy }) });
         if (c.bb[0] + cx < cx - fw / 2 - 20 || c.bb[2] + cx > cx + fw / 2 + 40) fail("hoja_sin_solapes", `${name} fotograma ${k}: se sale de su celda (${Math.round(c.bb[0])}..${Math.round(c.bb[2])} px)`);
         if (c.iss.length) { bad++; out.push(label("✗", cx, cy + 30, true)); fail("estres_sin_cruces", `${name} fotograma ${k}: ${c.iss.join("; ")}`); }
       });
@@ -253,6 +310,23 @@ export async function runLab(spec, outDir) {
       if (!onSeat) fail("accion_sentarse", `la pelvis no termina sobre el asiento`);
       if (!ant) fail("accion_sentarse", `falta la anticipación (cadera atrás y pecho adelante)`);
       pass("accion_sentarse"); }
+    // caminar, medido: el pie apoyado no patina ni flota, el del aire no se hunde, sin saltos ni articulaciones forzadas
+    { let anchor = {}, slide = 0, ground = 0, sink = 0, jump = 0, viol = 0, prev = null, ys = [];
+      for (let i = 0; i <= 60; i++) {
+        const u = i / 60, p = C.caminar(Bt, u), sk = A.pose(Bt, { ...p, view: "tres" }), j = sk.joints, wx = u * p.avance;
+        viol += sk.violations.length; ys.push(j.pelvis.y);
+        for (const s of ["L", "R"]) { const low = Math.max(j.heel[s].y, j.toe[s].y);
+          if (p.apoyo[s]) { ground = Math.max(ground, Math.abs(low)); const pk = p.pivote[s], ax = wx + j[pk][s].x; if (anchor[s]?.k !== pk) anchor[s] = { k: pk, x: ax }; else slide = Math.max(slide, Math.abs(ax - anchor[s].x)); }
+          else { anchor[s] = null; sink = Math.max(sink, low); } }
+        if (prev) jump = Math.max(jump, Math.hypot(j.head.x - prev.head.x, j.head.y - prev.head.y)); prev = j; }
+      const H = Bt.height, bob = Math.max(...ys) - Math.min(...ys);
+      report.caminar = { patina: +slide.toFixed(1), fueraDelSuelo: +ground.toFixed(1), hundido: +sink.toFixed(1), saltoMax: +jump.toFixed(1), subeBajaCadera: +bob.toFixed(1) };
+      if (slide > H * 0.02) fail("accion_caminar", `el pie apoyado patina ${slide.toFixed(1)} px`);
+      if (ground > H * 0.01) fail("accion_caminar", `el pie apoyado flota ${ground.toFixed(1)} px`);
+      if (sink > H * 0.005) fail("accion_caminar", `el pie en el aire se hunde ${sink.toFixed(1)} px`);
+      if (viol) fail("accion_caminar", `${viol} articulaciones fuera de límite`);
+      if (bob < H * 0.008 || bob > H * 0.05) fail("accion_caminar", `la cadera sube y baja ${bob.toFixed(1)} px (natural: 1–5 % del alto)`);
+      pass("accion_caminar"); }
     write("estres.svg", out, frames * fw + 60, y + 20); }
 
   report.aprobado = Object.values(report.criterios).every(Boolean);

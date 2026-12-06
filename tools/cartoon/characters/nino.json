@@ -1,0 +1,10 @@
+{
+  "id": "nino",
+  "headPx": 118,
+  "skin": "#e8b48a",
+  "eyes": "#2a1d1a",
+  "hair": { "style": "rizado", "color": "#4a2c1d" },
+  "outfit": { "top": { "type": "camiseta", "color": "#ffb703" }, "bottom": { "type": "shorts", "color": "#2f6690" }, "shoes": "#e63946" },
+  "proportions": { "torso": 0.82, "thigh": 0.56, "shin": 0.5, "upper": 0.5, "fore": 0.45, "rChest": 0.44, "rWaist": 0.42, "rHip": 0.44 },
+  "nota": "Niño: cabeza grande respecto al cuerpo, piernas cortas, shorts y zapatillas de color (pies claros)."
+}

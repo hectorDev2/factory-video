@@ -94,23 +94,45 @@ export const HOLDS = {
   },
   /** Taza sujeta por el asa (el asa mira a la mano): primero los dedos que pasan por detrás del asa, luego la taza, luego el
    *  dorso y el pulgar encima del asa. o = centro del asa. */
-  taza({ o, u, fc = 1, side = "R", near = "R", fdir = null, color = "#ff7a59", coffee = "#5a3a2a" }) {
+  taza({ o, u, fc = 1, side = "R", near = "R", fdir = null, color = "#ff7a59", coffee = "#5a3a2a", agarre = 1, pinza = null }) {
     const L = frame(o, u, fc), wrist = L(-0.78, 0.02), from = L(-1.9, -0.55), [wt, wb] = wristEdge(wrist, from, u, fdir);
     const ell = (cx, cy, rx, ry) => { const c = L(cx, cy); return `M${f(c.x - rx * u)},${f(c.y)} A${f(rx * u)},${f(ry * u)} 0 1 1 ${f(c.x + rx * u)},${f(c.y)} A${f(rx * u)},${f(ry * u)} 0 1 1 ${f(c.x - rx * u)},${f(c.y)} Z`; };
     const b0 = L(0.32, 0.62), b1 = L(0.32, -0.5), b2 = L(1.38, -0.5), b3 = L(1.38, 0.62), bc = L(0.85, -0.78);
     const body = `M${f(b0.x)},${f(b0.y)} L${f(b1.x)},${f(b1.y)} Q${f(bc.x)},${f(bc.y)} ${f(b2.x)},${f(b2.y)} L${f(b3.x)},${f(b3.y)} Z`;
+    const clampGrip = Math.max(0, Math.min(1, agarre));
+    if (pinza != null) {
+      const close = Math.max(0, Math.min(1, pinza));
+      const parts = [
+        { d: body, part: "objeto", fill: color, rel: 0 },
+        { d: ell(0.85, 0.62, 0.53, 0.53 * PERSPECTIVA.elev), part: "objeto", fill: color, rel: 0.01 },
+        { d: ell(0.85, 0.62, 0.42, 0.42 * PERSPECTIVA.elev * 0.9), part: "objeto", fill: coffee, rel: 0.02 },
+        { d: tube([L(0.34, 0.47), L(-0.16, 0.5), L(-0.64, 0.38), L(-0.7, 0.05), L(-0.64, -0.3), L(-0.16, -0.44), L(0.34, -0.36)], u * 0.14, u * 0.14), part: "objeto", role: "asa", fill: color, rel: 0.03 },
+        // Palma y dedos restantes quedan detrás de la taza para que no compitan con el gesto de pinza.
+        { d: smooth([wt, L(-0.86, 0.34), L(-0.62, 0.47), L(-0.42, 0.43), L(-0.34, 0.2), L(-0.38, -0.18), L(-0.55, -0.38), L(-0.82, -0.29), wb]), part: "palma", role: "mano_detras", rel: -0.04 },
+        // Índice rodea el canto exterior del asa; su yema apunta hacia el pulgar.
+        { d: tube([L(-0.72, 0.18), L(-0.48, 0.16), L(-0.3, 0.12), L(-0.2, 0.04), L(-0.29, -0.05), L(-0.43, -0.03)], u * 0.15, u * 0.13), part: "dedo", role: "pinza_indice", rel: 0.14 },
+        // Pulgar llega desde el lado opuesto. Un hueco pequeño persiste hasta el último instante de cierre.
+        { d: tube([L(-0.66, 0.43), L(-0.48, 0.49), L(-0.3, 0.39), L(-0.19, 0.3 - 0.2 * close)], u * 0.18, u * 0.15), part: "dedo", role: "pinza_pulgar", rel: side === near ? 0.17 : -0.07 },
+      ];
+      const thumb = parts.pop(); parts.push(thumb);
+      return { wrist, from, contact: L(-0.2, 0.1), parts };
+    }
     const parts = [
-      // dedos que pasan por el asa (se ven en el hueco y desaparecen tras el cuerpo de la taza)
-      { d: tube([L(-0.3, 0.26), L(0.05, 0.25), L(0.4, 0.12)], u * 0.22), part: "dedo", rel: -0.06 },
-      { d: tube([L(-0.3, 0.04), L(0.03, 0.02), L(0.4, -0.08)], u * 0.22), part: "dedo", rel: -0.06 },
-      { d: tube([L(-0.3, -0.2), L(-0.12, -0.36), L(0.06, -0.34)], u * 0.2), part: "dedo", rel: -0.05, shade: -0.06 },
       { d: body, part: "objeto", fill: color, rel: 0 },
       { d: ell(0.85, 0.62, 0.53, 0.53 * PERSPECTIVA.elev), part: "objeto", fill: color, rel: 0.01 },
       { d: ell(0.85, 0.62, 0.42, 0.42 * PERSPECTIVA.elev * 0.9), part: "objeto", fill: coffee, rel: 0.02 },
-      { d: tube([L(0.34, 0.4), L(0.0, 0.44), L(-0.2, 0.12), L(-0.02, -0.24), L(0.34, -0.28)], u * 0.16, u * 0.16), part: "objeto", fill: color, rel: 0.03 },
-      { d: smooth([wt, L(-0.38, 0.44), L(-0.16, 0.36), L(-0.12, -0.1), L(-0.3, -0.4), wb]), part: "palma", rel: 0.1 },
-      { d: tube([L(-0.42, 0.36), L(-0.12, 0.56), L(0.16, 0.5)], u * 0.24), part: "dedo", rel: side === near ? 0.16 : -0.07 },
+      // Asa completa detrás de la mano: las dos uniones permanecen visibles y el centro queda oculto al cerrar.
+      { d: tube([L(0.34, 0.47), L(-0.16, 0.5), L(-0.64, 0.38), L(-0.7, 0.05), L(-0.64, -0.3), L(-0.16, -0.44), L(0.34, -0.36)], u * 0.14, u * 0.14), part: "objeto", role: "asa", fill: color, rel: 0.03 },
+      // Silueta continua muñeca→nudillos→dedos: el contorno exterior no se fragmenta en tubos separados.
+      { d: smooth([wt, L(-0.62, 0.46), L(-0.46, 0.62), L(-0.26, 0.67), L(-0.08, 0.62), L(0.03, 0.5), L(-0.02, 0.42), L(-0.2, 0.43), L(-0.3, 0.34), L(-0.26, 0.23), L(-0.08, 0.2), L(0.02, 0.1), L(-0.03, 0.01), L(-0.22, 0.03), L(-0.32, -0.06), L(-0.28, -0.17), L(-0.1, -0.2), L(-0.03, -0.29), L(-0.1, -0.4), L(-0.32, -0.43), L(-0.5, -0.35), wb]), part: "palma", role: "mano", rel: 0.1 },
+      // Pulgar apoyado arriba del asa. Su trayectoria cierra progresivamente, sin mover la muñeca.
+      { d: tube([L(-0.62, 0.43), L(-0.48, 0.72), L(-0.22 + 0.1 * clampGrip, 0.69 - 0.16 * clampGrip), L(-0.08, 0.54)], u * 0.19, u * 0.16), part: "dedo", role: "pulgar", rel: side === near ? 0.16 : -0.07 },
+      // Tres pliegues cortos nacen en las yemas y terminan antes del dorso.
+      { d: `M${f(L(-0.22,0.37).x)},${f(L(-0.22,0.37).y)} Q${f(L(-0.12,0.32).x)},${f(L(-0.12,0.32).y)} ${f(L(-0.08,0.25).x)},${f(L(-0.08,0.25).y)}`, part: "dedo", role: "pliegue1", rel: 0.18, thin: true },
+      { d: `M${f(L(-0.25,0.1).x)},${f(L(-0.25,0.1).y)} Q${f(L(-0.14,0.06).x)},${f(L(-0.14,0.06).y)} ${f(L(-0.1,-0.01).x)},${f(L(-0.1,-0.01).y)}`, part: "dedo", role: "pliegue2", rel: 0.18, thin: true },
     ];
+    const thumb = parts.splice(parts.findIndex((p) => p.role === "pulgar"), 1)[0];
+    parts.push(thumb); // contrato de HOLDS: el pulgar es la última pieza y conserva su orden near/far.
     return { wrist, from, contact: L(-0.15, 0.1), parts };
   },
   /** Teclear: mano sobre las teclas, dorso desde la muñeca, cuatro dedos que bajan a la fila de teclas; el índice sube,

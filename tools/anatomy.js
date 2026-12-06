@@ -68,7 +68,7 @@ export const BUILDS = {
 //   knee      flexión de la rodilla: 0 recta … 150 (solo hacia atrás, NUNCA al revés)
 //   ankle     tobillo: + punta hacia abajo, − punta hacia arriba
 export const LIMITS = {
-  lean: [-35, 100], neck: [-45, 55], curve: [-25, 35], shrug: [-0.5, 1],
+  lean: [-35, 100], neck: [-45, 55], curve: [-25, 35], shrug: [-0.5, 1], pelvisYaw: [-35, 35], chestYaw: [-35, 35],
   shoulder: [-65, 185], elbow: [0, 150], wrist: [-70, 75],
   hip: [-35, 135], knee: [0, 155], ankle: [-30, 50],
 };
@@ -85,12 +85,12 @@ export function makeBody({ build = "adulto", headPx = 44, spread = 0.35, ...over
 }
 
 /** Pose neutra completa (todos los ángulos a 0 salvo lo natural). */
-export const NEUTRAL = () => ({ lean: 0, neck: 0, curve: 0, shrug: 0, pelvis: [0, null], L: { shoulder: 4, elbow: 8, wrist: 0, hip: 0, knee: 2, ankle: 0 }, R: { shoulder: -4, elbow: 8, wrist: 0, hip: 0, knee: 2, ankle: 0 }, contacts: [{ point: "toe", side: "L", to: "suelo" }, { point: "toe", side: "R", to: "suelo" }] });
+export const NEUTRAL = () => ({ lean: 0, neck: 0, curve: 0, shrug: 0, pelvisYaw: 0, chestYaw: 0, pelvis: [0, null], L: { shoulder: 4, elbow: 8, wrist: 0, hip: 0, knee: 2, ankle: 0 }, R: { shoulder: -4, elbow: 8, wrist: 0, hip: 0, knee: 2, ankle: 0 }, contacts: [{ point: "toe", side: "L", to: "suelo" }, { point: "toe", side: "R", to: "suelo" }] });
 
 /** Aplica los límites. → { pose (corregida), violations: [{ joint, side, value, limit }] } */
 export function clampPose(p) {
   const out = structuredClone(p), violations = [];
-  for (const k of ["lean", "neck", "curve", "shrug"]) if (out[k] != null) { const [a, b] = LIMITS[k], v = clamp(out[k], a, b); if (v !== out[k]) violations.push({ joint: k, value: out[k], limit: [a, b] }); out[k] = v; }
+  for (const k of ["lean", "neck", "curve", "shrug", "pelvisYaw", "chestYaw"]) if (out[k] != null) { const [a, b] = LIMITS[k], v = clamp(out[k], a, b); if (v !== out[k]) violations.push({ joint: k, value: out[k], limit: [a, b] }); out[k] = v; }
   for (const s of ["L", "R"]) for (const k of SIDE_KEYS) {
     if (out[s]?.[k] == null) continue; const [a, b] = LIMITS[k], v = clamp(out[s][k], a, b);
     if (v !== out[s][k]) violations.push({ joint: k, side: s, value: out[s][k], limit: [a, b] }); out[s][k] = v;
@@ -122,15 +122,19 @@ export function pose(body, p = {}) {
   // Separación lateral (L lejano, R cercano a cámara): de frente, los hombros quedan en el borde del pecho y las caderas
   // en el de la pelvis; de perfil casi se superponen. w = medio ancho real de esa parte.
   const sx = (s, w) => (s === "L" ? -1 : 1) * B.spread * w;
+  // ROTACIÓN (2.5D): la pelvis y el pecho giran sobre el eje vertical (yaw, + = el lado R va hacia delante). Vista de lado o
+  // de tres cuartos: el lado que gira hacia delante avanza en pantalla; de frente, la línea se estrecha (coseno).
+  const yawX = (s, yaw, w) => (s === "L" ? -1 : 1) * Math.sin((yaw ?? 0) * D) * w * (1 - B.spread * 0.8);
+  const yawK = (yaw) => 1 - (1 - Math.cos((yaw ?? 0) * D)) * B.spread;
   const across = up + Math.PI / 2;                                     // eje perpendicular a la columna (hacia +x de pie)
   const j = { pelvis, waist, chest, neck, head, shoulder: {}, elbow: {}, wrist: {}, hand: {}, hip: {}, knee: {}, ankle: {}, heel: {}, toe: {} };
   const ad = {};
   for (const s of ["L", "R"]) {
     const o = c[s];
-    j.shoulder[s] = add(add(chest, polar(-B.neck * 0.15 + (c.shrug ?? 0) * B.neck * 0.5, wA + chestBend)), polar(sx(s, Math.max(B.shoulderW * 0.5, B.rChest * (0.72 + 0.5 * B.spread) - B.rUpper[0] * (0.55 - 0.75 * B.spread))), across));
+    j.shoulder[s] = add(add(add(chest, polar(-B.neck * 0.15 + (c.shrug ?? 0) * B.neck * 0.5, wA + chestBend)), polar(sx(s, Math.max(B.shoulderW * 0.5, B.rChest * (0.72 + 0.5 * B.spread) - B.rUpper[0] * (0.55 - 0.75 * B.spread))) * yawK(c.chestYaw), across)), P(yawX(s, c.chestYaw, B.shoulderW * 0.5), 0));
     const aU = down - o.shoulder * D, aF = aU - o.elbow * D, aH = aF - o.wrist * D;
     j.elbow[s] = add(j.shoulder[s], polar(B.upper, aU)); j.wrist[s] = add(j.elbow[s], polar(B.fore, aF)); j.hand[s] = add(j.wrist[s], polar(B.hand, aH));
-    j.hip[s] = add(pelvis, polar(sx(s, Math.max(B.hipW * 0.5, B.rHip * (0.72 + 0.5 * B.spread) - B.rThigh[0] * 0.7)), across));
+    j.hip[s] = add(add(pelvis, polar(sx(s, Math.max(B.hipW * 0.5, B.rHip * (0.72 + 0.5 * B.spread) - B.rThigh[0] * 0.7)) * yawK(c.pelvisYaw), across)), P(yawX(s, c.pelvisYaw, B.hipW * 0.5), 0));
     const aT = down - o.hip * D, aS = aT + o.knee * D, aFt = aS - Math.PI / 2 + o.ankle * D;
     j.knee[s] = add(j.hip[s], polar(B.thigh, aT)); j.ankle[s] = add(j.knee[s], polar(B.shin, aS));
     const fl = B.foot * (1 - 0.6 * B.spread);   // de frente el pie apunta a cámara: se ve corto
@@ -144,7 +148,7 @@ export function pose(body, p = {}) {
 /** Mezcla dos poses de ángulos (para pasar de una a otra con easing o muelles). */
 export function mixPose(a, b, k) {
   const m = (x, y) => (typeof x === "number" && typeof y === "number" ? lerp(x, y, k) : k < 0.5 ? x : y);
-  const out = { ...a, ...b, lean: m(a.lean ?? 0, b.lean ?? 0), neck: m(a.neck ?? 0, b.neck ?? 0), curve: m(a.curve ?? 0, b.curve ?? 0), shrug: m(a.shrug ?? 0, b.shrug ?? 0) };
+  const out = { ...a, ...b, lean: m(a.lean ?? 0, b.lean ?? 0), neck: m(a.neck ?? 0, b.neck ?? 0), curve: m(a.curve ?? 0, b.curve ?? 0), shrug: m(a.shrug ?? 0, b.shrug ?? 0), pelvisYaw: m(a.pelvisYaw ?? 0, b.pelvisYaw ?? 0), chestYaw: m(a.chestYaw ?? 0, b.chestYaw ?? 0) };
   out.pelvis = [m(a.pelvis?.[0] ?? 0, b.pelvis?.[0] ?? 0), a.pelvis?.[1] == null || b.pelvis?.[1] == null ? (k < 0.5 ? a.pelvis?.[1] : b.pelvis?.[1]) ?? null : lerp(a.pelvis[1], b.pelvis[1], k)];
   for (const s of ["L", "R"]) { out[s] = {}; for (const key of SIDE_KEYS) out[s][key] = m(a[s]?.[key] ?? 0, b[s]?.[key] ?? 0); }
   out.contacts = k < 0.5 ? a.contacts : b.contacts;

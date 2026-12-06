@@ -1,0 +1,11 @@
+{
+  "id": "robusto",
+  "headPx": 108,
+  "skin": "#a8714f",
+  "eyes": "#1d1410",
+  "hair": { "style": "calvo", "color": "#2a1d1a" },
+  "outfit": { "top": { "type": "abrigo", "color": "#6b705c" }, "bottom": { "type": "pantalon", "color": "#3d405b" }, "shoes": "#2b2118" },
+  "accessories": ["bufanda"],
+  "proportions": { "torso": 1.12, "thigh": 0.76, "shin": 0.66, "rChest": 0.66, "rWaist": 0.64, "rHip": 0.62, "rThigh": [0.25, 0.2], "rShin": [0.2, 0.15], "shoulderW": 1.15, "hipW": 0.95 },
+  "nota": "Adulto robusto con abrigo largo: faldones con movimiento secundario, mangas holgadas."
+}

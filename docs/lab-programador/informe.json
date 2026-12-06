@@ -9,9 +9,13 @@
   "contacto_objetos": true,
   "apoyos": true,
   "linea_accion": true,
+  "caminar_claves": true,
+  "ropa": true,
+  "profundidad": true,
   "estres_sin_cruces": true,
   "hoja_sin_solapes": true,
-  "accion_sentarse": true
+  "accion_sentarse": true,
+  "accion_caminar": true
  },
  "problemas": [],
  "sentarse": {
@@ -20,6 +24,13 @@
   "saltoMax": 9.2,
   "pelvisSobreAsiento": true,
   "anticipacion": true
+ },
+ "caminar": {
+  "patina": 0.1,
+  "fueraDelSuelo": 0,
+  "hundido": 0,
+  "saltoMax": 1.2,
+  "subeBajaCadera": 5.9
  },
  "aprobado": true
 }

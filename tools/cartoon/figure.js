@@ -248,47 +248,101 @@ export function figureIssues(sk, { allow = {}, flex = {} } = {}) {
  * { d, part, layer, side, depth, color } SIN estilo: cartoon.js les pone contorno, degradado y paleta.
  * opts: x, y, scale, facing, view, hands: { L, R } (pose de HANDS o objeto), flex: { L, R }, outfit: { top, bottom, shoes }.
  */
-export function figureParts(ch, sk, { x = 0, y = 0, scale = 1, facing = 1, view = sk.view ?? "tres", hands = {}, flex = {}, depth = 0 } = {}) {
+export function figureParts(ch, sk, { x = 0, y = 0, scale = 1, facing = 1, view = sk.view ?? "tres", hands = {}, flex = {}, depth = 0, ropa = {} } = {}) {
   const B = sk.body ?? ch.body, W = (q) => P(x + q.x * scale * facing, y + q.y * scale), j = sk.joints;
-  const back = view === "espalda", near = back ? "L" : "R", far = back ? "R" : "L";
   const top = ch.top, bot = ch.bottom, out = [];
   const tskW = { ...sk, joints: Object.fromEntries(Object.entries(j).map(([k, v]) => [k, v.x != null ? W(v) : Object.fromEntries(Object.entries(v).map(([s, q]) => [s, W(q)]))])) };
   const sB = { ...B, rNeck: B.rNeck * scale, rChest: B.rChest * scale, rWaist: B.rWaist * scale, rHip: B.rHip * scale, rUpper: B.rUpper.map((v) => v * scale) };
   tskW.angles = { ...sk.angles, up: facing > 0 ? sk.angles.up : Math.PI - sk.angles.up };
-  const sleeve = { camiseta: 0.38, vestido: 0.3, camisa: 1, sudadera: 1, chaqueta: 1 }[top.type] ?? 0.4;
+  const sleeve = { camiseta: 0.38, vestido: 0.3, camisa: 1, sudadera: 1, chaqueta: 1, abrigo: 1 }[top.type] ?? 0.4;
   const leg = { pantalon: 1, shorts: 0.45, falda: 0 }[bot.type] ?? 1;
-  const dz = (s, base) => depth + (s === near ? base + 5 : base);
-  const fk = (s) => (s === far && view !== "frente" ? 0.93 : 1);   // lo lejano, un poco más fino (profundidad)
-  for (const s of [far, near]) {
-    // piernas: un contorno de cadera a tobillo; la pernera cubre el tramo que toque
-    const ls = limbSpine(W(j.hip[s]), W(j.knee[s]), W(j.ankle[s]), [B.rThigh[0] * scale * fk(s), B.rThigh[1] * scale * 0.95 * fk(s), B.rShin[1] * scale * fk(s)]);
-    out.push({ d: limbOutline(ls, { capStart: false }), part: "pierna", layer: "anatomia", side: s, depth: dz(s, 1), color: "piel" });
-    if (leg > 0) out.push({ d: limbOutline(ls, { s1: leg, extra: 1.2 * scale, capStart: false, capEnd: leg >= 1 }), part: "pernera", layer: "ropa", side: s, depth: dz(s, 1.1), color: "abajo" });
-    // pie / zapato: de tobillo a punta, con talón
+  // 2.5D: z de cada lado (+ = hacia cámara). De frente los dos lados están a la misma profundidad.
+  const z = { L: zSide(sk, view, "L"), R: zSide(sk, view, "R") }, order = ["L", "R"].sort((a, b) => z[a] - z[b]);
+  const C = CAPAS;
+  const legZ = (s) => depth + (z[s] > 0.15 ? C.piernaCercana : z[s] < -0.15 ? C.piernaLejana : C.piernaCercana - 0.1 * (s === "L" ? 1 : 0));
+  const armZ = (s) => depth + (z[s] < -0.15 ? C.brazoLejano : C.brazoCercano - (z[s] > 0.15 ? 0 : 0.05 * (s === "L" ? 1 : 0)));
+  const fk = (s) => (z[s] < -0.15 ? 0.93 : 1);   // lo lejano, un poco más fino
+  for (const s of order) {
+    // piernas: un contorno de cadera a tobillo que se estrecha en rodilla y tobillo; la pernera cubre su tramo
+    const ls = limbSpine(W(j.hip[s]), W(j.knee[s]), W(j.ankle[s]), [B.rThigh[0] * scale * fk(s), B.rThigh[1] * scale * 0.92 * fk(s), B.rShin[1] * scale * 0.95 * fk(s)]);
+    out.push({ d: limbOutline(ls, { capStart: false }), part: "pierna", layer: "anatomia", side: s, depth: legZ(s), color: "piel" });
+    if (leg > 0) out.push({ d: limbOutline(ls, { s1: leg, extra: 1.2 * scale, capStart: false, capEnd: leg >= 1 }), part: "pernera", layer: "ropa", side: s, depth: legZ(s) + 0.1, color: "abajo" });
+    // zapato: talón → tobillo → punta (puntos de contacto heel/toe del esqueleto)
     const sp = limbSpine(W(j.heel[s]), W(j.ankle[s]), W(j.toe[s]), [B.rShin[1] * scale * 1.05, B.rShin[1] * scale * 1.1, B.rShin[1] * scale * 1.0]);
-    out.push({ d: limbOutline(sp), part: "zapato", layer: "ropa", side: s, depth: dz(s, 1.2), color: "zapatos" });
+    out.push({ d: limbOutline(sp), part: "zapato", layer: "ropa", side: s, depth: legZ(s) + 0.2, color: "zapatos" });
   }
   // CADERA: una pieza que envuelve pelvis y articulaciones de cadera; las piernas salen de ella (también sentado)
   { const pts = [];
     for (const [q, r] of [[W(j.hip.L), B.rThigh[0] * scale * 1.02], [W(j.hip.R), B.rThigh[0] * scale * 1.02], [W(j.pelvis), B.rHip * scale * 0.92]]) for (let k = 0; k < 18; k++) pts.push(P(q.x + Math.cos(k / 18 * 2 * Math.PI) * r, q.y + Math.sin(k / 18 * 2 * Math.PI) * r));
-    const hull = convexHull(pts);
-    out.push({ d: smoothClosed(hull.filter((_, i) => i % 2 === 0)), part: "cadera", layer: leg > 0 ? "ropa" : "anatomia", depth: depth + 1.6, color: leg > 0 ? "abajo" : "piel" }); }
-  // torso continuo + prenda de arriba con la MISMA forma (más holgura); falda/vestido como campana desde la cintura
-  out.push({ d: torsoOutline(sB, tskW), part: "torso", layer: "anatomia", depth: depth + 2, color: "piel" });
-  out.push({ d: torsoOutline(sB, tskW, { extra: 1.5 * scale, hem: top.type === "sudadera" ? B.rHip * scale * 0.25 : 0 }), part: "prenda", layer: "ropa", depth: depth + 2.1, color: "arriba" });
-  if (bot.type === "falda" || top.type === "vestido") for (const g of A.garment("falda", B, sk, { loose: B.rHip * 0.12, length: top.type === "vestido" ? 0.62 : 0.5 })) out.push({ d: transform(g.d, x, y, scale, facing), part: "falda", layer: "ropa", depth: depth + 3.2, color: top.type === "vestido" ? "arriba" : "abajo" });
+    out.push({ d: smoothClosed(convexHull(pts).filter((_, i) => i % 2 === 0)), part: "cadera", layer: leg > 0 ? "ropa" : "anatomia", depth: depth + C.cadera, color: leg > 0 ? "abajo" : "piel" }); }
+  // torso continuo + prenda de arriba con la MISMA forma; la prenda tapa el arranque de los muslos (dobladillo)
+  out.push({ d: torsoOutline(sB, tskW), part: "torso", layer: "anatomia", depth: depth + C.torso, color: "piel" });
+  out.push({ d: torsoOutline(sB, tskW, { extra: 1.5 * scale, hem: top.type === "sudadera" ? B.rHip * scale * 0.25 : 0 }), part: "prenda", layer: "ropa", depth: depth + C.prenda, color: "arriba" });
+  // FALDA / VESTIDO / ABRIGO: geometría propia construida sobre las piernas (cubre cadera y muslos), con movimiento secundario
+  const skirt = bot.type === "falda" || top.type === "vestido" ? { hemT: top.type === "vestido" ? 0.95 : 0.72, color: top.type === "vestido" ? "arriba" : "abajo", part: "falda", z: C.falda } : null;
+  const coat = top.type === "abrigo" ? { hemT: 0.55, color: "arriba", part: "faldon", z: C.abrigo, loose: 0.06, from: "pecho" } : null;
+  for (const g of [skirt, coat].filter(Boolean)) {
+    const pts = garmentHull(B, sk, { hemT: g.hemT, loose: g.loose ?? 0.1, ropa, scale, from: g.from }).map(W);
+    out.push({ d: smoothClosed(pts), part: g.part, layer: "ropa", depth: depth + g.z, color: g.color, pts });
+  }
   // brazos: un contorno de hombro a muñeca; la manga cubre su tramo; la mano nace del ancho de la muñeca
-  for (const s of [far, near]) {
+  for (const s of order) {
     const as = limbSpine(W(j.shoulder[s]), W(j.elbow[s]), W(j.wrist[s]), [B.rUpper[0] * scale * fk(s), B.rUpper[1] * scale * fk(s), B.rFore[1] * scale * fk(s)]);
-    const zb = s === near ? 6 : 0.4;
-    out.push({ d: limbOutline(as, { capEnd: false }), part: "brazo", layer: "anatomia", side: s, depth: depth + zb, color: "piel" });
-    if (sleeve > 0) out.push({ d: limbOutline(as, { s1: sleeve, extra: 1.6 * scale, capEnd: sleeve >= 1 }), part: "manga", layer: "ropa", side: s, depth: depth + zb + 0.1, color: "arriba" });
+    const zb = armZ(s);
+    out.push({ d: limbOutline(as, { capEnd: false }), part: "brazo", layer: "anatomia", side: s, depth: zb, color: "piel" });
+    if (sleeve > 0) out.push({ d: limbOutline(as, { s1: sleeve, extra: (top.type === "abrigo" ? 2.6 : 1.6) * scale, capEnd: sleeve >= 1 }), part: "manga", layer: "ropa", side: s, depth: zb + 0.1, color: "arriba" });
     const w = W(j.wrist[s]), e = W(j.elbow[s]), dir = Math.atan2(w.y - e.y, w.x - e.x);
     // sustitución de dibujos (holds.js): la mano diseñada para ese objeto, con el objeto intercalado en su orden
-    if (hands[s]?.hold) { for (const q of hands[s].hold.parts) out.push({ d: q.d, part: q.part, layer: q.part === "objeto" ? "objeto" : "anatomia", side: s, depth: depth + zb + 0.3 + q.rel, color: "piel", fill: q.part === "objeto" ? q.fill : undefined, shade: q.shade ?? 0, thin: q.thin }); continue; }
+    if (hands[s]?.hold) { for (const q of hands[s].hold.parts) out.push({ d: q.d, part: q.part, layer: q.part === "objeto" ? "objeto" : "anatomia", side: s, depth: zb + 0.3 + q.rel, color: "piel", fill: q.part === "objeto" ? q.fill : undefined, shade: q.shade ?? 0, thin: q.thin }); continue; }
     const g = handGeometry(w, dir, B.rFore[1] * 2 * scale, hands[s] ?? "relajada", { side: s, facing, flex: flex[s] ?? 0 });
-    out.push({ d: g.palm, part: "palma", layer: "anatomia", side: s, depth: depth + zb + 0.3, color: "piel" });
-    g.fingers.forEach((d, i) => out.push({ d, part: "dedo", layer: "anatomia", side: s, depth: depth + zb + 0.32 + i * 0.001, color: "piel" }));
+    out.push({ d: g.palm, part: "palma", layer: "anatomia", side: s, depth: zb + 0.3, color: "piel" });
+    g.fingers.forEach((d, i) => out.push({ d, part: "dedo", layer: "anatomia", side: s, depth: zb + 0.32 + i * 0.001, color: "piel" }));
+  }
+  return out;
+}
+
+/** Orden de profundidad del estilo (mayor = más cerca de cámara). La ropa va SOBRE la anatomía que cubre. */
+export const CAPAS = { brazoLejano: 0.4, piernaLejana: 1, cadera: 1.6, torso: 2, piernaCercana: 5, falda: 5.3, prenda: 5.5, abrigo: 6.6, brazoCercano: 8 };
+/** z de un lado del cuerpo según la vista (+1 cerca de cámara, −1 lejos, 0 de frente). */
+export function zSide(sk, view, s) {
+  const near = view === "espalda" ? "L" : "R", spread = Math.min(1, sk.body?.spread ?? 0.35);
+  return (s === near ? 1 : -1) * (view === "frente" || view === "espalda" && spread > 0.9 ? 0 : 1 - spread);
+}
+/**
+ * Contorno de falda / faldón construido SOBRE las piernas: envolvente de cintura, cadera y muslos hasta hemT (0..1 del
+ * muslo); así siempre cubre la pelvis y los muslos sin cruzarse con ellos. Movimiento secundario (ropa = { vx, t }):
+ * el bajo se retrasa con la velocidad (vx en unidades del cuerpo por segundo) y oscila un poco con el paso.
+ * → puntos en coordenadas del personaje.
+ */
+export function garmentHull(B, sk, { hemT = 0.72, loose = 0.1, ropa = {}, scale = 1, from = "cintura" } = {}) {
+  const j = sk.joints, pts = [], L = loose * B.rHip;
+  const circ = (q, r, n = 16) => { for (let k = 0; k < n; k++) pts.push({ x: q.x + Math.cos(k / n * 2 * Math.PI) * r, y: q.y + Math.sin(k / n * 2 * Math.PI) * r, w: 0 }); };
+  if (from === "pecho") circ(j.chest, B.rChest * 0.85 + L * 0.5);   // abrigo: un contorno continuo del pecho al bajo (sin joroba)
+  circ(j.waist, B.rWaist * 0.9 + L * 0.5); circ(j.pelvis, B.rHip * 0.95 + L);
+  for (const s of ["L", "R"]) for (const t of [0, 0.35, 0.7, 1]) {
+    const tt = t * hemT, q = { x: lerp(j.hip[s].x, j.knee[s].x, tt), y: lerp(j.hip[s].y, j.knee[s].y, tt) }, r = lerp(B.rThigh[0], B.rThigh[1], tt) + L * (1 + 1.6 * t);
+    const n0 = pts.length; circ(q, r, 14); for (let k = n0; k < pts.length; k++) pts[k].w = t;
+  }
+  const hull = convexHull(pts);
+  // movimiento secundario: el bajo (w) se retrasa con la velocidad y se mece con el paso
+  const vx = ropa.vx ?? 0, t = ropa.t ?? 0, lag = -clamp(vx * 0.05, -B.rHip * 0.6, B.rHip * 0.6), sway = Math.sin(t * Math.PI * 2 * (ropa.freq ?? 1.8)) * B.rHip * 0.06 * Math.min(1, Math.abs(vx) / 60 + 0.3);
+  return hull.map((q) => ({ x: q.x + (lag + sway) * q.w * q.w, y: q.y }));
+}
+/** Problemas de la ropa: la falda/faldón debe cubrir la cadera y el arranque de los muslos (sin muslo «fuera») y no abrirse
+ *  como una vela. → string[] */
+export function ropaIssues(ch, sk, opts = {}) {
+  const out = [], B = sk.body ?? ch.body, j = sk.joints;
+  const inside = (pt, poly) => { let c = false; for (let i = 0, k = poly.length - 1; i < poly.length; k = i++) { const a = poly[i], b = poly[k]; if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) c = !c; } return c; };
+  for (const g of [ch.bottom.type === "falda" || ch.top.type === "vestido" ? { name: "falda", hemT: ch.top.type === "vestido" ? 0.95 : 0.72 } : null, ch.top.type === "abrigo" ? { name: "faldón", hemT: 0.55, loose: 0.06, from: "pecho" } : null].filter(Boolean)) {
+    const poly = garmentHull(B, sk, { hemT: g.hemT, loose: g.loose ?? 0.1, ropa: opts.ropa ?? {}, from: g.from });
+    for (const s of ["L", "R"]) for (const t of [0.05, 0.3, 0.55, 0.8]) {
+      const tt = t * g.hemT, q = { x: lerp(j.hip[s].x, j.knee[s].x, tt), y: lerp(j.hip[s].y, j.knee[s].y, tt) };
+      if (!inside(q, poly)) out.push(`${g.name}: el muslo ${s} se sale a ${Math.round(t * 100)} % del bajo`);
+    }
+    if (!inside(j.pelvis, poly)) out.push(`${g.name}: no cubre la pelvis`);
+    const xs = poly.map((q) => q.x), width = Math.max(...xs) - Math.min(...xs), hipW = Math.abs(j.hip.L.x - j.hip.R.x) + 2 * B.rThigh[0];
+    const spanLegs = Math.abs(j.knee.L.x - j.knee.R.x) * g.hemT + hipW;
+    if (width > spanLegs + B.rHip * 2.2) out.push(`${g.name}: se abre como una vela (${Math.round(width)} de ancho para ${Math.round(spanLegs)} de piernas)`);
   }
   return out;
 }
@@ -384,4 +438,95 @@ export function lineOfAction(sk, { x = 0, y = 0, scale = 1, facing = 1 } = {}) {
   const kink = Math.max(...turns.map(Math.abs)), reversals = turns.filter((t, i) => i && Math.sign(t) !== Math.sign(turns[i - 1]) && Math.abs(t) > 6 && Math.abs(turns[i - 1]) > 6).length;
   const d = `M${pts.map((q) => `${f(q.x)},${f(q.y)}`).join(" L")}`;
   return { pts, d, kink, reversals, turns };
+}
+
+// ─── 9. CAMINAR desde los contactos ───────────────────────────────────────────────────────────────────────────────────
+/**
+ * Ciclo de caminar construido desde el SUELO, no con senos de ángulos: cada pie pasa el 60 % del ciclo APOYADO (fijo en el
+ * mundo: talón al apoyar, planta, punta al despegar) y el 40 % en el AIRE (arco hacia delante sin rozar el suelo). La cadera
+ * va a la altura que permiten las piernas de apoyo (sube al pasar por encima del pie, baja al apoyar el talón) y los brazos
+ * van a contratiempo de las piernas. u = fase 0..1 (un ciclo = dos pasos).
+ * → pose de anatomy.js + { avance }: cuánto avanza el personaje por ciclo (unidades del cuerpo). En la película:
+ *   u = distancia / avance; x del personaje = x0 + distancia * escala * facing. Así el pie apoyado no patina.
+ */
+export function caminar(body, u, { zancada = 1, view = "tres", altura = 1, brazos = 1, lean = 5 } = {}) {
+  const B = body, legL = B.thigh + B.shin, SL = legL * 0.55 * zancada, ST = 0.6;
+  const base = A.pose(B, { view }), j0 = base.joints, standY = j0.pelvis.y;
+  const hipOff = { L: P(j0.hip.L.x - j0.pelvis.x, j0.hip.L.y - j0.pelvis.y), R: P(j0.hip.R.x - j0.pelvis.x, j0.hip.R.y - j0.pelvis.y) };
+  const sideX = { L: j0.ankle.L.x - j0.pelvis.x, R: j0.ankle.R.x - j0.pelvis.x };   // separación lateral de los pies (vista)
+  const e = (k) => k * k * (3 - 2 * k);
+  const foot = (s) => {
+    const f = (((u + (s === "R" ? 0.5 : 0)) % 1) + 1) % 1;
+    if (f < ST) {
+      const k = f / ST;
+      const ang = k < 0.14 ? -16 * (1 - k / 0.14) : k > 0.72 ? 32 * e((k - 0.72) / 0.28) : 0;   // talón · plano · punta
+      return { x: SL * 0.6 * (1 - 2 * k), lift: 0, ang: ang * D, stance: true, pivot: k < 0.14 ? "heel" : k > 0.72 ? "toe" : "flat" };
+    }
+    const k = (f - ST) / (1 - ST);
+    return { k, x: SL * 0.6 * (-1 + 2 * e(k)), lift: legL * 0.1 * altura * Math.sin(Math.PI * k) + B.ankleH * 0.3 * Math.sin(Math.PI * Math.min(1, k * 1.6)), ang: lerp(32, -12, e(k)) * D, stance: false };
+  };
+  const F = { L: foot("L"), R: foot("R") };
+  // ROTACIÓN: la pelvis gira con la pierna que va delante y el pecho a contratiempo (contrarrotación de hombros)
+  const yaw = SL === 0 ? 0 : 10 * zancada * clamp((F.R.x - F.L.x) / (1.2 * SL), -1, 1);
+  { const jy = A.pose(B, { view, pelvisYaw: yaw }).joints; for (const q of ["L", "R"]) hipOff[q] = P(jy.hip[q].x - jy.pelvis.x, jy.hip[q].y - jy.pelvis.y); }
+  // AMORTIGUACIÓN («abajo»): tras apoyar el talón la rodilla cede un poco y el cuerpo baja; luego sube al pasar
+  const dip = ["L", "R"].reduce((m, q) => { const f = (((u + (q === "R" ? 0.5 : 0)) % 1) + 1) % 1, k = f / ST; return F[q].stance && k < 0.32 ? Math.max(m, Math.sin(Math.PI * k / 0.32)) : m; }, 0) * legL * 0.03 * zancada;
+  // Punto que NO se mueve en cada fase del apoyo: talón (al apoyar), tobillo (planta), punta (al despegar). Su posición
+  // sigue la pista del pie plano (retrocede exactamente lo que avanza el cuerpo) más su desplazamiento con el pie plano.
+  const off = { heel: {}, toe: {}, ankle: {} };
+  for (const q of ["L", "R"]) { off.heel[q] = j0.heel[q].x - j0.ankle[q].x; off.toe[q] = j0.toe[q].x - j0.ankle[q].x; off.ankle[q] = 0; }
+  const key = (q) => (F[q].pivot === "heel" ? "heel" : F[q].pivot === "toe" ? "toe" : "ankle");
+  const reach = legL * 0.99;   // pierna de apoyo casi estirada: el sube y baja de la cadera sale de la zancada, no de agacharse
+  const target = { L: P(sideX.L + F.L.x, -B.ankleH - F.L.lift), R: P(sideX.R + F.R.x, -B.ankleH - F.R.lift) };
+  let p, sk;
+  for (let it = 0; it < 10; it++) {
+    let py = standY;
+    for (const q of ["L", "R"]) {
+      const dx = target[q].x - hipOff[q].x, need = (F[q].stance ? target[q].y : -B.ankleH) - hipOff[q].y - Math.sqrt(Math.max(0, reach * reach - dx * dx));
+      // la pierna que va a apoyar ya cuenta al final del paso (sin salto al tocar el talón)
+      const w = F[q].stance ? 1 : e(clamp((F[q].k - 0.6) / 0.4, 0, 1));
+      py = Math.max(py, lerp(standY, need, w));
+    }
+    p = { ...A.NEUTRAL(), view, lean, curve: 2, pelvis: [0, py + dip], pelvisYaw: yaw, chestYaw: -0.65 * yaw };
+    for (const q of ["L", "R"]) p = A.solveLimb(B, p, q, "pierna", [target[q].x, target[q].y]).pose;
+    sk = A.pose(B, p);
+    for (const q of ["L", "R"]) { const kn = sk.joints.knee[q], an = sk.joints.ankle[q], aS = Math.atan2(an.y - kn.y, an.x - kn.x); p[q] = { ...p[q], ankle: (F[q].ang - aS + Math.PI / 2) / D }; }
+    sk = A.pose(B, p);
+    let err = 0;
+    for (const q of ["L", "R"]) {
+      const low = Math.max(sk.joints.heel[q].y, sk.joints.toe[q].y);
+      let dx = 0, dy;
+      if (F[q].stance) { const k = key(q); dx = sideX[q] + F[q].x + off[k][q] - sk.joints[k][q].x; dy = -low; }
+      else dy = Math.min(0, -low - B.ankleH * 0.05);   // en el aire: que no se hunda
+      target[q] = P(target[q].x + dx, target[q].y + dy); err = Math.max(err, Math.abs(dx), Math.abs(dy));
+    }
+    if (err < 0.05) break;
+  }
+  // brazos a contratiempo: el brazo de un lado va hacia atrás cuando su pierna va delante; codo más doblado delante
+  for (const q of ["L", "R"]) { const k = SL === 0 ? 0 : clamp(F[q].x / (SL * 0.6), -1, 1), sh = -18 * brazos * zancada * k; p[q] = { ...p[q], shoulder: sh, elbow: 10 + 22 * Math.max(0, sh / 18) * brazos }; }
+  p.shrug = 0.04 * Math.cos(4 * Math.PI * u);
+  p.contacts = ["L", "R"].filter((q) => F[q].stance).map((q) => ({ point: F[q].pivot === "toe" ? "toe" : "heel", side: q, to: "suelo" }));
+  return { ...p, avance: 2 * SL, apoyo: { L: F.L.stance, R: F.R.stance }, pivote: { L: F.L.stance ? key("L") : null, R: F.R.stance ? key("R") : null } };
+}
+
+/** Poses clave del ciclo de caminar (primer paso; el segundo es igual + 0,5): CONTACTO (talón delantero toca el suelo),
+ *  ABAJO (el cuerpo en su punto más bajo, absorbiendo el peso), PASO (el pie en el aire pasa junto al de apoyo) y ARRIBA
+ *  (el punto más alto, impulsando). Se miden sobre el propio ciclo. */
+export function clavesCaminar(body, opts = {}) {
+  const S = Array.from({ length: 101 }, (_, i) => { const u = i / 200, p = caminar(body, u, opts), sk = A.pose(body, { ...p, view: opts.view ?? "tres" }); return { u, y: sk.joints.pelvis.y, gap: sk.joints.ankle.R.x - sk.joints.ankle.L.x }; });
+  const abajo = S.reduce((m, q) => (q.y > m.y ? q : m)).u;
+  const paso = S.filter((q) => q.u > abajo).reduce((m, q) => (Math.abs(q.gap) < Math.abs(m.gap) ? q : m)).u;
+  const arriba = S.filter((q) => q.u > abajo).reduce((m, q) => (q.y < m.y ? q : m)).u;
+  return { contacto: 0, abajo, paso, arriba };
+}
+
+/** Tiempo en segundos; cadencia en ciclos completos por segundo y distancia en unidades del cuerpo.
+ * La traslación exterior debe usar distancia * escala * facing para conservar los apoyos. */
+export function caminarEnTiempo(body, t, { cadencia = 1, energia = 1, ...opts } = {}) {
+  if (!Number.isFinite(t) || !Number.isFinite(cadencia) || cadencia < 0 || !Number.isFinite(energia) || energia < 0)
+    throw new RangeError("Tiempo, cadencia y energía deben ser finitos; cadencia y energía no pueden ser negativos");
+  const fase = t * cadencia;
+  const pose = caminar(body, fase, { ...opts, brazos: opts.brazos ?? energia });
+  const velocidad = pose.avance * cadencia;
+  return { pose, fase, distancia: fase * pose.avance, ropa: { vx: velocidad, t, freq: cadencia } };
 }

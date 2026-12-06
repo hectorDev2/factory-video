@@ -66,7 +66,10 @@ Separación: **dirección** (`DIRECCION.md`, contrato de escena) → **escena** 
 - **Squash & stretch** en saltos, sustos y golpes, conservando el volumen (`M.sq`).
 - **Trayectorias curvas** (`M.arc`) para manos, objetos lanzados y saltos; nada en línea recta salvo lo mecánico.
 - **Movimiento secundario**: pelo, coleta, capucha y ropa siguen al cuerpo con retraso (`M.follow`).
-- Caminar con `POSES.caminar({ phase })` y `phase = distancia / zancada` (los pies no patinan).
+- **Poses clave del paso** (`clavesCaminar`): contacto → abajo (absorbe el peso) → paso (el pie del aire pasa junto al de apoyo) → arriba (impulso). La pelvis gira con la pierna que avanza y los hombros al revés (`pelvisYaw`/`chestYaw`).
+- **Ropa como geometría propia**: falda, vestido y faldones de abrigo se construyen SOBRE las piernas (cubren cadera y muslos, nunca se abren como vela) y su bajo se retrasa y se mece con `drawCharacter(..., { ropa: { vx, t } })` (vx = velocidad en px/s). `ropaIssues` lo comprueba.
+- **Profundidad 2.5D** (`CAPAS`, `zSide`): lo lejano detrás del torso, lo cercano delante, la ropa sobre lo que cubre, la cabeza sobre la ropa; de frente los dos lados a la par. Zapatos oscuros: el lejano se aclara para que los dos pies se lean. **Giro de cabeza** independiente con `headView` (p. ej. cuerpo de tres cuartos, cara de frente).
+- Caminar con `caminar(cuerpo, u, { zancada })`: construido desde el suelo (el pie apoyado queda fijo con talón → planta → punta, el otro avanza en arco; la cadera sube al pasar sobre el pie; brazos a contratiempo). Devuelve `avance` por ciclo: `u = distancia / avance` y el personaje se mueve `distancia × escala`, así no patina. `POSES.caminar` queda solo para compatibilidad.
 - Contactos físicos coherentes: lo que se toca, se toca (comprobado con `contactReport`).
 - 30 fps, cada fotograma distinto; ease-in/ease-out en todo lo que arranca o para.
 

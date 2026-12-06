@@ -22,7 +22,7 @@ import * as F from "./figure.js";
 export { HOLDS, holdReach, keyboard3q, deskTopFor, HAND_K, PERSPECTIVA } from "./holds.js";
 import { PERSPECTIVA as PERSP } from "./holds.js";
 export { postura, POSTURAS, lineOfAction } from "./figure.js";
-export { HANDS, GRIPS, reachObject, figureIssues, figureParts, handGeometry, limbSpine, limbOutline, torsoOutline, sentarse, ACCIONES } from "./figure.js";
+export { HANDS, GRIPS, reachObject, figureIssues, figureParts, handGeometry, limbSpine, limbOutline, torsoOutline, sentarse, caminar, caminarEnTiempo, clavesCaminar, ACCIONES, CAPAS, zSide, garmentHull, ropaIssues } from "./figure.js";
 
 const D = Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -198,7 +198,7 @@ export function visemeAt(lines, t, offset = 0) {
 export const CARTOON_BUILD = { torso: 1.05, neck: 0.12, head: 1, upper: 0.62, fore: 0.56, hand: 0.36, thigh: 0.78, shin: 0.68, foot: 0.46, ankleH: 0.1, shoulderW: 0.95, hipW: 0.82, rChest: 0.5, rWaist: 0.46, rHip: 0.5, rUpper: [0.15, 0.13], rFore: [0.13, 0.115], rThigh: [0.2, 0.17], rShin: [0.17, 0.15], rNeck: 0.11, headW: 0.94 };
 export const HAIR_STYLES = ["corto", "melena", "coleta", "puntas", "rizado", "mono", "calvo", "flequillo"];
 export const ACCESSORIES = ["gafas", "gorra", "auriculares", "pendientes", "lazo", "bufanda"];
-export const OUTFITS = { top: ["camiseta", "sudadera", "camisa", "vestido", "chaqueta"], bottom: ["pantalon", "falda", "shorts"] };
+export const OUTFITS = { top: ["camiseta", "sudadera", "camisa", "vestido", "chaqueta", "abrigo"], bottom: ["pantalon", "falda", "shorts"] };
 
 /** Plantilla de personaje: proporciones, colores, pelo, ropa y accesorios intercambiables. */
 export function makeCharacter({ id = "personaje", headPx = 110, proportions = {}, skin = "#f2c7a5", eyes = "#2b1d2e", cheeks = true,
@@ -290,6 +290,7 @@ function hairShapes(style, head, R, color, ink, lw, view, depthBack, depthFront)
  * expression (EXPRESSIONS), mouth (visema o forma; si no, la de la expresión), blink (0..1), look ([dx, dy] −1..1 mirada),
  * hands ({ L, R }: HAND_POSES), squash ({ sx, sy } desde los pies), hairSway (grados, de M.follow), depth (base de profundidad).
  */
+const lum = (hex) => { const m = /^#([0-9a-f]{6})$/i.exec(String(hex)); if (!m) return 0.5; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
 export function drawCharacter(ch, sk, opts = {}) {
   const { x = 0, y = 0, scale = 1, facing = 1, view = sk.view ?? "tres", expression = "neutral", mouth = null, blink = 0, look: look0 = null, lookAt = null, hands = {}, squash = { sx: 1, sy: 1 }, hairSway = 0, depth = 0, breathe = 1, headOnly = false } = opts;
   const B = sk.body ?? ch.body, ink = ch.ink, lw = ch.lw * scale, out = [];
@@ -301,34 +302,37 @@ export function drawCharacter(ch, sk, opts = {}) {
   const yTop = y - B.height * scale, yBot = y;
   const COLOR = { piel: skin, arriba: top.color, abajo: bot.color, zapatos: ch.shoes };
   const farSide = view === "espalda" ? "R" : "L";
-  for (const p of F.figureParts(ch, sk, { x, y, scale: scale * squash.sy, facing, view, hands, flex: opts.flex ?? {}, depth })) {
+  for (const p of F.figureParts(ch, sk, { x, y, scale: scale * squash.sy, facing, view, hands, flex: opts.flex ?? {}, depth, ropa: opts.ropa ?? {} })) {
     // el lado lejano, un tono más oscuro: separa por profundidad el brazo o la pierna de atrás del torso (silueta clara)
     if (p.layer === "objeto") { out.push({ d: p.d, fill: p.fill ?? null, stroke: ink, lw: p.thin ? lw * 0.5 : lw * 0.85, depth: p.depth, part: p.part, layer: p.layer }); continue; }
-    const c = shade(COLOR[p.color] ?? skin, (p.side === farSide && view !== "frente" ? -0.16 : 0) + (p.shade ?? 0));
+    const base = COLOR[p.color] ?? skin, dark = p.color === "zapatos" && lum(base) < 0.22, far = p.side === farSide && view !== "frente";
+    // lo lejano más oscuro; si el color ya es muy oscuro (zapatos negros), más claro: los dos pies se leen por separado
+    const c = shade(base, (far ? (dark ? 0.28 : -0.16) : 0) + (p.shade ?? 0));
     out.push({ d: p.d, fill: soft(c, yTop, yBot, 0.1), stroke: ink, lw: p.part === "dedo" ? lw * 0.75 : lw, depth: p.depth, part: p.part, layer: p.layer, side: p.side });
   }
-  // cabeza grande
-  const R = ch.headPx * 0.5 * scale, hc = T(sk.joints.head), hx = hc.x, hy = hc.y - R * 0.35, dH = depth + 4;
+  // cabeza grande — con su propia vista si se pide (headView): giro de cabeza independiente del cuerpo
+  const hv = opts.headView ?? view, hback = hv === "espalda";
+  const R = ch.headPx * 0.5 * scale, hc = T(sk.joints.head), hx = hc.x, hy = hc.y - R * 0.35, dH = depth + 7;   // sobre la ropa del torso, bajo el brazo cercano
   // MIRADA AL OBJETIVO: si no se fija «look», los ojos miran a lookAt o, si una mano usa algo (hold), a su punto de contacto
   const target = lookAt ?? Object.values(hands ?? {}).find((h) => h?.hold)?.hold?.contact ?? null;
   const look = look0 ?? (target ? (() => { const vx = target.x - hx, vy = target.y - hy, n = Math.hypot(vx, vy) || 1; return [(vx / n) * facing, vy / n]; })() : [0, 0]);
-  const side = view === "perfil" ? 1 : view === "tres" ? 0.55 : 0, dir = facing;
+  const side = hv === "perfil" ? 1 : hv === "tres" ? 0.55 : 0, dir = facing;
   const X = (u) => hx + u * dir; // u en px, positivo = hacia donde mira
   const headStart = out.length;
-  out.push(...hairShapes(ch.hair.style, { x: hx, y: hy }, R, ch.hair.color, ink, lw, view, dH - 0.2, dH + 0.6).map((s) => ({ ...s, d: facing < 0 ? transformD(s.d, { x: 2 * hx, sx: -1 }) : s.d })));
-  out.push({ d: ellipse(hx, hy, R * (view === "perfil" ? 0.92 : 1), R * 0.96), fill: soft(skin, hy - R, hy + R, 0.08), stroke: ink, lw, depth: dH });
-  if (view !== "perfil" && !back) for (const k of [-1, 1]) { const ex = X(k * R * (0.98 - side * 0.3) + side * R * 0.25); if (side < 0.9 || k === 1) out.push({ d: ellipse(ex, hy + R * 0.12, R * 0.16, R * 0.22), fill: skin, stroke: ink, lw, depth: dH - 0.1 }); }
-  if (view === "perfil") out.push({ d: ellipse(X(-R * 0.12), hy + R * 0.1, R * 0.15, R * 0.21), fill: skin, stroke: ink, lw, depth: dH + 0.05 });
-  if (!back) {
+  out.push(...hairShapes(ch.hair.style, { x: hx, y: hy }, R, ch.hair.color, ink, lw, hv, dH - 0.2, dH + 0.6).map((s) => ({ ...s, d: facing < 0 ? transformD(s.d, { x: 2 * hx, sx: -1 }) : s.d })));
+  out.push({ d: ellipse(hx, hy, R * (hv === "perfil" ? 0.92 : 1), R * 0.96), fill: soft(skin, hy - R, hy + R, 0.08), stroke: ink, lw, depth: dH });
+  if (hv !== "perfil" && !hback) for (const k of [-1, 1]) { const ex = X(k * R * (0.98 - side * 0.3) + side * R * 0.25); if (side < 0.9 || k === 1) out.push({ d: ellipse(ex, hy + R * 0.12, R * 0.16, R * 0.22), fill: skin, stroke: ink, lw, depth: dH - 0.1 }); }
+  if (hv === "perfil") out.push({ d: ellipse(X(-R * 0.12), hy + R * 0.1, R * 0.15, R * 0.21), fill: skin, stroke: ink, lw, depth: dH + 0.05 });
+  if (!hback) {
     const E = EXPRESSIONS[expression] ?? EXPRESSIONS.neutral, G = { ...MIRADA, ...(ch.mirada ?? {}) };
     // MIRADA aprobada del estilo: dos óvalos oscuros pequeños y separados, sin anillos. Tamaño y separación en proporción
     // al ANCHO de la cara (2R): se conservan en primer plano y en plano general. La emoción la llevan cejas y párpados.
     const FW = 2 * R, rx0 = G.rx * FW, ry0 = G.ry * FW, ey = hy + G.y * FW;
-    const centre = view === "perfil" ? R * 0.5 : view === "tres" ? side * R * 0.45 : 0, half = (G.sep * FW) / 2;
-    const eyesX = view === "perfil" ? [centre] : view === "tres" ? [centre - half * 0.85, centre + half * 0.95] : [-half, half];
+    const centre = hv === "perfil" ? R * 0.5 : hv === "tres" ? side * R * 0.45 : 0, half = (G.sep * FW) / 2;
+    const eyesX = hv === "perfil" ? [centre] : hv === "tres" ? [centre - half * 0.85, centre + half * 0.95] : [-half, half];
     const scale0 = { round: 1, small: 0.78 }[E.eyeShape] ?? 1, wide = E.eyeShape === "round" && E.eye > 1.1 ? 1.22 : 1;
     eyesX.forEach((u, i) => {
-      const far = view === "tres" && i === 0, ex = X(u), rx = rx0 * (far ? 0.85 : 1) * scale0 * wide, ryFull = ry0 * scale0 * wide;
+      const far = hv === "tres" && i === 0, ex = X(u), rx = rx0 * (far ? 0.85 : 1) * scale0 * wide, ryFull = ry0 * scale0 * wide;
       const open = clamp((1 - blink) * (E.eyeShape === "half" ? 0.55 : E.eyeShape === "droop" ? 0.7 : 1), 0, 1), ry = ryFull * open;
       const px = ex + (look[0] + (E.eyeShape === "side" ? 0.6 : 0)) * rx * 0.6 * dir, py = ey + look[1] * ryFull * 0.4;
       if (E.eyeShape === "happy" || open < 0.25) {
@@ -343,24 +347,24 @@ export function drawCharacter(ch, sk, opts = {}) {
         out.push({ d: ellipse(px, py, rx, ryFull), fill: ch.eyes, depth: dH + 1 });
         out.push({ d: ellipse(px + rx * 0.3 * dir, py - ryFull * 0.38, rx * 0.28, rx * 0.28), fill: "#ffffff", alpha: 0.9, depth: dH + 1.1 });   // brillo pequeño
       }
-      if (E.eyeShape === "angry") { const k = (i === 0 ? 1 : -1) * dir * (view === "frente" ? 1 : -1); out.push({ d: `M${f(px - rx * 1.3)},${f(py - ryFull * 0.9 + k * ryFull * 0.5)} L${f(px + rx * 1.3)},${f(py - ryFull * 0.9 - k * ryFull * 0.5)}`, stroke: ink, lw: lw * 0.8, depth: dH + 1.05 }); }
+      if (E.eyeShape === "angry") { const k = (i === 0 ? 1 : -1) * dir * (hv === "frente" ? 1 : -1); out.push({ d: `M${f(px - rx * 1.3)},${f(py - ryFull * 0.9 + k * ryFull * 0.5)} L${f(px + rx * 1.3)},${f(py - ryFull * 0.9 - k * ryFull * 0.5)}`, stroke: ink, lw: lw * 0.8, depth: dH + 1.05 }); }
       // ceja: la que más expresa (sorpresa = arriba; enfado = abajo y hacia dentro; miedo/tristeza = el extremo interior sube)
-      const [ang, hgt] = E.brow, bw = rx * 1.6, by = ey - ry0 * 2.3 + hgt * R * 0.9, inner = view === "frente" ? (u < 0 ? 1 : -1) : (i === 0 ? 1 : -1), tilt = ang * D * inner * dir;
+      const [ang, hgt] = E.brow, bw = rx * 1.6, by = ey - ry0 * 2.3 + hgt * R * 0.9, inner = hv === "frente" ? (u < 0 ? 1 : -1) : (i === 0 ? 1 : -1), tilt = ang * D * inner * dir;
       out.push({ d: `M${f(ex - bw * Math.cos(tilt))},${f(by - bw * Math.sin(tilt))} Q${f(ex)},${f(by - bw * 0.22)} ${f(ex + bw * Math.cos(tilt))},${f(by + bw * Math.sin(tilt))}`, stroke: ink, lw: lw * 1.1, depth: dH + 1.4 });
     });
     // nariz
-    out.push(view === "perfil" ? { d: `M${f(X(R * 0.86))},${f(hy - R * 0.02)} Q${f(X(R * 1.1))},${f(hy + R * 0.2)} ${f(X(R * 0.86))},${f(hy + R * 0.28)}`, fill: skin, stroke: ink, lw, depth: dH + 0.9 } : { d: `M${f(X(side * R * 0.32))},${f(hy + R * 0.22)} Q${f(X(side * R * 0.32 + R * 0.06))},${f(hy + R * 0.3)} ${f(X(side * R * 0.32 - R * 0.02))},${f(hy + R * 0.33)}`, stroke: ink, lw: lw * 0.8, depth: dH + 0.9 });
+    out.push(hv === "perfil" ? { d: `M${f(X(R * 0.86))},${f(hy - R * 0.02)} Q${f(X(R * 1.1))},${f(hy + R * 0.2)} ${f(X(R * 0.86))},${f(hy + R * 0.28)}`, fill: skin, stroke: ink, lw, depth: dH + 0.9 } : { d: `M${f(X(side * R * 0.32))},${f(hy + R * 0.22)} Q${f(X(side * R * 0.32 + R * 0.06))},${f(hy + R * 0.3)} ${f(X(side * R * 0.32 - R * 0.02))},${f(hy + R * 0.33)}`, stroke: ink, lw: lw * 0.8, depth: dH + 0.9 });
     // boca
-    const m = mouthD(mouth && mouth !== "X" ? mouth : E.mouth, X(side * R * 0.3 + (view === "perfil" ? R * 0.18 : 0)), hy + R * 0.48, R * (view === "perfil" ? 0.36 : 0.5) * (1 + 0.15 * (E.mouth === "laugh")));
+    const m = mouthD(mouth && mouth !== "X" ? mouth : E.mouth, X(side * R * 0.3 + (hv === "perfil" ? R * 0.18 : 0)), hy + R * 0.48, R * (hv === "perfil" ? 0.36 : 0.5) * (1 + 0.15 * (E.mouth === "laugh")));
     out.push({ d: m.d, fill: m.fill, stroke: ink, lw: lw * 1.05, depth: dH + 1 });
-    if (ch.cheeks && (E.blush ?? 0.25) > 0) for (const u of view === "perfil" ? [R * 0.35] : view === "tres" ? [R * 0.6] : [-R * 0.55, R * 0.55]) out.push({ d: ellipse(X(u), hy + R * 0.35, R * 0.13, R * 0.08), fill: "#ff7d7d", alpha: 0.25 + 0.4 * (E.blush ?? 0.25), depth: dH + 0.95 });
+    if (ch.cheeks && (E.blush ?? 0.25) > 0) for (const u of hv === "perfil" ? [R * 0.35] : hv === "tres" ? [R * 0.6] : [-R * 0.55, R * 0.55]) out.push({ d: ellipse(X(u), hy + R * 0.35, R * 0.13, R * 0.08), fill: "#ff7d7d", alpha: 0.25 + 0.4 * (E.blush ?? 0.25), depth: dH + 0.95 });
   }
   // accesorios
   for (const acc of ch.accessories) {
-    if (acc === "gafas" && !back) { const G = { ...MIRADA, ...(ch.mirada ?? {}) }, FW = 2 * R, c0 = view === "perfil" ? R * 0.5 : view === "tres" ? side * R * 0.45 : 0, h0 = (G.sep * FW) / 2;
+    if (acc === "gafas" && !hback) { const G = { ...MIRADA, ...(ch.mirada ?? {}) }, FW = 2 * R, c0 = hv === "perfil" ? R * 0.5 : hv === "tres" ? side * R * 0.45 : 0, h0 = (G.sep * FW) / 2;
       // montura FINA y lentes amplias alrededor del ojo: un solo anillo, no tres
-      for (const u of view === "perfil" ? [c0] : view === "tres" ? [c0 - h0 * 0.85, c0 + h0 * 0.95] : [-h0, h0]) out.push({ d: ellipse(X(u), hy + G.y * FW, FW * 0.13, FW * 0.12), stroke: ink, lw: lw * 0.55, depth: dH + 1.6 });
-      if (view !== "perfil") out.push({ d: `M${f(X(view === "tres" ? c0 - h0 * 0.85 + FW * 0.13 : -h0 + FW * 0.13))},${f(hy + G.y * FW)} L${f(X(view === "tres" ? c0 + h0 * 0.95 - FW * 0.13 : h0 - FW * 0.13))},${f(hy + G.y * FW)}`, stroke: ink, lw: lw * 0.55, depth: dH + 1.6 }); }
+      for (const u of hv === "perfil" ? [c0] : hv === "tres" ? [c0 - h0 * 0.85, c0 + h0 * 0.95] : [-h0, h0]) out.push({ d: ellipse(X(u), hy + G.y * FW, FW * 0.13, FW * 0.12), stroke: ink, lw: lw * 0.55, depth: dH + 1.6 });
+      if (hv !== "perfil") out.push({ d: `M${f(X(hv === "tres" ? c0 - h0 * 0.85 + FW * 0.13 : -h0 + FW * 0.13))},${f(hy + G.y * FW)} L${f(X(hv === "tres" ? c0 + h0 * 0.95 - FW * 0.13 : h0 - FW * 0.13))},${f(hy + G.y * FW)}`, stroke: ink, lw: lw * 0.55, depth: dH + 1.6 }); }
     if (acc === "gorra") { out.push({ d: smoothPath([[hx - R * 1.02, hy - R * 0.25], [hx - R * 0.8, hy - R * 0.95], [hx, hy - R * 1.12], [hx + R * 0.8, hy - R * 0.95], [hx + R * 1.02, hy - R * 0.25]], true), fill: ch.top.color, stroke: ink, lw, depth: dH + 0.7 }); out.push({ d: ellipse(X(R * 0.95), hy - R * 0.28, R * 0.55, R * 0.12), fill: shade(ch.top.color, -0.15), stroke: ink, lw, depth: dH + 0.75 }); }
     if (acc === "auriculares") { out.push({ d: `M${f(hx - R * 1.05)},${f(hy)} Q${f(hx)},${f(hy - R * 1.75)} ${f(hx + R * 1.05)},${f(hy)}`, stroke: ink, lw: lw * 2.2, depth: dH + 0.8 }); for (const k of [-1, 1]) out.push({ d: rrect(hx + k * R * 1.05 - R * 0.17, hy - R * 0.25, R * 0.34, R * 0.5, R * 0.12), fill: "#2b2b33", stroke: ink, lw, depth: dH + 0.85 }); }
     if (acc === "lazo") out.push({ d: `M${f(hx + R * 0.4)},${f(hy - R * 0.95)} L${f(hx + R * 0.1)},${f(hy - R * 1.2)} L${f(hx + R * 0.1)},${f(hy - R * 0.7)} Z M${f(hx + R * 0.4)},${f(hy - R * 0.95)} L${f(hx + R * 0.7)},${f(hy - R * 1.2)} L${f(hx + R * 0.7)},${f(hy - R * 0.7)} Z`, fill: ch.top.color, stroke: ink, lw, depth: dH + 0.8 });
