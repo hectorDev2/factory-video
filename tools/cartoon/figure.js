@@ -465,20 +465,20 @@ export function caminar(body, u, { zancada = 1, view = "tres", altura = 1, brazo
       return { x: SL * 0.6 * (1 - 2 * k), lift: 0, ang: ang * D, stance: true, pivot: k < 0.14 ? "heel" : k > 0.72 ? "toe" : "flat" };
     }
     const k = (f - ST) / (1 - ST);
-    return { k, x: SL * 0.6 * (-1 + 2 * e(k)), lift: legL * 0.1 * altura * Math.sin(Math.PI * k) + B.ankleH * 0.3 * Math.sin(Math.PI * Math.min(1, k * 1.6)), ang: lerp(32, -12, e(k)) * D, stance: false };
+    return { k, x: SL * 0.6 * (-1 + 2 * e(k)), lift: legL * 0.13 * altura * Math.sin(Math.PI * k) + B.ankleH * 0.3 * Math.sin(Math.PI * Math.min(1, k * 1.6)), ang: lerp(32, -12, e(k)) * D, stance: false };
   };
   const F = { L: foot("L"), R: foot("R") };
   // ROTACIÓN: la pelvis gira con la pierna que va delante y el pecho a contratiempo (contrarrotación de hombros)
   const yaw = SL === 0 ? 0 : 10 * zancada * clamp((F.R.x - F.L.x) / (1.2 * SL), -1, 1);
   { const jy = A.pose(B, { view, pelvisYaw: yaw }).joints; for (const q of ["L", "R"]) hipOff[q] = P(jy.hip[q].x - jy.pelvis.x, jy.hip[q].y - jy.pelvis.y); }
   // AMORTIGUACIÓN («abajo»): tras apoyar el talón la rodilla cede un poco y el cuerpo baja; luego sube al pasar
-  const dip = ["L", "R"].reduce((m, q) => { const f = (((u + (q === "R" ? 0.5 : 0)) % 1) + 1) % 1, k = f / ST; return F[q].stance && k < 0.32 ? Math.max(m, Math.sin(Math.PI * k / 0.32)) : m; }, 0) * legL * 0.03 * zancada;
+  const dip = ["L", "R"].reduce((m, q) => { const f = (((u + (q === "R" ? 0.5 : 0)) % 1) + 1) % 1, k = f / ST; return F[q].stance && k < 0.32 ? Math.max(m, Math.sin(Math.PI * k / 0.32)) : m; }, 0) * legL * 0.045 * zancada;
   // Punto que NO se mueve en cada fase del apoyo: talón (al apoyar), tobillo (planta), punta (al despegar). Su posición
   // sigue la pista del pie plano (retrocede exactamente lo que avanza el cuerpo) más su desplazamiento con el pie plano.
   const off = { heel: {}, toe: {}, ankle: {} };
   for (const q of ["L", "R"]) { off.heel[q] = j0.heel[q].x - j0.ankle[q].x; off.toe[q] = j0.toe[q].x - j0.ankle[q].x; off.ankle[q] = 0; }
   const key = (q) => (F[q].pivot === "heel" ? "heel" : F[q].pivot === "toe" ? "toe" : "ankle");
-  const reach = legL * 0.99;   // pierna de apoyo casi estirada: el sube y baja de la cadera sale de la zancada, no de agacharse
+  const reach = legL * 0.997;   // pierna de apoyo casi estirada: el sube y baja de la cadera sale de la zancada, no de agacharse
   const target = { L: P(sideX.L + F.L.x, -B.ankleH - F.L.lift), R: P(sideX.R + F.R.x, -B.ankleH - F.R.lift) };
   let p, sk;
   for (let it = 0; it < 10; it++) {
@@ -518,7 +518,7 @@ export function clavesCaminar(body, opts = {}) {
   const S = Array.from({ length: 101 }, (_, i) => { const u = i / 200, p = caminar(body, u, opts), sk = A.pose(body, { ...p, view: opts.view ?? "tres" }); return { u, y: sk.joints.pelvis.y, gap: sk.joints.ankle.R.x - sk.joints.ankle.L.x }; });
   const abajo = S.reduce((m, q) => (q.y > m.y ? q : m)).u;
   const paso = S.filter((q) => q.u > abajo).reduce((m, q) => (Math.abs(q.gap) < Math.abs(m.gap) ? q : m)).u;
-  const arriba = S.filter((q) => q.u > abajo).reduce((m, q) => (q.y < m.y ? q : m)).u;
+  const arriba = S.filter((q) => q.u > paso && q.u <= 0.45).reduce((m, q) => (q.y < m.y ? q : m)).u;
   return { contacto: 0, abajo, paso, arriba };
 }
 
