@@ -91,7 +91,7 @@ export function crearEscena(spec) {
     }
   }
   // escritorio y teclado: resueltos una vez desde la postura final de teclear (como en el Lab)
-  const desks = new Map();
+  const desks = new Map(), estaticos = [];
   for (const o of objs.values()) {
     if (o.tipo !== "escritorio") continue;
     const sentarse = spec.acciones.find((a) => a.tipo === "sentarse" && a.en === o.junto), a = actors.get(sentarse?.quien);
@@ -100,16 +100,22 @@ export function crearEscena(spec) {
     const typing = (amount) => { const p = C.postura(A.POSES.sentado({ seatY: a.seatY }), { actividad: "teclear", amount });
       p.L = { ...p.L, hip: p.L.hip - 6, knee: p.L.knee + 18, ankle: (p.L.ankle ?? 0) - 20 };   // el pie lejano retrasado: los dos zapatos se distinguen (≈2 largos de pie)
       return a.ch.pose(p); };
-    const sk = typing(1), u = a.ch.body.rFore[1] * 2 * a.sc * C.HAND_K, top = floor + C.deskTopFor(sk) * a.sc, s = (floor - top) / 300, w = 520 * s, sd = u * 2.6;
+    const sk = typing(1), u = a.ch.body.rFore[1] * 2 * a.sc * C.HAND_K, top = floor + C.deskTopFor(sk) * a.sc, s = (floor - top) / 300, w = 520 * s, sd = u * 2.4;
     const knee = W(sk.joints.knee.R), deskX = knee.x - u * 1.8 + w / 2, sh = W(sk.joints.shoulder.R), wristX = sh.x + (a.ch.body.upper * 0.3 + a.ch.body.fore * 0.92) * a.sc;
-    const L = 2.7, rec = C.PERSPECTIVA.recede, an = Math.hypot(rec.x, rec.y), o2 = { x: wristX + 0.5 * u - (rec.x / an) * u * L * 0.47 * 0.55, y: top - sd * 0.06 };
+    const L = 2.4, rec = C.PERSPECTIVA.recede, an = Math.hypot(rec.x, rec.y), o2 = { x: wristX + 0.5 * u - (rec.x / an) * u * L * 0.47 * 0.55, y: top - sd * 0.12 };
     let kb;
     for (let it = 0; it < 10; it++) {   // si una mano no llega, se ACERCA el teclado (nunca se estira el brazo)
       kb = C.keyboard3q({ o: o2, u, fc: 1, a: rec, L, D: 1.15, ink: a.ch.ink, lw: a.ch.lw * a.sc * 0.7, depth: 0.2 });
       const hs = [["R", 0.26], ["L", 0.7]].map(([side, sp]) => C.holdReach(a.ch, sk, side, "teclado", { kb, s: sp }, place, { t: 0.12, phase: side === "L" ? 0.5 : 0 }));
       const worst = Math.max(...hs.map((r) => (r.ok ? 0 : r.error))); if (!worst) break; o2.x -= worst * 0.7;
     }
-    desks.set(o.id, { o: o2, u, kb, deskX, s, sd, place, typing, silla });
+    // el teclado ENTERO sobre la tapa (con un margen), no colgando del borde: se mide contra el paralelogramo de la mesa
+    const skew = sd * (C.PERSPECTIVA.recede.x / -C.PERSPECTIVA.recede.y), xL = deskX - w / 2, xR = deskX + w / 2, m = u * 0.12;
+    for (const [nombre, q] of [["esquina cercana", kb.at(0, 0)], ["esquina izquierda lejana", kb.at(1, 0)], ["esquina derecha cercana", kb.at(0, 1)], ["esquina lejana", kb.at(1, 1)]]) {
+      const k = (top - q.y) / sd, x0 = xL + skew * k, x1 = xR + skew * k;
+      if (k < m / sd || k > 1 - m / sd || q.x < x0 + m || q.x > x1 - m) estaticos.push(`${o.id}: el teclado (${nombre}) no queda sobre la tapa con margen (${Math.round(q.x)},${Math.round(q.y)})`);
+    }
+    desks.set(o.id, { o: o2, u, kb, deskX, s, sd, skew, top, w, place, typing, silla });
   }
 
   const sitPose = (a, u) => A.pose(a.Bt, { ...F.sentarse(a.Bt, u, { seatY: a.seatY }), view: "tres" });
@@ -166,6 +172,10 @@ export function crearEscena(spec) {
         if (c.pies > H * 0.05) checks.push(`${a.id} t=${t.toFixed(2)}: los pies no apoyan en el suelo (${Math.round(c.pies)} px)`);
         // sombra de contacto discreta entre el cuerpo y el asiento (refuerza el peso sin tapar la silueta)
         shapes.push({ d: C.ellipse(pel.x, seatTop - 1, a.Bt.rHip * a.sc * 1.05, a.Bt.rHip * a.sc * 0.2), fill: "#1b1030", alpha: 0.28, depth: -0.7, layer: "sombra" });
+        if (opts.marcas) for (const d of desks.values()) {   // guías de perspectiva: todas las líneas de fondo (mesa, teclado) comparten la misma dirección
+          const r = C.PERSPECTIVA.recede, n = Math.hypot(r.x, r.y), len = 420, g = (p0, col) => shapes.push({ d: `M${p0.x},${p0.y} l${(r.x / n) * len},${(r.y / n) * len}`, stroke: col, lw: 2.5, alpha: 0.85, depth: 997 });
+          g({ x: d.deskX - d.w / 2, y: d.top }, "#e11d48"); g({ x: d.deskX + d.w / 2, y: d.top }, "#e11d48"); g(d.kb.at(0, 0), "#16a34a"); g(d.kb.at(0, 1), "#16a34a");
+        }
         if (opts.marcas) for (const [pt, lab] of [[{ x: pel.x, y: seatTop }, "1 pelvis·asiento"], [{ x: face, y: pel.y - H * 0.12 }, "2 espalda·respaldo"], [{ x: e.x + (j.heel.R.x + j.toe.R.x) * a.sc / 2, y: floor }, "3 pies·suelo"]])
           shapes.push({ d: C.ellipse(pt.x, pt.y, 9, 9), fill: "#ffcc00", stroke: "#111", lw: 2, depth: 998 }, { text: lab, x: pt.x + 14, y: pt.y + (lab[0] === "3" ? 34 : lab[0] === "1" ? -18 : 0), size: 20, fill: "#111", weight: 700, align: "left", depth: 999 });
       }
@@ -173,12 +183,12 @@ export function crearEscena(spec) {
     return { shapes, checks };
   };
   const dur = Math.max(...spec.acciones.map((a) => a.hasta_t));
-  return { meta, duracion: dur, frame, plan, actors };
+  return { meta, duracion: dur, frame, plan, actors, estaticos };
 }
 
 /** Recorre toda la escena a `fps` y reúne cada fallo medido. → { ok, problemas, fotogramas } */
 export function verificar(spec, fps = 15) {
-  const sc = crearEscena(spec), problemas = new Set(); let n = 0;
+  const sc = crearEscena(spec), problemas = new Set(sc.estaticos); let n = 0;
   for (let t = 0; t <= sc.duracion + 1e-9; t += 1 / fps, n++) for (const c of sc.frame(t).checks) problemas.add(c);
   return { ok: problemas.size === 0, problemas: [...problemas], fotogramas: n, duracion: sc.duracion };
 }
@@ -195,7 +205,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     fs.writeFileSync(path.join(out, "revision.svg"), C.toSVG(shapes, { w: sc.meta.w, h: sc.meta.h, bg: sc.meta.fondo }));
     const cont = [...sc.actors.values()].map((a) => ({ quien: a.id, ...a.contactos })); console.log("contactos (px):", JSON.stringify(cont)); console.log(checks.length ? `❌ ${checks.join("\n   ")}` : "✅ tres contactos claros"); process.exit(checks.length ? 1 : 0);
   }
-  const total = Math.ceil(sc.duracion * fps) + 1, problemas = new Set();
+  const total = Math.ceil(sc.duracion * fps) + 1, problemas = new Set(sc.estaticos);
   for (let i = 0; i < total; i++) { const { shapes, checks } = sc.frame(i / fps); checks.forEach((c) => problemas.add(c)); fs.writeFileSync(path.join(out, `f${String(i).padStart(4, "0")}.svg`), C.toSVG(shapes, { w: sc.meta.w, h: sc.meta.h, bg: sc.meta.fondo })); }
   fs.writeFileSync(path.join(out, "informe.json"), JSON.stringify({ escena: path.basename(file), fotogramas: total, fps, duracion: sc.duracion, aprobado: problemas.size === 0, problemas: [...problemas] }, null, 1));
   console.log(problemas.size ? `❌ ${problemas.size} problemas:\n - ${[...problemas].slice(0, 12).join("\n - ")}` : `✅ ${total} fotogramas sin problemas → ${out}`);

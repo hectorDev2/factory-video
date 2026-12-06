@@ -496,9 +496,23 @@ export function prop(name, { x = 540, floorY = 1380, s = 1, color = "#c98b5a", p
   const ink = palette.ink, lw = 4 * Math.max(0.6, s), out = [], an = {}, S = (v) => v * s;
   const add = (d, fill, dd = 0, st = ink) => out.push({ d, fill, stroke: st, lw, depth: depth + dd });
   switch (name) {
-    case "escritorio": { const w = S(520), h = S(300), top = floorY - h; add(rrect(x - w / 2, top, w, S(36), S(10)), soft(color, top, top + S(36), 0.12), 0.2); for (const k of [-1, 1]) add(rrect(x + k * (w / 2 - S(40)) - S(18), top + S(30), S(36), h - S(30), S(8)), shade(color, -0.15)); add(rrect(x + S(40), top + S(36), S(180), S(110), S(8)), shade(color, -0.05), 0.1); an.topY = top; an.width = w;
-      // tablero visto desde arriba (cámara de tres cuartos algo elevada): una superficie donde APOYAR teclado, ratón o taza
-      if (surface > 0) { const sk = surface * (PERSP.recede.x / -PERSP.recede.y); /* la misma perspectiva que el teclado */ add(poly([[x - w / 2, top], [x + w / 2, top], [x + w / 2 + sk, top - surface], [x - w / 2 + sk, top - surface]]), shade(color, 0.12), 0.15); an.surface = { y0: top, y1: top - surface, skew: sk / surface, x0: x - w / 2, x1: x + w / 2 }; }
+    case "escritorio": {
+      const w = S(520), h = S(300), top = floorY - h, th = S(36), leg = S(30);
+      an.topY = top; an.width = w;
+      if (surface > 0) {
+        // MESA en perspectiva oblicua (la MISMA de teclado y taza): el fondo se aleja hacia arriba-derecha. Se ven la tapa, el borde frontal y
+        // el canto de la derecha; las cuatro patas nacen de las esquinas (las de atrás, más oscuras, quedan tras el tablero y el personaje).
+        const sk = surface * (PERSP.recede.x / -PERSP.recede.y), xL = x - w / 2, xR = x + w / 2, dk = shade(color, -0.18);
+        const lx = (px, back) => back ? px + sk : px, ly = (back) => back ? -surface : 0;   // desplazamiento del fondo
+        for (const [px, back] of [[xL + leg * 0.7, true], [xR - leg * 0.7, true]]) add(rrect(lx(px, back) - leg / 2, top + th - surface, leg, h - th, S(6)), dk, -0.3);   // patas traseras
+        add(poly([[xR, top], [xR + sk, top - surface], [xR + sk, top - surface + th], [xR, top + th]]), shade(color, -0.1), 0.12);       // canto derecho
+        add(poly([[xL, top], [xR, top], [xR + sk, top - surface], [xL + sk, top - surface]]), shade(color, 0.12), 0.15);               // tapa
+        add(rrect(xL, top, w, th, S(6)), soft(color, top, top + th, 0.12), 0.2);                                                        // borde frontal (alineado con el frente de la tapa)
+        for (const px of [xL + leg * 0.7, xR - leg * 0.7]) add(rrect(px - leg / 2, top + th, leg, h - th, S(6)), shade(color, -0.15), 0.18);   // patas delanteras hasta el suelo
+        an.surface = { y0: top, y1: top - surface, skew: sk / surface, x0: xL, x1: xR };
+      } else {
+        add(rrect(x - w / 2, top, w, th, S(10)), soft(color, top, top + th, 0.12), 0.2); for (const k of [-1, 1]) add(rrect(x + k * (w / 2 - S(40)) - S(18), top + S(30), S(36), h - S(30), S(8)), shade(color, -0.15)); add(rrect(x + S(40), top + th, S(180), S(110), S(8)), shade(color, -0.05), 0.1);
+      }
       break; }
     case "silla": { const seat = floorY - S(190); add(rrect(x - S(110), seat, S(220), S(34), S(12)), soft(color, seat, seat + S(34), 0.12), 0.2); add(rrect(x - S(120), seat - S(260), S(40), S(270), S(14)), shade(color, -0.1), -0.3); add(rrect(x - S(12), seat + S(30), S(24), S(130), S(8)), "#55555f"); add(`M${f(x - S(80))},${f(floorY - S(6))} L${f(x + S(80))},${f(floorY - S(6))}`, null, 0, ink); an.seatY = seat; an.seatX = x; break; }
     case "computadora": { const by = floorY; add(rrect(x - S(150), by - S(230), S(300), S(190), S(14)), "#2b2d3a", 0.1); add(rrect(x - S(132), by - S(214), S(264), S(156), S(8)), screen ?? { type: "linear", x0: 0, y0: by - S(214), x1: 0, y1: by - S(58), stops: [[0, "#6ee7ff"], [1, "#7f5af0"]] }, 0.15, null); add(rrect(x - S(22), by - S(44), S(44), S(40), S(6)), "#3a3c4a", 0.05); add(rrect(x - S(160), by - S(10), S(220), S(14), S(6)), "#d9dbe6", 0.2); an.screen = { x: x - S(132), y: by - S(214), w: S(264), h: S(156) }; break; }
