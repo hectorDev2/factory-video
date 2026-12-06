@@ -449,7 +449,7 @@ export function lineOfAction(sk, { x = 0, y = 0, scale = 1, facing = 1 } = {}) {
  * → pose de anatomy.js + { avance }: cuánto avanza el personaje por ciclo (unidades del cuerpo). En la película:
  *   u = distancia / avance; x del personaje = x0 + distancia * escala * facing. Así el pie apoyado no patina.
  */
-export function caminar(body, u, { zancada = 1, view = "tres", altura = 1, brazos = 1, lean = 5, pista = 1 } = {}) {
+export function caminar(body, u, { zancada = 1, view = "tres", altura = 1, brazos = 1, lean = 5, pista = 0.2 } = {}) {
   const B = body, legL = B.thigh + B.shin, SL = legL * 0.55 * zancada, ST = 0.6;
   const base = A.pose(B, { view }), j0 = base.joints, standY = j0.pelvis.y;
   const hipOff = { L: P(j0.hip.L.x - j0.pelvis.x, j0.hip.L.y - j0.pelvis.y), R: P(j0.hip.R.x - j0.pelvis.x, j0.hip.R.y - j0.pelvis.y) };
@@ -461,7 +461,7 @@ export function caminar(body, u, { zancada = 1, view = "tres", altura = 1, brazo
     const f = (((u + (s === "R" ? 0.5 : 0)) % 1) + 1) % 1;
     if (f < ST) {
       const k = f / ST;
-      const ang = k < 0.14 ? -16 * (1 - k / 0.14) : k > 0.72 ? 32 * e((k - 0.72) / 0.28) : 0;   // talón · plano · punta
+      const ang = k < 0.14 ? -13 * (1 - k / 0.14) : k > 0.72 ? 32 * e((k - 0.72) / 0.28) : 0;   // talón · plano · punta
       return { x: SL * 0.6 * (1 - 2 * k), lift: 0, ang: ang * D, stance: true, pivot: k < 0.14 ? "heel" : k > 0.72 ? "toe" : "flat" };
     }
     const k = (f - ST) / (1 - ST);
@@ -492,7 +492,7 @@ export function caminar(body, u, { zancada = 1, view = "tres", altura = 1, brazo
     p = { ...A.NEUTRAL(), view, lean, curve: 2, pelvis: [0, py + dip], pelvisYaw: yaw, chestYaw: -0.65 * yaw };
     for (const q of ["L", "R"]) p = A.solveLimb(B, p, q, "pierna", [target[q].x, target[q].y]).pose;
     sk = A.pose(B, p);
-    for (const q of ["L", "R"]) { const kn = sk.joints.knee[q], an = sk.joints.ankle[q], aS = Math.atan2(an.y - kn.y, an.x - kn.x); p[q] = { ...p[q], ankle: (F[q].ang - aS + Math.PI / 2) / D }; }
+    for (const q of ["L", "R"]) { const kn = sk.joints.knee[q], an = sk.joints.ankle[q], aS = Math.atan2(an.y - kn.y, an.x - kn.x); p[q] = { ...p[q], ankle: clamp((F[q].ang - aS + Math.PI / 2) / D, A.LIMITS.ankle[0] + 0.5, A.LIMITS.ankle[1] - 0.5) }; }
     sk = A.pose(B, p);
     let err = 0;
     for (const q of ["L", "R"]) {
