@@ -215,12 +215,13 @@ export async function runLab(spec, outDir) {
       const c = C.makeCharacter(sp), Bw = A.bodyInView(c.body, "tres"), keys = C.clavesCaminar(Bw), cy = 300 + r * rowH, sc5 = 250 / c.body.height;
       // poses clave en orden
       if (!(keys.contacto < keys.abajo && keys.abajo < keys.paso && keys.paso < keys.arriba && keys.arriba < 0.5)) fail("caminar_claves", `${sp.id}: poses clave fuera de orden ${JSON.stringify(keys)}`); else pass("caminar_claves");
-      const us = [0, keys.abajo, keys.paso, keys.arriba, 0.5, 0.5 + keys.abajo, 0.5 + keys.paso, 0.5 + keys.arriba], names = ["contacto", "apoyo", "paso", "impulso"];
+      const us = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => i / 8), names = ["contacto", "apoyo", "paso", "impulso"];
       us.forEach((u, k) => {
         const p = C.caminar(Bw, u, opcs(sp.id)), sk = A.pose(Bw, { ...C.postura(p, { t: u }), view: "tres" }), cx = 110 + k * fw;
         const ropa = { vx: speed / sc5, t: u * (p.avance / speed) * sc5 };
         shapes.push(...C.drawCharacter(c, sk, { x: cx, y: cy, scale: sc5, view: "tres", expression: "neutral", ropa }));
         shapes.push(label(`${k + 1} ${names[k % 4]}`, cx - 10, cy + 30));
+        for (const q of ["L", "R"]) if (!p.apoyo[q]) { const a = sk.joints.ankle[q]; shapes.push({ d: C.ellipse(cx + a.x * sc5, cy + a.y * sc5 + 9, 6, 6), fill: "none", stroke: q === "R" ? "#0a84ff" : "#ff6b6b", lw: 2, depth: 998 }); }
         for (const q of ["L", "R"]) if (p.apoyo[q]) { const a = sk.joints[p.pivote[q] ?? "ankle"][q]; shapes.push({ d: C.ellipse(cx + a.x * sc5, cy + a.y * sc5 + 9, 6, 6), fill: q === "R" ? "#0a84ff" : "#ff6b6b", stroke: "#111", lw: 1.5, depth: 998 }); }
         const iss = C.ropaIssues(c, sk, { ropa });
         if (iss.length) fail("ropa", `${sp.id} ${names[k % 4]}: ${iss.join("; ")}`); else pass("ropa");
@@ -254,11 +255,12 @@ export async function runLab(spec, outDir) {
     // hoja de revisión de PERFIL: sin tapar un pie con otro se lee cuál sostiene el peso y cuál avanza
     { const ps = [];
       CAST.forEach((sp, r) => { const c = C.makeCharacter(sp), Bp = A.bodyInView(c.body, "perfil"), keysP = C.clavesCaminar(Bp, { view: "perfil" }), cy = 300 + r * rowH, sc5 = 250 / c.body.height;
-        [0, keysP.abajo, keysP.paso, keysP.arriba, 0.5, 0.5 + keysP.abajo, 0.5 + keysP.paso, 0.5 + keysP.arriba].forEach((u, k) => {
+        [0, 1, 2, 3, 4, 5, 6, 7].map((i) => i / 8).forEach((u, k) => {
           const p = C.caminar(Bp, u, { ...opcs(sp.id), view: "perfil" }), sk = A.pose(Bp, { ...C.postura(p, { t: u }), view: "perfil" }), cx = 110 + k * fw;
           ps.push(...C.drawCharacter(c, sk, { x: cx, y: cy, scale: sc5, view: "perfil", expression: "neutral", ropa: { vx: speed / sc5, t: u * (p.avance / speed) * sc5 } }));
           ps.push(label(`${k + 1} ${["contacto", "apoyo", "paso", "impulso"][k % 4]}`, cx - 10, cy + 30));
-          for (const q of ["L", "R"]) if (p.apoyo[q]) { const a = sk.joints[p.pivote[q] ?? "ankle"][q]; ps.push({ d: C.ellipse(cx + a.x * sc5, cy + a.y * sc5 + 9, 6, 6), fill: q === "R" ? "#0a84ff" : "#ff6b6b", stroke: "#111", lw: 1.5, depth: 998 }); } });
+          for (const q of ["L", "R"]) if (!p.apoyo[q]) { const a = sk.joints.ankle[q]; ps.push({ d: C.ellipse(cx + a.x * sc5, cy + a.y * sc5 + 9, 6, 6), fill: "none", stroke: q === "R" ? "#0a84ff" : "#ff6b6b", lw: 2, depth: 998 }); }
+        for (const q of ["L", "R"]) if (p.apoyo[q]) { const a = sk.joints[p.pivote[q] ?? "ankle"][q]; ps.push({ d: C.ellipse(cx + a.x * sc5, cy + a.y * sc5 + 9, 6, 6), fill: q === "R" ? "#0a84ff" : "#ff6b6b", stroke: "#111", lw: 1.5, depth: 998 }); } });
         ps.push(label(sp.id, 20, cy - 270)); });
       write("caminata-perfil.svg", ps, 110 + frames * fw, 300 + CAST.length * rowH - 40); }
     write("diagnostico.svg", dshapes, 110 + 5 * 230, 300 + CAST.length * rowH - 40);

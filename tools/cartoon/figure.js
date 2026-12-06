@@ -505,7 +505,7 @@ export function caminar(body, u, { zancada = 1, view = "tres", altura = 1, brazo
     if (err < 0.05) break;
   }
   // brazos a contratiempo: el brazo de un lado va hacia atrás cuando su pierna va delante; codo más doblado delante
-  for (const q of ["L", "R"]) { const k = SL === 0 ? 0 : clamp(F[q].x / (SL * 0.6), -1, 1), sh = -24 * brazos * Math.max(zancada, 0.7) * k; p[q] = { ...p[q], shoulder: sh, elbow: 12 + 34 * Math.max(0, sh / 24) * Math.min(brazos, 1.2) }; }
+  for (const q of ["L", "R"]) { const k = SL === 0 ? 0 : clamp(F[q].x / (SL * 0.6), -1, 1); let sh = -24 * brazos * Math.max(zancada, 0.7) * k; if (sh < 0) sh *= 0.55; p[q] = { ...p[q], shoulder: sh, elbow: 12 + 34 * Math.max(0, sh / 24) * Math.min(brazos, 1.2) }; }
   p.shrug = 0.04 * Math.cos(4 * Math.PI * u);
   p.contacts = ["L", "R"].filter((q) => F[q].stance).map((q) => ({ point: F[q].pivot === "toe" ? "toe" : "heel", side: q, to: "suelo" }));
   return { ...p, avance: 2 * SL, apoyo: { L: F.L.stance, R: F.R.stance }, pivote: { L: F.L.stance ? key("L") : null, R: F.R.stance ? key("R") : null } };
