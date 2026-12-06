@@ -1,7 +1,206 @@
 {
   "_nota": "Escenarios de la biblioteca: cada uno es un decorado de C.room()/C.street() con su paleta. Una variante cambia la paleta (hora del día, ambiente) sin tocar la geometría.",
-  "oficina":   { "descripcion": "oficina con ventana y puerta", "constructor": "room", "tipo": "oficina", "paleta": "oficina", "ventana": true, "puerta": true, "variantes": { "noche": { "paleta": "noche" }, "tarde": { "paleta": "atardecer" } } },
-  "dormitorio":{ "descripcion": "dormitorio con ventana y puerta", "constructor": "room", "tipo": "dormitorio", "paleta": "atardecer", "ventana": true, "puerta": true, "variantes": { "noche": { "paleta": "noche" }, "menta": { "paleta": "menta" } } },
-  "aula":      { "descripcion": "aula con pizarra y ventana", "constructor": "room", "tipo": "aula", "paleta": "aula", "ventana": true, "puerta": true, "variantes": { "noche": { "paleta": "noche" } } },
-  "calle":     { "descripcion": "calle con edificios", "constructor": "street", "paleta": "atardecer", "variantes": { "noche": { "paleta": "noche" }, "dia": { "paleta": "menta" } } }
+  "oficina": {
+    "descripcion": "oficina con ventana y puerta",
+    "constructor": "room",
+    "tipo": "oficina",
+    "paleta": "oficina",
+    "ventana": true,
+    "puerta": true,
+    "variantes": {
+      "noche": {
+        "paleta": "noche"
+      },
+      "tarde": {
+        "paleta": "atardecer"
+      }
+    }
+  },
+  "dormitorio": {
+    "descripcion": "dormitorio con ventana y puerta",
+    "constructor": "room",
+    "tipo": "dormitorio",
+    "paleta": "atardecer",
+    "ventana": true,
+    "puerta": true,
+    "variantes": {
+      "noche": {
+        "paleta": "noche"
+      },
+      "menta": {
+        "paleta": "menta"
+      }
+    }
+  },
+  "aula": {
+    "descripcion": "aula con pizarra y ventana",
+    "constructor": "room",
+    "tipo": "aula",
+    "paleta": "aula",
+    "ventana": true,
+    "puerta": true,
+    "variantes": {
+      "noche": {
+        "paleta": "noche"
+      }
+    }
+  },
+  "calle": {
+    "descripcion": "calle con edificios",
+    "constructor": "street",
+    "paleta": "atardecer",
+    "variantes": {
+      "noche": {
+        "paleta": "noche"
+      },
+      "dia": {
+        "paleta": "menta"
+      }
+    }
+  },
+  "andenes_inca": {
+    "descripcion": "andenes de cultivo y casa de piedra inca",
+    "constructor": "decorado",
+    "tipo": "andenes_inca",
+    "hora": "dia",
+    "epocas": [
+      "siglo15"
+    ],
+    "variantes": {
+      "noche": {
+        "hora": "noche"
+      },
+      "tarde": {
+        "hora": "tarde"
+      }
+    }
+  },
+  "ciudad_inca": {
+    "descripcion": "pueblo inca de piedra con puertas trapezoidales",
+    "constructor": "decorado",
+    "tipo": "ciudad_inca",
+    "hora": "dia",
+    "epocas": [
+      "siglo15",
+      "siglo16"
+    ],
+    "variantes": {
+      "noche": {
+        "hora": "noche"
+      },
+      "tarde": {
+        "hora": "tarde"
+      }
+    }
+  },
+  "campamento_conquista": {
+    "descripcion": "campamento español con carpas y estandarte",
+    "constructor": "decorado",
+    "tipo": "campamento_conquista",
+    "hora": "dia",
+    "epocas": [
+      "siglo16"
+    ],
+    "variantes": {
+      "noche": {
+        "hora": "noche"
+      },
+      "tarde": {
+        "hora": "tarde"
+      }
+    }
+  },
+  "plaza_virreinal": {
+    "descripcion": "plaza con catedral, portales y balcones de cajón",
+    "constructor": "decorado",
+    "tipo": "plaza_virreinal",
+    "hora": "dia",
+    "epocas": [
+      "siglo16",
+      "siglo17",
+      "siglo18",
+      "siglo19"
+    ],
+    "variantes": {
+      "noche": {
+        "hora": "noche"
+      },
+      "tarde": {
+        "hora": "tarde"
+      }
+    }
+  },
+  "casona_interior": {
+    "descripcion": "salón de casona con zócalo de madera y araña de luz",
+    "constructor": "decorado",
+    "tipo": "casona_interior",
+    "hora": "dia",
+    "epocas": [
+      "siglo17",
+      "siglo18",
+      "siglo19"
+    ],
+    "variantes": {
+      "noche": {
+        "hora": "noche"
+      },
+      "tarde": {
+        "hora": "tarde"
+      }
+    }
+  },
+  "pueblo_andino": {
+    "descripcion": "pueblo andino de adobe con iglesia",
+    "constructor": "decorado",
+    "tipo": "pueblo_andino",
+    "hora": "dia",
+    "epocas": [
+      "siglo17",
+      "siglo18",
+      "siglo20"
+    ],
+    "variantes": {
+      "noche": {
+        "hora": "noche"
+      },
+      "tarde": {
+        "hora": "tarde"
+      }
+    }
+  },
+  "calle_republicana": {
+    "descripcion": "calle de casas con balcón de cajón y faroles",
+    "constructor": "decorado",
+    "tipo": "calle_republicana",
+    "hora": "dia",
+    "epocas": [
+      "siglo19",
+      "siglo20"
+    ],
+    "variantes": {
+      "noche": {
+        "hora": "noche"
+      },
+      "tarde": {
+        "hora": "tarde"
+      }
+    }
+  },
+  "puerto_callao": {
+    "descripcion": "puerto con barcos de vela y muelle",
+    "constructor": "decorado",
+    "tipo": "puerto_callao",
+    "hora": "dia",
+    "epocas": [
+      "siglo19"
+    ],
+    "variantes": {
+      "noche": {
+        "hora": "noche"
+      },
+      "tarde": {
+        "hora": "tarde"
+      }
+    }
+  }
 }

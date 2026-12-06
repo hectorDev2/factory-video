@@ -1,0 +1,921 @@
+{
+ "siglo15": {
+  "nombre": "Siglo XV — Tahuantinsuyo",
+  "anios": "1400-1500",
+  "contexto": "Imperio inca en expansión: andenes de cultivo, muros de piedra con puertas trapezoidales, techos de ichu, chasquis y quipus.",
+  "escenarios": [
+   "andenes_inca",
+   "ciudad_inca"
+  ],
+  "trajes": {
+   "sapa_inca": {
+    "descripcion": "unku granate con mascaipacha (borla roja) y orejeras de oro",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "vestido",
+      "color": "#8a1f2d"
+     },
+     "shoes": "#c9a15a"
+    },
+    "accesorios": [
+     "mascaipacha",
+     "orejeras"
+    ],
+    "peinado": {
+     "style": "paje",
+     "color": "#1f1612"
+    }
+   },
+   "noble_inca": {
+    "descripcion": "unku turquesa con llauto y orejeras",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "vestido",
+      "color": "#2f8f83"
+     },
+     "shoes": "#c9a15a"
+    },
+    "accesorios": [
+     {
+      "tipo": "llauto",
+      "color": "#c0392b"
+     },
+     "orejeras"
+    ],
+    "peinado": {
+     "style": "paje",
+     "color": "#1f1612"
+    }
+   },
+   "mujer_inca": {
+    "descripcion": "acsu (vestido) con lliclla (manto) y trenzas",
+    "estilo": "femenino",
+    "outfit": {
+     "top": {
+      "type": "vestido",
+      "color": "#b5453a"
+     },
+     "shoes": "#c9a15a"
+    },
+    "accesorios": [
+     {
+      "tipo": "chal",
+      "color": "#2f8f83"
+     }
+    ],
+    "peinado": {
+     "style": "trenzas",
+     "color": "#1f1612"
+    }
+   },
+   "campesino_inca": {
+    "descripcion": "unku sencillo de lana y chullo",
+    "estilo": "neutro",
+    "outfit": {
+     "top": {
+      "type": "vestido",
+      "color": "#b89a6a"
+     },
+     "shoes": "#a8845a"
+    },
+    "accesorios": [
+     {
+      "tipo": "chullo",
+      "color": "#b5453a"
+     }
+    ],
+    "peinado": {
+     "style": "paje",
+     "color": "#1f1612"
+    }
+   },
+   "chasqui": {
+    "descripcion": "mensajero: camiseta roja, falda corta y plumas",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "camiseta",
+      "color": "#c0392b"
+     },
+     "bottom": {
+      "type": "shorts",
+      "color": "#e8d9a8"
+     },
+     "shoes": "#a8845a"
+    },
+    "accesorios": [
+     "plumas"
+    ],
+    "peinado": {
+     "style": "paje",
+     "color": "#1f1612"
+    }
+   },
+   "guerrero_inca": {
+    "descripcion": "túnica acolchada y tocado de plumas",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "chaqueta",
+      "color": "#8a5a38"
+     },
+     "bottom": {
+      "type": "shorts",
+      "color": "#b89a6a"
+     },
+     "shoes": "#a8845a"
+    },
+    "accesorios": [
+     "plumas"
+    ],
+    "peinado": {
+     "style": "paje",
+     "color": "#1f1612"
+    }
+   }
+  }
+ },
+ "siglo16": {
+  "nombre": "Siglo XVI — Conquista y primeros virreyes",
+  "anios": "1500-1600",
+  "contexto": "Llegada de los españoles (Cajamarca, 1532), fundación de Lima (1535), guerras civiles y organización del virreinato.",
+  "escenarios": [
+   "campamento_conquista",
+   "ciudad_inca",
+   "plaza_virreinal"
+  ],
+  "trajes": {
+   "conquistador": {
+    "descripcion": "jubón rojo, calzas, morrión, gorguera y capa",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "chaqueta",
+      "color": "#8a1f2d"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#3a2d4a"
+     },
+     "shoes": "#3a2418"
+    },
+    "accesorios": [
+     "morrion",
+     "gorguera",
+     {
+      "tipo": "capa",
+      "color": "#7a1f2b"
+     }
+    ],
+    "peinado": {
+     "style": "corto",
+     "color": "#2a1d1a"
+    },
+    "vello": {
+     "tipo": "barba_bigote"
+    }
+   },
+   "arcabucero": {
+    "descripcion": "soldado: jubón de cuero, calzas rojas y morrión",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "chaqueta",
+      "color": "#6b4a2e"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#8a1f2d"
+     },
+     "shoes": "#3a2418"
+    },
+    "accesorios": [
+     "morrion"
+    ],
+    "peinado": {
+     "style": "corto",
+     "color": "#2a1d1a"
+    },
+    "vello": {
+     "tipo": "bigote"
+    }
+   },
+   "dama_espanola": {
+    "descripcion": "vestido oscuro con gorguera y peineta",
+    "estilo": "femenino",
+    "outfit": {
+     "top": {
+      "type": "vestido",
+      "color": "#2a2036"
+     },
+     "shoes": "#2a1a1f"
+    },
+    "accesorios": [
+     "gorguera",
+     "peineta"
+    ],
+    "peinado": {
+     "style": "mono_bajo",
+     "color": "#2a1d1a"
+    }
+   },
+   "fraile": {
+    "descripcion": "hábito pardo con capucha y cruz",
+    "estilo": "neutro",
+    "outfit": {
+     "top": {
+      "type": "abrigo",
+      "color": "#6b4a2e"
+     },
+     "bottom": {
+      "type": "falda",
+      "color": "#6b4a2e"
+     },
+     "shoes": "#3a2418"
+    },
+    "accesorios": [
+     {
+      "tipo": "capucha",
+      "color": "#6b4a2e"
+     },
+     "cruz"
+    ],
+    "peinado": {
+     "style": "rapado",
+     "color": "#3a2a22"
+    },
+    "vello": {
+     "tipo": "barba"
+    }
+   },
+   "indigena_trabajador": {
+    "descripcion": "camisa de lana, poncho y chullo",
+    "estilo": "neutro",
+    "outfit": {
+     "top": {
+      "type": "camisa",
+      "color": "#d8c9a0"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#8a7a5a"
+     },
+     "shoes": "#a8845a"
+    },
+    "accesorios": [
+     {
+      "tipo": "poncho",
+      "color": "#7a5a3a"
+     },
+     {
+      "tipo": "chullo",
+      "color": "#8a5a38"
+     }
+    ],
+    "peinado": {
+     "style": "paje",
+     "color": "#1f1612"
+    }
+   }
+  }
+ },
+ "siglo17": {
+  "nombre": "Siglo XVII — Virreinato barroco",
+  "anios": "1600-1700",
+  "contexto": "Lima capital del virreinato: barroco, balcones de cajón, tapadas limeñas, conventos y minería de plata.",
+  "escenarios": [
+   "plaza_virreinal",
+   "casona_interior",
+   "pueblo_andino"
+  ],
+  "trajes": {
+   "caballero_virreinal": {
+    "descripcion": "jubón negro, capa, sombrero de ala y candado",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "chaqueta",
+      "color": "#1b1a20"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#2a2630"
+     },
+     "shoes": "#1a1520"
+    },
+    "accesorios": [
+     {
+      "tipo": "sombrero_ala",
+      "color": "#1b1a20"
+     },
+     {
+      "tipo": "capa",
+      "color": "#2a2036"
+     },
+     "gorguera"
+    ],
+    "peinado": {
+     "style": "melena",
+     "color": "#2a1d1a"
+    },
+    "vello": {
+     "tipo": "candado"
+    }
+   },
+   "tapada_limena": {
+    "descripcion": "saya y manto negro que cubre el rostro (la tapada)",
+    "estilo": "femenino",
+    "outfit": {
+     "top": {
+      "type": "vestido",
+      "color": "#7a1f2b"
+     },
+     "shoes": "#1a1520"
+    },
+    "accesorios": [
+     {
+      "tipo": "manto",
+      "color": "#1b1a20"
+     }
+    ],
+    "peinado": {
+     "style": "mono_bajo",
+     "color": "#2a1d1a"
+    }
+   },
+   "dama_virreinal": {
+    "descripcion": "vestido morado con gorguera y peineta",
+    "estilo": "femenino",
+    "outfit": {
+     "top": {
+      "type": "vestido",
+      "color": "#6b2f6f"
+     },
+     "shoes": "#2a1a1f"
+    },
+    "accesorios": [
+     "gorguera",
+     "peineta"
+    ],
+    "peinado": {
+     "style": "mono_bajo",
+     "color": "#2a1d1a"
+    }
+   },
+   "sacerdote": {
+    "descripcion": "sotana negra, sombrero y cruz",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "abrigo",
+      "color": "#1b1a20"
+     },
+     "bottom": {
+      "type": "falda",
+      "color": "#1b1a20"
+     },
+     "shoes": "#1a1520"
+    },
+    "accesorios": [
+     {
+      "tipo": "sombrero_ala",
+      "color": "#1b1a20"
+     },
+     "cruz"
+    ],
+    "peinado": {
+     "style": "rapado",
+     "color": "#3a2a22"
+    }
+   },
+   "arriero": {
+    "descripcion": "camisa, poncho y sombrero de ala",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "camisa",
+      "color": "#d8c9a0"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#5a4a3a"
+     },
+     "shoes": "#3a2418"
+    },
+    "accesorios": [
+     {
+      "tipo": "poncho",
+      "color": "#b8452e"
+     },
+     {
+      "tipo": "sombrero_ala",
+      "color": "#5a4a3a"
+     }
+    ],
+    "peinado": {
+     "style": "corto",
+     "color": "#2a1d1a"
+    }
+   },
+   "mestiza_andina": {
+    "descripcion": "blusa, pollera roja, chal turquesa y montera",
+    "estilo": "femenino",
+    "outfit": {
+     "top": {
+      "type": "camisa",
+      "color": "#f1ead7"
+     },
+     "bottom": {
+      "type": "falda",
+      "color": "#b02a30"
+     },
+     "shoes": "#3a2418"
+    },
+    "accesorios": [
+     {
+      "tipo": "chal",
+      "color": "#2f8f83"
+     },
+     {
+      "tipo": "montera",
+      "color": "#7a1f2b"
+     }
+    ],
+    "peinado": {
+     "style": "trenzas",
+     "color": "#1f1612"
+    }
+   }
+  }
+ },
+ "siglo18": {
+  "nombre": "Siglo XVIII — Reformas borbónicas",
+  "anios": "1700-1800",
+  "contexto": "Reformas borbónicas, terremoto de Lima (1746), auge ilustrado y rebeliones andinas (Túpac Amaru II, 1780).",
+  "escenarios": [
+   "plaza_virreinal",
+   "casona_interior",
+   "pueblo_andino"
+  ],
+  "trajes": {
+   "caballero_borbonico": {
+    "descripcion": "casaca azul, calzón claro, peluca empolvada y tricornio",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "chaqueta",
+      "color": "#2f4f8f"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#f1ead7"
+     },
+     "shoes": "#1a1520"
+    },
+    "accesorios": [
+     "tricornio"
+    ],
+    "peinado": {
+     "style": "peluca",
+     "color": "#ebe7df"
+    }
+   },
+   "dama_borbonica": {
+    "descripcion": "vestido menta con peluca empolvada y lazo",
+    "estilo": "femenino",
+    "outfit": {
+     "top": {
+      "type": "vestido",
+      "color": "#9cc4b4"
+     },
+     "shoes": "#2a1a1f"
+    },
+    "accesorios": [
+     {
+      "tipo": "lazo",
+      "color": "#a02c6d"
+     }
+    ],
+    "peinado": {
+     "style": "peluca",
+     "color": "#ebe7df"
+    }
+   },
+   "curaca_ilustrado": {
+    "descripcion": "casaca roja con capa e insignias andinas (llauto y orejeras)",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "chaqueta",
+      "color": "#7a1f2b"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#1d2236"
+     },
+     "shoes": "#1a1520"
+    },
+    "accesorios": [
+     {
+      "tipo": "llauto",
+      "color": "#e0b43a"
+     },
+     {
+      "tipo": "capa",
+      "color": "#a02c2c"
+     }
+    ],
+    "peinado": {
+     "style": "partido",
+     "color": "#2a1d1a"
+    },
+    "nota": "Nobleza indígena que combina ropa española con insignias andinas."
+   },
+   "soldado_realista": {
+    "descripcion": "casaca blanca, calzón claro y tricornio",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "chaqueta",
+      "color": "#f1ead7"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#f1ead7"
+     },
+     "shoes": "#1a1520"
+    },
+    "accesorios": [
+     {
+      "tipo": "tricornio",
+      "color": "#1f1f2a"
+     }
+    ],
+    "peinado": {
+     "style": "corto",
+     "color": "#2a1d1a"
+    },
+    "vello": {
+     "tipo": "bigote"
+    }
+   },
+   "campesino_andino": {
+    "descripcion": "camisa, poncho y chullo",
+    "estilo": "neutro",
+    "outfit": {
+     "top": {
+      "type": "camisa",
+      "color": "#d8c9a0"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#6a5a44"
+     },
+     "shoes": "#a8845a"
+    },
+    "accesorios": [
+     {
+      "tipo": "poncho",
+      "color": "#b8452e"
+     },
+     {
+      "tipo": "chullo",
+      "color": "#2f8f83"
+     }
+    ],
+    "peinado": {
+     "style": "corto",
+     "color": "#2a1d1a"
+    }
+   }
+  }
+ },
+ "siglo19": {
+  "nombre": "Siglo XIX — Independencia y República",
+  "anios": "1800-1900",
+  "contexto": "Independencia (1821), República, auge del guano, Guerra del Pacífico (1879-1883) y puerto del Callao.",
+  "escenarios": [
+   "calle_republicana",
+   "puerto_callao",
+   "casona_interior",
+   "plaza_virreinal"
+  ],
+  "trajes": {
+   "patriota_1821": {
+    "descripcion": "casaca azul, pantalón claro, bicornio y patillas",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "chaqueta",
+      "color": "#2f4f8f"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#f1ead7"
+     },
+     "shoes": "#1a1520"
+    },
+    "accesorios": [
+     "bicornio"
+    ],
+    "peinado": {
+     "style": "corto",
+     "color": "#2a1d1a"
+    },
+    "vello": {
+     "tipo": "patillas_bigote"
+    }
+   },
+   "dama_republicana": {
+    "descripcion": "vestido granate, chal claro y peineta",
+    "estilo": "femenino",
+    "outfit": {
+     "top": {
+      "type": "vestido",
+      "color": "#8a2f4d"
+     },
+     "shoes": "#2a1a1f"
+    },
+    "accesorios": [
+     "peineta",
+     {
+      "tipo": "chal",
+      "color": "#f1ead7"
+     }
+    ],
+    "peinado": {
+     "style": "mono_bajo",
+     "color": "#2a1d1a"
+    }
+   },
+   "caballero_republicano": {
+    "descripcion": "frac negro y sombrero de copa",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "chaqueta",
+      "color": "#1b1a20"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#2a2630"
+     },
+     "shoes": "#1a1520"
+    },
+    "accesorios": [
+     "sombrero_copa"
+    ],
+    "peinado": {
+     "style": "corto",
+     "color": "#2a1d1a"
+    },
+    "vello": {
+     "tipo": "patillas_bigote"
+    }
+   },
+   "soldado_1879": {
+    "descripcion": "casaca azul, pantalón rojo y kepi",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "chaqueta",
+      "color": "#2f4f8f"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#b02a30"
+     },
+     "shoes": "#2a1d1a"
+    },
+    "accesorios": [
+     "kepi"
+    ],
+    "peinado": {
+     "style": "corto",
+     "color": "#2a1d1a"
+    },
+    "vello": {
+     "tipo": "barba_bigote"
+    }
+   },
+   "vendedora_limena": {
+    "descripcion": "vestido, chal turquesa y sombrero de paja",
+    "estilo": "femenino",
+    "outfit": {
+     "top": {
+      "type": "vestido",
+      "color": "#e5a99a"
+     },
+     "shoes": "#3a2418"
+    },
+    "accesorios": [
+     {
+      "tipo": "chal",
+      "color": "#2f8f83"
+     },
+     "jipijapa"
+    ],
+    "peinado": {
+     "style": "trenzas",
+     "color": "#1f1612"
+    }
+   },
+   "pescador_chalaco": {
+    "descripcion": "camisa clara, pantalón y sombrero de paja",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "camisa",
+      "color": "#f1ead7"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#5a6a8a"
+     },
+     "shoes": "#3a2418"
+    },
+    "accesorios": [
+     "jipijapa"
+    ],
+    "peinado": {
+     "style": "corto",
+     "color": "#2a1d1a"
+    },
+    "vello": {
+     "tipo": "bigote"
+    }
+   }
+  }
+ },
+ "siglo20": {
+  "nombre": "Siglo XX — Modernización",
+  "anios": "1900-2000",
+  "contexto": "Migración a las ciudades, fábricas, tranvías, radio, minería y barriadas; convive lo andino con lo moderno.",
+  "escenarios": [
+   "calle",
+   "calle_republicana",
+   "pueblo_andino",
+   "oficina"
+  ],
+  "trajes": {
+   "obrero_1920": {
+    "descripcion": "camisa gris, pantalón de trabajo y boina",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "camisa",
+      "color": "#8a8a95"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#3a3a4a"
+     },
+     "shoes": "#2a2a33"
+    },
+    "accesorios": [
+     {
+      "tipo": "boina",
+      "color": "#2f3a55"
+     }
+    ],
+    "peinado": {
+     "style": "corto",
+     "color": "#2a1d1a"
+    },
+    "vello": {
+     "tipo": "bigote"
+    }
+   },
+   "oficinista_1930": {
+    "descripcion": "traje gris, sombrero y bigote",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "chaqueta",
+      "color": "#5a5a66"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#5a5a66"
+     },
+     "shoes": "#1a1520"
+    },
+    "accesorios": [
+     {
+      "tipo": "sombrero_ala",
+      "color": "#4a4a55"
+     }
+    ],
+    "peinado": {
+     "style": "tupe",
+     "color": "#2a1d1a"
+    },
+    "vello": {
+     "tipo": "bigote"
+    }
+   },
+   "dama_1940": {
+    "descripcion": "vestido sencillo y boina",
+    "estilo": "femenino",
+    "outfit": {
+     "top": {
+      "type": "vestido",
+      "color": "#7a2f4a"
+     },
+     "shoes": "#2a1a1f"
+    },
+    "accesorios": [
+     {
+      "tipo": "boina",
+      "color": "#7a2f4a"
+     }
+    ],
+    "peinado": {
+     "style": "mono_bajo",
+     "color": "#2a1d1a"
+    }
+   },
+   "campesina_andina": {
+    "descripcion": "blusa, pollera, chal y montera",
+    "estilo": "femenino",
+    "outfit": {
+     "top": {
+      "type": "camisa",
+      "color": "#f1ead7"
+     },
+     "bottom": {
+      "type": "falda",
+      "color": "#b02a30"
+     },
+     "shoes": "#3a2418"
+    },
+    "accesorios": [
+     {
+      "tipo": "chal",
+      "color": "#2f8f83"
+     },
+     {
+      "tipo": "montera",
+      "color": "#2a2630"
+     }
+    ],
+    "peinado": {
+     "style": "trenzas",
+     "color": "#1f1612"
+    }
+   },
+   "campesino_andino": {
+    "descripcion": "camisa, pantalón, poncho y chullo",
+    "estilo": "masculino",
+    "outfit": {
+     "top": {
+      "type": "camisa",
+      "color": "#f1ead7"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#6a5a44"
+     },
+     "shoes": "#a8845a"
+    },
+    "accesorios": [
+     {
+      "tipo": "poncho",
+      "color": "#b8452e"
+     },
+     {
+      "tipo": "chullo",
+      "color": "#c0392b"
+     }
+    ],
+    "peinado": {
+     "style": "corto",
+     "color": "#2a1d1a"
+    }
+   },
+   "estudiante_1980": {
+    "descripcion": "chompa azul, pantalón gris y cabello corto",
+    "estilo": "neutro",
+    "outfit": {
+     "top": {
+      "type": "sudadera",
+      "color": "#2f4f8f"
+     },
+     "bottom": {
+      "type": "pantalon",
+      "color": "#8a8a95"
+     },
+     "shoes": "#2a2a33"
+    },
+    "accesorios": [],
+    "peinado": {
+     "style": "corto",
+     "color": "#2a1d1a"
+    }
+   }
+  }
+ },
+ "_nota": "Épocas del Perú (siglos XV–XX). Cada traje reemplaza ropa, peinado, accesorios y vello; el personaje conserva cuerpo, piel y ojos. El estilo (masculino/femenino/neutro) describe la prenda, no al personaje. Dibujo estilizado: verificar con fuentes antes de publicar un detalle histórico."
+}

@@ -22,6 +22,8 @@ import * as F from "./figure.js";
 export { HOLDS, holdReach, keyboard3q, deskTopFor, HAND_K, PERSPECTIVA } from "./holds.js";
 import { PERSPECTIVA as PERSP } from "./holds.js";
 export { postura, POSTURAS, lineOfAction } from "./figure.js";
+import { peloExtra, accesorio, velloShapes, PELOS_NUEVOS, ACC_NUEVOS, VELLOS } from "./rasgos.js";
+export { VELLOS };
 export { HANDS, GRIPS, reachObject, figureIssues, figureParts, handGeometry, limbSpine, limbOutline, torsoOutline, sentarse, caminar, caminarEnTiempo, clavesCaminar, ACCIONES, CAPAS, zSide, garmentHull, ropaIssues } from "./figure.js";
 
 const D = Math.PI / 180;
@@ -70,7 +72,7 @@ export function toCanvas(ctx, shapes) {
     const path = new P2(s.d);
     if (s.clip) { ctx.clip(new P2(s.clip)); if (s.fill) { ctx.fillStyle = canvasFill(ctx, s.fill); ctx.fill(path, s.rule ?? "nonzero"); } else { ctx.lineCap = ctx.lineJoin = "round"; ctx.strokeStyle = s.stroke; ctx.lineWidth = s.lw ?? 2; ctx.stroke(path); } ctx.restore(); continue; }
     if (s.stroke && s.lw) { ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.strokeStyle = s.stroke; ctx.lineWidth = s.lw * (s.fill ? 2 : 1); ctx.stroke(path); }
-    if (s.fill) { ctx.fillStyle = canvasFill(ctx, s.fill); ctx.fill(path); }
+    if (s.fill) { ctx.fillStyle = canvasFill(ctx, s.fill); ctx.fill(path, s.rule ?? "nonzero"); }
     ctx.restore();
   }
 }
@@ -93,7 +95,7 @@ export function toSVG(shapes, { w = 1080, h = 1920, bg = null, viewBox = null } 
     }
     if (s.clip) { const cid = "c" + gi++; defs.push(`<clipPath id="${cid}"><path d="${s.clip}"/></clipPath>`); body.push(s.fill ? `<path d="${s.d}" fill="${paint(s.fill)}" fill-rule="${s.rule ?? "nonzero"}" clip-path="url(#${cid})"${a}/>` : `<g clip-path="url(#${cid})"><path d="${s.d}" fill="none" stroke="${s.stroke}" stroke-width="${f(s.lw ?? 2)}" stroke-linecap="round" stroke-linejoin="round"${a}/></g>`); continue; }
     if (s.stroke && s.lw && s.fill) body.push(`<path d="${s.d}" fill="none" stroke="${s.stroke}" stroke-width="${f(s.lw * 2)}" stroke-linejoin="round" stroke-linecap="round"${a}/>`);
-    body.push(`<path d="${s.d}" fill="${paint(s.fill)}"${s.stroke && s.lw && !s.fill ? ` stroke="${s.stroke}" stroke-width="${f(s.lw)}" stroke-linejoin="round" stroke-linecap="round"` : ""}${a}/>`);
+    body.push(`<path d="${s.d}" fill="${paint(s.fill)}"${s.rule ? ` fill-rule="${s.rule}"` : ""}${s.stroke && s.lw && !s.fill ? ` stroke="${s.stroke}" stroke-width="${f(s.lw)}" stroke-linejoin="round" stroke-linecap="round"` : ""}${a}/>`);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox ?? `0 0 ${w} ${h}`}" width="${w}" height="${h}" font-family="system-ui,sans-serif"><defs>${defs.join("")}</defs>${bg ? `<rect x="-99999" y="-99999" width="199999" height="199999" fill="${bg}"/>` : ""}${body.join("")}</svg>`;
 }
@@ -200,16 +202,16 @@ export function visemeAt(lines, t, offset = 0) {
 // ─── PERSONAJES ───────────────────────────────────────────────────────────────────────────────────────────────────────
 // Proporciones cartoon: cabeza grande (≈ 1/3,8 del alto), torso compacto, miembros flexibles; sobre el esqueleto de anatomy.js.
 export const CARTOON_BUILD = { torso: 1.05, neck: 0.12, head: 1, upper: 0.62, fore: 0.56, hand: 0.36, thigh: 0.78, shin: 0.68, foot: 0.46, ankleH: 0.1, shoulderW: 0.95, hipW: 0.82, rChest: 0.5, rWaist: 0.46, rHip: 0.5, rUpper: [0.15, 0.13], rFore: [0.13, 0.115], rThigh: [0.2, 0.17], rShin: [0.17, 0.15], rNeck: 0.11, headW: 0.94 };
-export const HAIR_STYLES = ["corto", "melena", "coleta", "puntas", "rizado", "mono", "calvo", "flequillo"];
-export const ACCESSORIES = ["gafas", "gorra", "auriculares", "pendientes", "lazo", "bufanda"];
+export const HAIR_STYLES = ["corto", "melena", "coleta", "puntas", "rizado", "mono", "calvo", "flequillo", ...PELOS_NUEVOS];
+export const ACCESSORIES = ["gafas", "gorra", "auriculares", "pendientes", "lazo", "bufanda", ...ACC_NUEVOS];
 export const OUTFITS = { top: ["camiseta", "sudadera", "camisa", "vestido", "chaqueta", "abrigo"], bottom: ["pantalon", "falda", "shorts"] };
 
 /** Plantilla de personaje: proporciones, colores, pelo, ropa y accesorios intercambiables. */
 export function makeCharacter({ id = "personaje", headPx = 110, proportions = {}, skin = "#f2c7a5", eyes = "#2b1d2e", cheeks = true,
-  hair = { style: "corto", color: "#3b2416" }, outfit = {}, accessories = [], ink = "#241a2a", outline = 0.075, seed = 1 } = {}) {
+  hair = { style: "corto", color: "#3b2416" }, outfit = {}, accessories = [], vello = null, ink = "#241a2a", outline = 0.075, seed = 1 } = {}) {
   const body = A.makeBody({ build: { ...CARTOON_BUILD, ...proportions }, headPx: headPx * 0.62 });
   const top = { type: "camiseta", color: "#ff7a59", ...(outfit.top ?? {}) }, bottom = { type: "pantalon", color: "#2f3e66", ...(outfit.bottom ?? {}) };
-  const ch = { id, headPx, body, skin, eyes, cheeks, hair, top, bottom, shoes: outfit.shoes ?? "#2b2b33", accessories, ink, lw: headPx * outline * 0.5, seed, mirada: arguments[0]?.mirada ?? null };
+  const ch = { id, headPx, body, skin, eyes, cheeks, hair, top, bottom, shoes: outfit.shoes ?? "#2b2b33", accessories, vello, ink, lw: headPx * outline * 0.5, seed, mirada: arguments[0]?.mirada ?? null };
   ch.pose = (p, { contacts = true, view = "tres" } = {}) => { const b = A.bodyInView(body, view); const sk = A.pose(b, { ...p, view }); return contacts ? A.solveContacts(b, sk) : sk; };
   return ch;
 }
@@ -281,6 +283,7 @@ function hairShapes(style, head, R, color, ink, lw, view, depthBack, depthFront)
       front.push(smoothPath([[x - R * 1.02, y - R * 0.1], [x - R * 0.9, y - R * 0.85], [x, y - R * 1.1], [x + R * 0.95, y - R * 0.7], [x + R * 1.0, y - R * 0.2], [x + R * 0.6, y - R * 0.55], [x - R * 0.5, y - R * 0.5]], true)); break;
     case "puntas": front.push(poly([[x - R * 1.0, y - R * 0.1], [x - R * 1.05, y - R * 0.9], [x - R * 0.55, y - R * 0.95], [x - R * 0.45, y - R * 1.45], [x - R * 0.05, y - R * 1.0], [x + R * 0.25, y - R * 1.5], [x + R * 0.45, y - R * 1.0], [x + R * 0.95, y - R * 1.2], [x + R * 0.85, y - R * 0.7], [x + R * 1.05, y - R * 0.2], [x + R * 0.6, y - R * 0.55], [x - R * 0.4, y - R * 0.55]])); break;
     case "rizado": { const pts = []; for (let i = 0; i <= 10; i++) { const a = Math.PI * (1.05 + (0.9 * i) / 10), rr = R * (1.12 + (i % 2) * 0.12); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); } pts.push([x + R * 0.9, y - R * 0.3], [x, y - R * 0.6], [x - R * 0.9, y - R * 0.3]); front.push(smoothPath(pts, true)); break; }
+    default: { const e = peloExtra(style, head, R, side, view); if (e) { back.push(...e.back); front.push(...e.front); } break; }
     case "mono": front.push(smoothPath([[x - R * 1.0, y - R * 0.15], [x - R * 0.85, y - R * 0.85], [x, y - R * 1.08], [x + R * 0.85, y - R * 0.85], [x + R * 1.0, y - R * 0.15], [x + R * 0.5, y - R * 0.55], [x - R * 0.5, y - R * 0.55]], true)); front.push(ellipse(x - side * R * 0.5, y - R * 1.25, R * 0.42, R * 0.36)); break;
   }
   for (const d of back) out.push({ d, fill: color, stroke: ink, lw, depth: depthBack });
@@ -371,8 +374,11 @@ export function drawCharacter(ch, sk, opts = {}) {
     out.push({ d: m.d, fill: m.fill, stroke: ink, lw: lw * 1.05, depth: dH + 1 });
     if (ch.cheeks && (E.blush ?? 0.25) > 0) for (const u of hv === "perfil" ? [R * 0.35] : hv === "tres" ? [R * 0.6] : [-R * 0.55, R * 0.55]) out.push({ d: ellipse(X(u), hy + R * 0.35, R * 0.13, R * 0.08), fill: "#ff7d7d", alpha: 0.25 + 0.4 * (E.blush ?? 0.25), depth: dH + 0.95 });
   }
+  if (ch.vello?.tipo && !hback) out.push(...velloShapes(ch.vello.tipo, { hx, hy, R, X, hv, side, ink, lw, depth: dH + 0.92, color: ch.vello.color ?? shade(ch.hair.color, lum(ch.hair.color) > 0.6 ? -0.25 : -0.1) }));
   // accesorios
-  for (const acc of ch.accessories) {
+  for (const acc0 of ch.accessories) {
+    const acc = acc0?.tipo ?? acc0;
+    if (ACC_NUEVOS.includes(acc)) { out.push(...accesorio(acc, acc0?.color ?? null, { hx, hy, R, X, dir, hv, hback, side, ink, lw, dH, depth, sk, T })); continue; }
     if (acc === "gafas" && !hback) { const G = { ...MIRADA, ...(ch.mirada ?? {}) }, FW = 2 * R, c0 = hv === "perfil" ? R * 0.5 : hv === "tres" ? side * R * 0.45 : 0, h0 = (G.sep * FW) / 2;
       // montura FINA y lentes amplias alrededor del ojo: un solo anillo, no tres
       for (const u of hv === "perfil" ? [c0] : hv === "tres" ? [c0 - h0 * 0.85, c0 + h0 * 0.95] : [-h0, h0]) out.push({ d: ellipse(X(u), hy + G.y * FW, FW * 0.13, FW * 0.12), stroke: ink, lw: lw * 0.55, depth: dH + 1.6 });

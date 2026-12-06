@@ -1,0 +1,45 @@
+{
+  "meta": {
+    "w": 1920,
+    "h": 1080,
+    "suelo": 900,
+    "titulo": "La tapada y el caballero (Lima, siglo XVII)"
+  },
+  "escenario": {
+    "id": "plaza_virreinal",
+    "variante": "tarde"
+  },
+  "personajes": [
+    {
+      "id": "don",
+      "ficha": "robusto",
+      "x": 160,
+      "alto": 520,
+      "vestuario": "siglo17/caballero_virreinal"
+    },
+    {
+      "id": "tapada",
+      "ficha": "abuela",
+      "x": 1760,
+      "alto": 470,
+      "vestuario": "siglo17/tapada_limena",
+      "mira": "izquierda"
+    }
+  ],
+  "objetos": [],
+  "acciones": [
+    {
+      "quien": "don",
+      "tipo": "caminar",
+      "hasta": 760,
+      "desde_t": 0.4,
+      "hasta_t": 4.6
+    },
+    {
+      "quien": "tapada",
+      "tipo": "esperar",
+      "desde_t": 0,
+      "hasta_t": 5
+    }
+  ]
+}

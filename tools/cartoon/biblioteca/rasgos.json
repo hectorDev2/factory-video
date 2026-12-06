@@ -1,0 +1,437 @@
+{
+ "_nota": "Rasgos de la biblioteca: qué hay, para qué sirve y en qué épocas se usa (regla de uso).",
+ "peinado/trenzas": {
+  "categoria": "peinado",
+  "descripcion": "dos trenzas largas (mujer andina)",
+  "epocas": [
+   "siglo15",
+   "siglo17",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "peinado/partido": {
+  "categoria": "peinado",
+  "descripcion": "melena larga con raya al medio",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "peinado/mono_bajo": {
+  "categoria": "peinado",
+  "descripcion": "moño recogido (dama, sirvienta)",
+  "epocas": [
+   "siglo16",
+   "siglo17",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "peinado/cola_alta": {
+  "categoria": "peinado",
+  "descripcion": "cola de caballo alta",
+  "epocas": [
+   "siglo20"
+  ]
+ },
+ "peinado/paje": {
+  "categoria": "peinado",
+  "descripcion": "corte recto a la altura de la mandíbula (inca)",
+  "epocas": [
+   "siglo15",
+   "siglo16"
+  ]
+ },
+ "peinado/tupe": {
+  "categoria": "peinado",
+  "descripcion": "copete engominado",
+  "epocas": [
+   "siglo20"
+  ]
+ },
+ "peinado/peluca": {
+  "categoria": "peinado",
+  "descripcion": "peluca empolvada con rizos laterales",
+  "epocas": [
+   "siglo18"
+  ]
+ },
+ "peinado/rapado": {
+  "categoria": "peinado",
+  "descripcion": "cabeza rapada o tonsura",
+  "epocas": [
+   "siglo16",
+   "siglo17",
+   "siglo20"
+  ]
+ },
+ "vello/bigote": {
+  "categoria": "vello",
+  "descripcion": "bigote",
+  "epocas": [
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "vello/perilla": {
+  "categoria": "vello",
+  "descripcion": "mechón en la barbilla",
+  "epocas": [
+   "siglo16",
+   "siglo17"
+  ]
+ },
+ "vello/patillas": {
+  "categoria": "vello",
+  "descripcion": "patillas largas",
+  "epocas": [
+   "siglo19"
+  ]
+ },
+ "vello/barba": {
+  "categoria": "vello",
+  "descripcion": "barba completa",
+  "epocas": [
+   "siglo16",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "vello/candado": {
+  "categoria": "vello",
+  "descripcion": "bigote con perilla",
+  "epocas": [
+   "siglo17"
+  ]
+ },
+ "vello/patillas_bigote": {
+  "categoria": "vello",
+  "descripcion": "patillas con bigote",
+  "epocas": [
+   "siglo19"
+  ]
+ },
+ "vello/barba_bigote": {
+  "categoria": "vello",
+  "descripcion": "barba con bigote",
+  "epocas": [
+   "siglo16",
+   "siglo19"
+  ]
+ },
+ "accesorio/llauto": {
+  "categoria": "accesorio",
+  "descripcion": "cinta de lana en la frente (nobleza inca)",
+  "epocas": [
+   "siglo15",
+   "siglo18"
+  ]
+ },
+ "accesorio/mascaipacha": {
+  "categoria": "accesorio",
+  "descripcion": "borla roja del Sapa Inca",
+  "epocas": [
+   "siglo15"
+  ]
+ },
+ "accesorio/plumas": {
+  "categoria": "accesorio",
+  "descripcion": "diadema de plumas",
+  "epocas": [
+   "siglo15"
+  ]
+ },
+ "accesorio/orejeras": {
+  "categoria": "accesorio",
+  "descripcion": "discos de oro en las orejas",
+  "epocas": [
+   "siglo15",
+   "siglo18"
+  ]
+ },
+ "accesorio/chullo": {
+  "categoria": "accesorio",
+  "descripcion": "gorro de lana con orejeras",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo18",
+   "siglo20"
+  ]
+ },
+ "accesorio/montera": {
+  "categoria": "accesorio",
+  "descripcion": "sombrero andino de ala plana con adornos",
+  "epocas": [
+   "siglo17",
+   "siglo20"
+  ]
+ },
+ "accesorio/sombrero_ala": {
+  "categoria": "accesorio",
+  "descripcion": "sombrero de fieltro de ala ancha",
+  "epocas": [
+   "siglo17",
+   "siglo20"
+  ]
+ },
+ "accesorio/jipijapa": {
+  "categoria": "accesorio",
+  "descripcion": "sombrero de paja de ala ancha",
+  "epocas": [
+   "siglo19"
+  ]
+ },
+ "accesorio/sombrero_copa": {
+  "categoria": "accesorio",
+  "descripcion": "chistera",
+  "epocas": [
+   "siglo19"
+  ]
+ },
+ "accesorio/bombin": {
+  "categoria": "accesorio",
+  "descripcion": "sombrero hongo",
+  "epocas": [
+   "siglo20"
+  ]
+ },
+ "accesorio/tricornio": {
+  "categoria": "accesorio",
+  "descripcion": "sombrero de tres picos",
+  "epocas": [
+   "siglo18"
+  ]
+ },
+ "accesorio/bicornio": {
+  "categoria": "accesorio",
+  "descripcion": "sombrero de dos picos",
+  "epocas": [
+   "siglo19"
+  ]
+ },
+ "accesorio/morrion": {
+  "categoria": "accesorio",
+  "descripcion": "casco español",
+  "epocas": [
+   "siglo16"
+  ]
+ },
+ "accesorio/kepi": {
+  "categoria": "accesorio",
+  "descripcion": "gorra militar",
+  "epocas": [
+   "siglo19"
+  ]
+ },
+ "accesorio/boina": {
+  "categoria": "accesorio",
+  "descripcion": "boina",
+  "epocas": [
+   "siglo20"
+  ]
+ },
+ "accesorio/peineta": {
+  "categoria": "accesorio",
+  "descripcion": "peineta alta",
+  "epocas": [
+   "siglo16",
+   "siglo17",
+   "siglo19"
+  ]
+ },
+ "accesorio/manto": {
+  "categoria": "accesorio",
+  "descripcion": "manto de la tapada limeña",
+  "epocas": [
+   "siglo17"
+  ]
+ },
+ "accesorio/capucha": {
+  "categoria": "accesorio",
+  "descripcion": "capucha de fraile",
+  "epocas": [
+   "siglo16"
+  ]
+ },
+ "accesorio/poncho": {
+  "categoria": "accesorio",
+  "descripcion": "poncho de lana con franjas",
+  "epocas": [
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo20"
+  ]
+ },
+ "accesorio/capa": {
+  "categoria": "accesorio",
+  "descripcion": "capa larga",
+  "epocas": [
+   "siglo16",
+   "siglo17",
+   "siglo18"
+  ]
+ },
+ "accesorio/chal": {
+  "categoria": "accesorio",
+  "descripcion": "chal o lliclla",
+  "epocas": [
+   "siglo15",
+   "siglo17",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "accesorio/gorguera": {
+  "categoria": "accesorio",
+  "descripcion": "cuello de lechuguilla",
+  "epocas": [
+   "siglo16",
+   "siglo17"
+  ]
+ },
+ "accesorio/cruz": {
+  "categoria": "accesorio",
+  "descripcion": "cruz de pecho",
+  "epocas": [
+   "siglo16",
+   "siglo17"
+  ]
+ },
+ "peinado/corto": {
+  "categoria": "peinado",
+  "descripcion": "cabello corto",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "peinado/melena": {
+  "categoria": "peinado",
+  "descripcion": "melena suelta",
+  "epocas": [
+   "siglo17",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "peinado/coleta": {
+  "categoria": "peinado",
+  "descripcion": "coleta baja",
+  "epocas": [
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "peinado/puntas": {
+  "categoria": "peinado",
+  "descripcion": "pelo de punta",
+  "epocas": [
+   "siglo20"
+  ]
+ },
+ "peinado/rizado": {
+  "categoria": "peinado",
+  "descripcion": "pelo rizado",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "peinado/mono": {
+  "categoria": "peinado",
+  "descripcion": "moño alto",
+  "epocas": [
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "peinado/calvo": {
+  "categoria": "peinado",
+  "descripcion": "sin pelo",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "peinado/flequillo": {
+  "categoria": "peinado",
+  "descripcion": "flequillo recto",
+  "epocas": [
+   "siglo20"
+  ]
+ },
+ "accesorio/gafas": {
+  "categoria": "accesorio",
+  "descripcion": "gafas redondas",
+  "epocas": [
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "accesorio/gorra": {
+  "categoria": "accesorio",
+  "descripcion": "gorra con visera",
+  "epocas": [
+   "siglo20"
+  ]
+ },
+ "accesorio/auriculares": {
+  "categoria": "accesorio",
+  "descripcion": "auriculares",
+  "epocas": [
+   "siglo20"
+  ]
+ },
+ "accesorio/pendientes": {
+  "categoria": "accesorio",
+  "descripcion": "pendientes",
+  "epocas": [
+   "siglo15",
+   "siglo16",
+   "siglo17",
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "accesorio/lazo": {
+  "categoria": "accesorio",
+  "descripcion": "lazo en el pelo",
+  "epocas": [
+   "siglo18",
+   "siglo19",
+   "siglo20"
+  ]
+ },
+ "accesorio/bufanda": {
+  "categoria": "accesorio",
+  "descripcion": "bufanda",
+  "epocas": [
+   "siglo19",
+   "siglo20"
+  ]
+ }
+}

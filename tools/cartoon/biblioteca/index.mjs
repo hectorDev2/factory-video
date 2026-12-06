@@ -50,5 +50,18 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
       shapes.push({ text: id, x: 24, y: 150 + r * rowH, size: 26, fill: "#111", weight: 800, align: "left", depth: 999 }); r++;
     }
     fs.writeFileSync(path.join(out, "vestuario.svg"), C.toSVG(shapes, { w: 150 + maxc * cw, h: 120 + r * rowH + 20, bg: "#f6f3ec" })); console.log("→", path.join(out, "vestuario.svg"));
-  } else { console.error("uso: lista | hoja | vestuario [--out carpeta]"); process.exit(2); }
+  } else if (cmd === "epocas") {   // una lámina por época: su decorado y todos sus trajes, repartidos entre los cuatro personajes
+    const out = path.resolve(rest[rest.indexOf("--out") + 1] || "."), C = await import(path.join(HERE, "..", "cartoon.js")), A = await import(path.join(HERE, "..", "..", "anatomy.js")), V = await import("./vestuario.mjs"), FU = await import("./fuente.mjs"), DEC = await import(path.join(HERE, "..", "decorados.mjs"));
+    fs.mkdirSync(out, { recursive: true }); const fichas = Object.values(FU.personajes()), esc = FU.escenarios(), solo = rest.includes("--solo") ? rest[rest.indexOf("--solo") + 1] : null;
+    for (const [eid, ep] of Object.entries(FU.epocas())) {
+      if (solo && solo !== eid) continue;
+      const e0 = esc[ep.escenarios[0]], shapes = e0?.constructor === "decorado" ? DEC.decorado(e0.tipo, { hora: e0.hora ?? "dia" }) : C.street({ W: 1920, H: 1080, floorY: 900, palette: C.PALETTES[e0?.paleta ?? "atardecer"] }), names = Object.keys(ep.trajes), n = names.length, gap = 1920 / n;
+      names.forEach((t, i) => {
+        const ch = C.makeCharacter(V.vestir(fichas[i % fichas.length], `${eid}/${t}`)), sc = 500 / ch.body.height, view = "tres", Bt = A.bodyInView(ch.body, view);
+        shapes.push(...C.drawCharacter(ch, A.pose(Bt, { ...A.POSES.de_pie(), view }), { x: gap * (i + 0.5), y: 900, scale: sc, view, facing: i % 2 ? -1 : 1, expression: "neutral", depth: i * 0.01 }), { text: t.replaceAll("_", " "), x: gap * (i + 0.5), y: 960, size: 26, fill: "#1b1730", stroke: "#fff", lw: 7, weight: 800, depth: 999 });
+      });
+      shapes.push({ text: ep.nombre, x: 960, y: 52, size: 44, fill: "#fff", stroke: "#1b1730", lw: 10, weight: 800, depth: 999 });
+      fs.writeFileSync(path.join(out, `${eid}.svg`), C.toSVG(shapes, { w: 1920, h: 1080 })); console.log("→", `${eid}.svg`);
+    }
+  } else { console.error("uso: lista | hoja | vestuario | epocas [--out carpeta] [--solo siglo17]"); process.exit(2); }
 }

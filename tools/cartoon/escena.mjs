@@ -23,6 +23,7 @@ const F = await import(path.join(HERE, "figure.js"));
 const LIB = await import(path.join(HERE, "biblioteca", "index.mjs"));
 const FUENTE = await import(path.join(HERE, "biblioteca", "fuente.mjs"));
 const VEST = await import(path.join(HERE, "biblioteca", "vestuario.mjs"));
+const DEC = await import(path.join(HERE, "decorados.mjs"));
 const { capaClima } = await import(path.join(HERE, "clima.mjs"));
 
 export const TIPOS_ACCION = ["esperar", "caminar", "sentarse", "teclear"];
@@ -70,7 +71,8 @@ export function validarEscena(spec) {
 export function crearEscena(spec) {
   const bad = validarEscena(spec); if (bad.length) throw new Error("escena inválida:\n - " + bad.join("\n - "));
   const meta = { w: 1920, h: 1080, suelo: 900, fondo: "#f6f3ec", ...(spec.meta ?? {}) }, floor = meta.suelo, climaId = typeof spec.clima === "string" ? spec.clima : spec.clima?.id, clima = climaId ? FUENTE.climas()[climaId] : null;
-  const decorado = spec.escenario ? (() => { const e = FUENTE.escenarios()[spec.escenario.id], v = { ...e, ...(e.variantes?.[spec.escenario.variante] ?? {}) }, pal = C.PALETTES[v.paleta]; return v.constructor === "street" ? C.street({ W: meta.w, H: meta.h, floorY: floor, palette: pal }) : C.room({ W: meta.w, H: meta.h, floorY: floor, palette: pal, tipo: v.tipo, window: v.ventana !== false, door: v.puerta !== false }); })() : null;
+  const decorado = spec.escenario ? (() => { const e = FUENTE.escenarios()[spec.escenario.id], v = { ...e, ...(e.variantes?.[spec.escenario.variante] ?? {}) }, pal = C.PALETTES[v.paleta ?? "atardecer"]; if (v.constructor === "decorado") return DEC.decorado(v.tipo, { W: meta.w, H: meta.h, floorY: floor, hora: v.hora ?? "dia" });
+      return v.constructor === "street" ? C.street({ W: meta.w, H: meta.h, floorY: floor, palette: pal }) : C.room({ W: meta.w, H: meta.h, floorY: floor, palette: pal, tipo: v.tipo, window: v.ventana !== false, door: v.puerta !== false }); })() : null;
   const objs = new Map(spec.objetos.map((o) => [o.id, o]));
   const actors = new Map();
   for (const c of spec.personajes) {
