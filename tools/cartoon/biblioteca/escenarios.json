@@ -1,0 +1,7 @@
+{
+  "_nota": "Escenarios de la biblioteca: cada uno es un decorado de C.room()/C.street() con su paleta. Una variante cambia la paleta (hora del día, ambiente) sin tocar la geometría.",
+  "oficina":   { "descripcion": "oficina con ventana y puerta", "constructor": "room", "tipo": "oficina", "paleta": "oficina", "ventana": true, "puerta": true, "variantes": { "noche": { "paleta": "noche" }, "tarde": { "paleta": "atardecer" } } },
+  "dormitorio":{ "descripcion": "dormitorio con ventana y puerta", "constructor": "room", "tipo": "dormitorio", "paleta": "atardecer", "ventana": true, "puerta": true, "variantes": { "noche": { "paleta": "noche" }, "menta": { "paleta": "menta" } } },
+  "aula":      { "descripcion": "aula con pizarra y ventana", "constructor": "room", "tipo": "aula", "paleta": "aula", "ventana": true, "puerta": true, "variantes": { "noche": { "paleta": "noche" } } },
+  "calle":     { "descripcion": "calle con edificios", "constructor": "street", "paleta": "atardecer", "variantes": { "noche": { "paleta": "noche" }, "dia": { "paleta": "menta" } } }
+}

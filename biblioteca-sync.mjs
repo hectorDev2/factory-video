@@ -24,6 +24,8 @@ export const TABLAS = {
   personajes: { tabla: "biblioteca_personajes", clave: ["id"], cols: ["id", "nombre", "ficha"], jsonb: ["ficha"], contenido: (r) => ({ nombre: r.nombre, ficha: r.ficha }) },
   atrezo:     { tabla: "biblioteca_atrezo", clave: ["tipo", "variante"], cols: ["tipo", "variante", "descripcion", "color", "look"], jsonb: ["look"], contenido: (r) => ({ descripcion: r.descripcion, color: r.color, look: r.look }) },
   escenas:    { tabla: "biblioteca_escenas", clave: ["id"], cols: ["id", "titulo", "escena"], jsonb: ["escena"], contenido: (r) => ({ titulo: r.titulo, escena: r.escena }) },
+  escenarios: { tabla: "biblioteca_escenarios", clave: ["id"], cols: ["id", "descripcion", "definicion"], jsonb: ["definicion"], contenido: (r) => ({ descripcion: r.descripcion, definicion: r.definicion }) },
+  climas:     { tabla: "biblioteca_climas", clave: ["id"], cols: ["id", "descripcion", "definicion"], jsonb: ["definicion"], contenido: (r) => ({ descripcion: r.descripcion, definicion: r.definicion }) },
 };
 const claveDe = (def, r) => def.clave.map((k) => r[k]).join("/");
 
@@ -88,15 +90,15 @@ export async function bajar() {
   if (!vinculado()) throw new Error("el proyecto no está vinculado a InsForge");
   const bd = await leerBD(), c = { bajadoEn: new Date().toISOString(), ...bd };
   if (!bd.atrezo.length && !bd.personajes.length) throw new Error("la base de datos no tiene biblioteca todavía (sube las semillas con «subir»)");
-  fs.mkdirSync(path.dirname(F.RUTA_CACHE), { recursive: true }); fs.writeFileSync(F.RUTA_CACHE, JSON.stringify(c)); return { personajes: bd.personajes.length, atrezo: bd.atrezo.length, escenas: bd.escenas.length };
+  fs.mkdirSync(path.dirname(F.RUTA_CACHE), { recursive: true }); fs.writeFileSync(F.RUTA_CACHE, JSON.stringify(c)); return Object.fromEntries(Object.keys(TABLAS).map((k) => [k, bd[k].length]));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const [cmd, ...rest] = process.argv.slice(2), motivo = rest.includes("--motivo") ? rest[rest.indexOf("--motivo") + 1] : null;
   try {
     if (cmd === "estado") {
-      const s = F.filasSemilla(); console.log(`semillas: ${s.personajes.length} personajes · ${s.atrezo.length} piezas de atrezo · ${s.escenas.length} escenas`); console.log(`el motor lee de: ${F.modo() === "bd" ? "la copia local de la base de datos" : "las semillas del repositorio"}`);
-      if (vinculado()) { try { const bd = await leerBD(); console.log(`base de datos: ${bd.personajes.length} personajes · ${bd.atrezo.length} atrezo · ${bd.escenas.length} escenas`); } catch (e) { console.log(`base de datos: sin tablas todavía (${e.message})`); } } else console.log("base de datos: proyecto no vinculado");
+      const s = F.filasSemilla(); console.log(`semillas: ${s.personajes.length} personajes · ${s.atrezo.length} piezas de atrezo · ${s.escenas.length} escenas · ${s.escenarios.length} escenarios · ${s.climas.length} climas`); console.log(`el motor lee de: ${F.modo() === "bd" ? "la copia local de la base de datos" : "las semillas del repositorio"}`);
+      if (vinculado()) { try { const bd = await leerBD(); console.log(`base de datos: ${bd.personajes.length} personajes · ${bd.atrezo.length} atrezo · ${bd.escenas.length} escenas · ${bd.escenarios.length} escenarios · ${bd.climas.length} climas`); } catch (e) { console.log(`base de datos: sin tablas todavía (${e.message})`); } } else console.log("base de datos: proyecto no vinculado");
     } else if (cmd === "subir") { const r = await subir({ dry: rest.includes("--dry"), motivo }); console.log(JSON.stringify(r, null, 1)); }
     else if (cmd === "bajar") console.log("copia local actualizada:", JSON.stringify(await bajar()));
     else { console.error("uso: estado | subir [--dry] [--motivo texto] | bajar"); process.exit(2); }

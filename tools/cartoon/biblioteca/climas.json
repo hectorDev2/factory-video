@@ -1,0 +1,10 @@
+{
+  "_nota": "Climas: capas que se ponen ENCIMA de cualquier escenario (tinte de luz + partículas animadas). `ropa` dice qué vestuario se pone un personaje cuando la escena pide vestuario «auto».",
+  "despejado": { "descripcion": "sin efectos", "ropa": null },
+  "lluvia":    { "descripcion": "lluvia constante", "ropa": ["lluvia", "invierno"], "tinte": { "color": "#243b5a", "alpha": 0.2 }, "gotas": { "n": 150, "largo": 38, "caida": 1500, "viento": 220, "color": "#bcd4f0", "grosor": 2.4 }, "charcos": true },
+  "tormenta":  { "descripcion": "lluvia fuerte con relámpagos", "ropa": ["lluvia", "invierno"], "tinte": { "color": "#141f33", "alpha": 0.34 }, "gotas": { "n": 260, "largo": 52, "caida": 2100, "viento": 520, "color": "#c6d9f2", "grosor": 2.8 }, "relampago": { "cada": 3.2, "dura": 0.18 }, "charcos": true },
+  "nieve":     { "descripcion": "nevada suave", "ropa": ["invierno", "lluvia"], "tinte": { "color": "#dce8f6", "alpha": 0.16 }, "copos": { "n": 110, "radio": 5, "caida": 130, "deriva": 38, "color": "#ffffff" } },
+  "niebla":    { "descripcion": "niebla baja", "ropa": null, "tinte": { "color": "#e4e9ef", "alpha": 0.3 }, "bandas": { "n": 4, "alpha": 0.18, "color": "#ffffff", "velocidad": 22 } },
+  "noche":     { "descripcion": "de noche: luz azul y fría", "ropa": null, "tinte": { "color": "#0a1030", "alpha": 0.42 } },
+  "calor":     { "descripcion": "tarde calurosa: luz dorada", "ropa": ["verano"], "tinte": { "color": "#ffb347", "alpha": 0.16 } }
+}

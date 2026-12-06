@@ -3,9 +3,85 @@
   "headPx": 108,
   "skin": "#a8714f",
   "eyes": "#1d1410",
-  "hair": { "style": "calvo", "color": "#2a1d1a" },
-  "outfit": { "top": { "type": "abrigo", "color": "#6b705c" }, "bottom": { "type": "pantalon", "color": "#3d405b" }, "shoes": "#2b2118" },
-  "accessories": ["bufanda"],
-  "proportions": { "torso": 1.12, "thigh": 0.76, "shin": 0.66, "rChest": 0.66, "rWaist": 0.64, "rHip": 0.62, "rThigh": [0.25, 0.2], "rShin": [0.2, 0.15], "shoulderW": 1.15, "hipW": 0.95 },
-  "nota": "Adulto robusto con abrigo largo: faldones con movimiento secundario, mangas holgadas."
+  "hair": {
+    "style": "calvo",
+    "color": "#2a1d1a"
+  },
+  "outfit": {
+    "top": {
+      "type": "abrigo",
+      "color": "#6b705c"
+    },
+    "bottom": {
+      "type": "pantalon",
+      "color": "#3d405b"
+    },
+    "shoes": "#2b2118"
+  },
+  "accessories": [
+    "bufanda"
+  ],
+  "proportions": {
+    "torso": 1.12,
+    "thigh": 0.76,
+    "shin": 0.66,
+    "rChest": 0.66,
+    "rWaist": 0.64,
+    "rHip": 0.62,
+    "rThigh": [
+      0.25,
+      0.2
+    ],
+    "rShin": [
+      0.2,
+      0.15
+    ],
+    "shoulderW": 1.15,
+    "hipW": 0.95
+  },
+  "nota": "Adulto robusto con abrigo largo: faldones con movimiento secundario, mangas holgadas.",
+  "vestuario": {
+    "traje": {
+      "descripcion": "chaqueta oscura y pantalón",
+      "outfit": {
+        "top": {
+          "type": "chaqueta",
+          "color": "#2d3345"
+        },
+        "bottom": {
+          "type": "pantalon",
+          "color": "#222736"
+        },
+        "shoes": "#15151c"
+      }
+    },
+    "verano": {
+      "descripcion": "camiseta y shorts",
+      "outfit": {
+        "top": {
+          "type": "camiseta",
+          "color": "#4aa3a0"
+        },
+        "bottom": {
+          "type": "shorts",
+          "color": "#c9a96e"
+        },
+        "shoes": "#e8e4d8"
+      }
+    },
+    "lluvia": {
+      "descripcion": "abrigo azul petróleo",
+      "outfit": {
+        "top": {
+          "type": "abrigo",
+          "color": "#2f5d6e"
+        },
+        "bottom": {
+          "type": "pantalon",
+          "color": "#252b3a"
+        },
+        "shoes": "#1e1e25"
+      }
+    }
+  }
 }

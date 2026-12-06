@@ -34,9 +34,14 @@ export function personajes() { const c = cache(); return c?.personajes?.length ?
 export function escenas() { const c = cache(); return c?.escenas?.length ? Object.fromEntries(c.escenas.filter((x) => x.activo !== false).map((r) => [r.id, r.escena])) : semillaEscenas(); }
 export const ficha = (id) => { const f = personajes()[id]; if (!f) throw new Error(`ficha desconocida: ${id}`); return f; };
 
+const semillaDef = (f) => { const j = leer(path.join(HERE, f)); return Object.fromEntries(Object.entries(j).filter(([k]) => !k.startsWith("_"))); };
+export function escenarios() { const c = cache(); return c?.escenarios?.length ? Object.fromEntries(c.escenarios.filter((x) => x.activo !== false).map((r) => [r.id, r.definicion])) : semillaDef("escenarios.json"); }
+export function climas() { const c = cache(); return c?.climas?.length ? Object.fromEntries(c.climas.filter((x) => x.activo !== false).map((r) => [r.id, r.definicion])) : semillaDef("climas.json"); }
+
 /** Semillas como filas de las tablas (lo que `subir` compara y envía). */
 export function filasSemilla() {
   const cat = semillaAtrezoCat(), atrezoRows = [];
   for (const [tipo, d] of Object.entries(cat)) { if (tipo.startsWith("_")) continue; atrezoRows.push({ tipo, variante: "base", descripcion: "base", color: d.base.color, look: d.base.look ?? {} }); for (const [v, x] of Object.entries(d.variantes ?? {})) atrezoRows.push({ tipo, variante: v, descripcion: x.descripcion ?? null, color: x.color ?? null, look: x.look ?? {} }); }
-  return { personajes: Object.entries(semillaPersonajes()).map(([id, f]) => ({ id, nombre: f.name ?? f.id ?? id, ficha: f })), atrezo: atrezoRows, escenas: Object.entries(semillaEscenas()).map(([id, e]) => ({ id, titulo: e.meta?.titulo ?? id, escena: e })) };
+  return { personajes: Object.entries(semillaPersonajes()).map(([id, f]) => ({ id, nombre: f.name ?? f.id ?? id, ficha: f })), atrezo: atrezoRows, escenas: Object.entries(semillaEscenas()).map(([id, e]) => ({ id, titulo: e.meta?.titulo ?? id, escena: e })),
+    escenarios: Object.entries(semillaDef("escenarios.json")).map(([id, d]) => ({ id, descripcion: d.descripcion ?? null, definicion: d })), climas: Object.entries(semillaDef("climas.json")).map(([id, d]) => ({ id, descripcion: d.descripcion ?? null, definicion: d })) };
 }

@@ -3,10 +3,75 @@
   "headPx": 120,
   "skin": "#f1c39b",
   "eyes": "#241a2a",
-  "hair": { "style": "puntas", "color": "#1c1730" },
-  "outfit": { "top": { "type": "sudadera", "color": "#f4ead5" }, "bottom": { "type": "pantalon", "color": "#3a2a6b" }, "shoes": "#1c1730" },
-  "accessories": ["gafas"],
-  "proportions": { "torso": 1.12, "thigh": 0.84, "shin": 0.74 },
+  "hair": {
+    "style": "puntas",
+    "color": "#1c1730"
+  },
+  "outfit": {
+    "top": {
+      "type": "sudadera",
+      "color": "#f4ead5"
+    },
+    "bottom": {
+      "type": "pantalon",
+      "color": "#3a2a6b"
+    },
+    "shoes": "#1c1730"
+  },
+  "accessories": [
+    "gafas"
+  ],
+  "proportions": {
+    "torso": 1.12,
+    "thigh": 0.84,
+    "shin": 0.74
+  },
   "ink": "#1c1730",
-  "nota": "Regresión: el programador de «El programador que borró el universo» (brazos en Z, manos sin ratón, Ctrl+Z sin dedos)."
+  "nota": "Regresión: el programador de «El programador que borró el universo» (brazos en Z, manos sin ratón, Ctrl+Z sin dedos).",
+  "vestuario": {
+    "sudadera": {
+      "descripcion": "sudadera gris y gorra: modo concentración",
+      "outfit": {
+        "top": {
+          "type": "sudadera",
+          "color": "#7b8494"
+        },
+        "bottom": {
+          "type": "pantalon",
+          "color": "#2b2f45"
+        }
+      },
+      "accesorios": [
+        "gorra"
+      ]
+    },
+    "formal": {
+      "descripcion": "chaqueta azul marino para una reunión",
+      "outfit": {
+        "top": {
+          "type": "chaqueta",
+          "color": "#27406b"
+        },
+        "bottom": {
+          "type": "pantalon",
+          "color": "#1d2236"
+        },
+        "shoes": "#1a1520"
+      }
+    },
+    "lluvia": {
+      "descripcion": "abrigo amarillo impermeable",
+      "outfit": {
+        "top": {
+          "type": "abrigo",
+          "color": "#e0a526"
+        },
+        "bottom": {
+          "type": "pantalon",
+          "color": "#26304a"
+        },
+        "shoes": "#2a2a33"
+      }
+    }
+  }
 }

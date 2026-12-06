@@ -1,0 +1,46 @@
+{
+  "meta": {
+    "w": 1920,
+    "h": 1080,
+    "suelo": 900,
+    "titulo": "Dos vecinos bajo la lluvia"
+  },
+  "escenario": {
+    "id": "calle",
+    "variante": "noche"
+  },
+  "clima": "lluvia",
+  "personajes": [
+    {
+      "id": "ana",
+      "ficha": "programador",
+      "x": 120,
+      "alto": 520,
+      "vestuario": "auto"
+    },
+    {
+      "id": "rosa",
+      "ficha": "abuela",
+      "x": 1750,
+      "alto": 470,
+      "vestuario": "auto",
+      "mira": "izquierda"
+    }
+  ],
+  "objetos": [],
+  "acciones": [
+    {
+      "quien": "ana",
+      "tipo": "caminar",
+      "hasta": 760,
+      "desde_t": 0.4,
+      "hasta_t": 4.4
+    },
+    {
+      "quien": "rosa",
+      "tipo": "esperar",
+      "desde_t": 0,
+      "hasta_t": 5
+    }
+  ]
+}

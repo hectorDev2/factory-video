@@ -22,6 +22,8 @@ const A = await import(path.join(HERE, "..", "anatomy.js"));
 const F = await import(path.join(HERE, "figure.js"));
 const LIB = await import(path.join(HERE, "biblioteca", "index.mjs"));
 const FUENTE = await import(path.join(HERE, "biblioteca", "fuente.mjs"));
+const VEST = await import(path.join(HERE, "biblioteca", "vestuario.mjs"));
+const { capaClima } = await import(path.join(HERE, "clima.mjs"));
 
 export const TIPOS_ACCION = ["esperar", "caminar", "sentarse", "teclear"];
 export const TIPOS_OBJETO = ["silla", "escritorio"];
@@ -33,7 +35,10 @@ export const cargarFicha = (id) => FUENTE.ficha(id);   // la biblioteca: copia d
 export function validarEscena(spec) {
   const p = [], chars = new Map((spec.personajes ?? []).map((c) => [c.id, c])), objs = new Map((spec.objetos ?? []).map((o) => [o.id, o]));
   if (!chars.size) p.push("la escena no tiene personajes");
-  for (const c of chars.values()) { try { cargarFicha(c.ficha); } catch (e) { p.push(`${c.id}: ${e.message}`); } if (!(c.alto > 0)) p.push(`${c.id}: falta «alto» en px`); }
+  const climaId = typeof spec.clima === "string" ? spec.clima : spec.clima?.id;
+  if (climaId && !FUENTE.climas()[climaId]) p.push(`clima «${climaId}» desconocido (${Object.keys(FUENTE.climas()).join(", ")})`);
+  if (spec.escenario) { const e = FUENTE.escenarios()[spec.escenario.id]; if (!e) p.push(`escenario «${spec.escenario.id}» desconocido (${Object.keys(FUENTE.escenarios()).join(", ")})`); else if (spec.escenario.variante && !e.variantes?.[spec.escenario.variante]) p.push(`escenario «${spec.escenario.id}» no tiene la variante «${spec.escenario.variante}» (hay: ${Object.keys(e.variantes ?? {}).join(", ")})`); }
+  for (const c of chars.values()) { try { const f = cargarFicha(c.ficha); if (c.vestuario && c.vestuario !== "auto") VEST.vestir(f, c.vestuario); } catch (e) { p.push(`${c.id}: ${e.message}`); } if (!(c.alto > 0)) p.push(`${c.id}: falta «alto» en px`); if (c.mira && !["izquierda", "derecha"].includes(c.mira)) p.push(`${c.id}: «mira» debe ser izquierda o derecha`); }
   for (const o of objs.values()) {
     if (!TIPOS_OBJETO.includes(o.tipo)) p.push(`objeto ${o.id}: tipo «${o.tipo}» desconocido (${TIPOS_OBJETO.join(", ")})`);
     if (TIPOS_OBJETO.includes(o.tipo)) { try { LIB.resolver(o.tipo, o.variante ?? "base", o.ajustes); } catch (e) { p.push(`objeto ${o.id}: ${e.message}`); } }
@@ -64,12 +69,13 @@ export function validarEscena(spec) {
 /** Prepara el reparto: escalas, sillas, escritorio y teclado resueltos UNA vez; devuelve frame(t) → { shapes, checks }. */
 export function crearEscena(spec) {
   const bad = validarEscena(spec); if (bad.length) throw new Error("escena inválida:\n - " + bad.join("\n - "));
-  const meta = { w: 1920, h: 1080, suelo: 900, fondo: "#f6f3ec", ...(spec.meta ?? {}) }, floor = meta.suelo;
+  const meta = { w: 1920, h: 1080, suelo: 900, fondo: "#f6f3ec", ...(spec.meta ?? {}) }, floor = meta.suelo, climaId = typeof spec.clima === "string" ? spec.clima : spec.clima?.id, clima = climaId ? FUENTE.climas()[climaId] : null;
+  const decorado = spec.escenario ? (() => { const e = FUENTE.escenarios()[spec.escenario.id], v = { ...e, ...(e.variantes?.[spec.escenario.variante] ?? {}) }, pal = C.PALETTES[v.paleta]; return v.constructor === "street" ? C.street({ W: meta.w, H: meta.h, floorY: floor, palette: pal }) : C.room({ W: meta.w, H: meta.h, floorY: floor, palette: pal, tipo: v.tipo, window: v.ventana !== false, door: v.puerta !== false }); })() : null;
   const objs = new Map(spec.objetos.map((o) => [o.id, o]));
   const actors = new Map();
   for (const c of spec.personajes) {
-    const ch = C.makeCharacter(cargarFicha(c.ficha)), sc = c.alto / ch.body.height, Bt = A.bodyInView(ch.body, "tres");
-    actors.set(c.id, { id: c.id, ch, sc, Bt, x0: c.x ?? 0, acts: spec.acciones.filter((a) => a.quien === c.id).sort((a, b) => a.desde_t - b.desde_t), seatY: -C.propScaleFor(ch, "silla", 1) * 190 });
+    const base = cargarFicha(c.ficha), vest = c.vestuario === "auto" ? VEST.vestuarioPara(base, climaId) : (c.vestuario ?? "base"), ch = C.makeCharacter(VEST.vestir(base, vest)), sc = c.alto / ch.body.height, Bt = A.bodyInView(ch.body, "tres");
+    actors.set(c.id, { id: c.id, ch, sc, Bt, x0: c.x ?? 0, mira: c.mira === "izquierda" ? -1 : 1, acts: spec.acciones.filter((a) => a.quien === c.id).sort((a, b) => a.desde_t - b.desde_t), seatY: -C.propScaleFor(ch, "silla", 1) * 190 });
   }
   // sillas: la pelvis sentada cae sobre la silla → de ahí sale el punto donde el personaje se queda de pie
   for (const a of actors.values()) {
@@ -120,14 +126,14 @@ export function crearEscena(spec) {
   const sitPose = (a, u) => A.pose(a.Bt, { ...F.sentarse(a.Bt, u, { seatY: a.seatY }), view: "tres" });
   /** Estado de un personaje en el instante t: { sk, x, hands, nota } */
   const estado = (a, t) => {
-    let prev = null, x = a.x0, sk = A.pose(a.Bt, { ...A.POSES.de_pie(), view: "tres" }), hands = {}, nota = "espera";
+    let prev = null, dirNow = a.mira, x = a.x0, sk = A.pose(a.Bt, { ...A.POSES.de_pie(), view: "tres" }), hands = {}, nota = "espera";
     for (const ac of a.acts) {
       if (t < ac.desde_t) break;
       const pl = plan.get(ac), k = clamp((t - ac.desde_t) / (ac.hasta_t - ac.desde_t), 0, 1), done = t >= ac.hasta_t;
       if (ac.tipo === "caminar") {
         const u = pl.N * k, p = F.caminar(a.Bt, u, { zancada: pl.zancada }), dir = Math.sign(pl.x1 - pl.x0) || 1;
         x = pl.x0 + dir * u * p.avance * a.sc; nota = done ? "llegó" : "camina";
-        sk = A.pose(a.Bt, { ...C.postura(p, { t }), view: "tres" }); a.dir = dir;
+        sk = A.pose(a.Bt, { ...C.postura(p, { t }), view: "tres" }); dirNow = dir;
         if (done) { x = pl.x1; sk = A.pose(a.Bt, { ...A.POSES.de_pie(), view: "tres" }); }   // al llegar se endereza (los pies se reúnen)
       } else if (ac.tipo === "sentarse") {
         x = pl.x; nota = done ? "sentado" : "se sienta"; sk = sitPose(a, ease(k));
@@ -144,18 +150,19 @@ export function crearEscena(spec) {
       }
       prev = ac;
     }
-    return { sk, x, hands, nota, acc: prev };
+    return { sk, x, hands, nota, acc: prev, facing: dirNow };
   };
 
   const frame = (t, opts = {}) => {
-    const shapes = [{ d: `M0,0 H${meta.w} V${meta.h} H0 Z`, fill: meta.fondo, depth: -70 }, { d: `M0,${floor} H${meta.w}`, stroke: "#1c1730", lw: 4, depth: -9 },
+    const shapes = decorado ? [...decorado] : [{ d: `M0,0 H${meta.w} V${meta.h} H0 Z`, fill: meta.fondo, depth: -70 }, { d: `M0,${floor} H${meta.w}`, stroke: "#1c1730", lw: 4, depth: -9 },
       { d: `M0,${floor} H${meta.w} V${meta.h} H0 Z`, fill: "#e6dfd0", depth: -60 }], checks = [];
+    if (clima) shapes.push(...capaClima(clima, { w: meta.w, h: meta.h, floorY: floor, t, seed: 3 }));
     for (const o of objs.values()) {
       if (o.tipo === "silla") { const a = [...actors.values()].find((q) => q.acts.some((ac) => ac.tipo === "sentarse" && ac.en === o.id)) ?? [...actors.values()][0]; const r = LIB.resolver("silla", o.variante, o.ajustes); shapes.push(...C.prop("silla", { x: o.x, floorY: floor, s: C.propScaleFor(a.ch, "silla", a.sc), color: r.color, depth: -1 }).shapes); }
       if (o.tipo === "escritorio" && desks.has(o.id)) { const d = desks.get(o.id); const r = LIB.resolver("escritorio", o.variante, o.ajustes); shapes.push(...C.prop("escritorio", { x: d.deskX, floorY: floor, s: d.s, color: r.color, depth: -0.5, surface: d.sd, look: r.look }).shapes, ...d.kb.shapes); }
     }
     for (const a of actors.values()) {
-      const e = estado(a, t), place = { x: e.x, y: floor, scale: a.sc, facing: 1 };
+      const e = estado(a, t), place = { x: e.x, y: floor, scale: a.sc, facing: e.facing };
       shapes.push(...C.drawCharacter(a.ch, e.sk, { ...place, view: "tres", expression: "neutral", hands: e.hands, look: e.acc?.tipo === "teclear" ? [0.4, 0.3] : [0.2, 0], contorno: true }));
       const iss = C.figureIssues(e.sk, { allow: { objeto: true } }); if (iss.length) checks.push(`${a.id} t=${t.toFixed(2)} ${e.nota}: ${iss.join("; ")}`);
       if (e.acc?.tipo === "teclear" && a.holds) for (const [side, r] of a.holds) if (!r.ok) checks.push(`${a.id} t=${t.toFixed(2)}: la mano ${side} queda a ${Math.round(r.error)} px de las teclas`);

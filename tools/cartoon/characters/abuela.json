@@ -3,8 +3,67 @@
   "headPx": 104,
   "skin": "#c98e6b",
   "eyes": "#2a1d1a",
-  "hair": { "style": "mono", "color": "#d9d4cc" },
-  "outfit": { "top": { "type": "camisa", "color": "#4f8a6e" }, "bottom": { "type": "falda", "color": "#7a3b4a" }, "shoes": "#3b2a24" },
-  "proportions": { "torso": 1.0, "thigh": 0.78, "shin": 0.7 },
-  "nota": "Segundo personaje del estilo para comprobar que las correcciones (mirada, sentarse) no dependen del programador."
+  "hair": {
+    "style": "mono",
+    "color": "#d9d4cc"
+  },
+  "outfit": {
+    "top": {
+      "type": "camisa",
+      "color": "#4f8a6e"
+    },
+    "bottom": {
+      "type": "falda",
+      "color": "#7a3b4a"
+    },
+    "shoes": "#3b2a24"
+  },
+  "proportions": {
+    "torso": 1.0,
+    "thigh": 0.78,
+    "shin": 0.7
+  },
+  "nota": "Segundo personaje del estilo para comprobar que las correcciones (mirada, sentarse) no dependen del programador.",
+  "vestuario": {
+    "domingo": {
+      "descripcion": "vestido granate de domingo",
+      "outfit": {
+        "top": {
+          "type": "vestido",
+          "color": "#8a2f4d"
+        },
+        "shoes": "#2a1a1f"
+      }
+    },
+    "invierno": {
+      "descripcion": "abrigo gris con bufanda",
+      "outfit": {
+        "top": {
+          "type": "abrigo",
+          "color": "#6e6a73"
+        },
+        "bottom": {
+          "type": "falda",
+          "color": "#4a3a44"
+        }
+      },
+      "accesorios": [
+        "bufanda"
+      ]
+    },
+    "lluvia": {
+      "descripcion": "abrigo verde oscuro",
+      "outfit": {
+        "top": {
+          "type": "abrigo",
+          "color": "#3c5a48"
+        },
+        "bottom": {
+          "type": "falda",
+          "color": "#5a2f3b"
+        },
+        "shoes": "#2a211d"
+      }
+    }
+  }
 }

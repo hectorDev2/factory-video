@@ -38,5 +38,17 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     }
     const W = 340 + 4 * 640 - 200, H = 470 + row * 610 - 300;
     fs.writeFileSync(path.join(out, "hoja.svg"), C.toSVG(shapes, { w: W, h: H, bg: "#f6f3ec" })); console.log("→", path.join(out, "hoja.svg"));
-  } else { console.error("uso: lista | hoja [--out carpeta]"); process.exit(2); }
+  } else if (cmd === "vestuario") {   // hoja de vestuario: cada personaje con todas sus ropas, de pie y a la misma escala
+    const out = path.resolve(rest[rest.indexOf("--out") + 1] || "."), C = await import(path.join(HERE, "..", "cartoon.js")), A = await import(path.join(HERE, "..", "..", "anatomy.js")), V = await import("./vestuario.mjs"), FU = await import("./fuente.mjs");
+    fs.mkdirSync(out, { recursive: true }); const shapes = [], cw = 250, rowH = 470; let r = 0, maxc = 0;
+    for (const [id, base] of Object.entries(FU.personajes())) {
+      V.vestuarios(base).forEach((n, k) => {
+        const ch = C.makeCharacter(V.vestir(base, n)), sc = 330 / ch.body.height, cx = 150 + k * cw, y = 120 + 340 + r * rowH, Bt = A.bodyInView(ch.body, "tres");
+        shapes.push(...C.drawCharacter(ch, A.pose(Bt, { ...A.POSES.de_pie(), view: "tres" }), { x: cx, y, scale: sc, view: "tres", expression: "neutral" }), { text: n, x: cx, y: y + 36, size: 22, fill: "#333", weight: 700, depth: 999 });
+        maxc = Math.max(maxc, k + 1);
+      });
+      shapes.push({ text: id, x: 24, y: 150 + r * rowH, size: 26, fill: "#111", weight: 800, align: "left", depth: 999 }); r++;
+    }
+    fs.writeFileSync(path.join(out, "vestuario.svg"), C.toSVG(shapes, { w: 150 + maxc * cw, h: 120 + r * rowH + 20, bg: "#f6f3ec" })); console.log("→", path.join(out, "vestuario.svg"));
+  } else { console.error("uso: lista | hoja | vestuario [--out carpeta]"); process.exit(2); }
 }

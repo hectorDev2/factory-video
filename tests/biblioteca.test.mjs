@@ -18,11 +18,11 @@ test("biblioteca ↔ base de datos: solo se sube lo nuevo o cambiado, con versi�
   const d0 = diferencias(s, vacio);
   assert.equal(d0.atrezo.nuevos.length, s.atrezo.length); assert.ok(d0.atrezo.nuevos.every((r) => r.version === 1));
   const sql0 = sqlSubida(d0, "carga inicial");
-  assert.equal(sql0.length, 6, "un upsert y un historial por tabla");
+  assert.equal(sql0.length, 10, "un upsert y un historial por tabla");
   assert.ok(sql0.some((q) => /^INSERT INTO public\.biblioteca_atrezo/.test(q) && /ON CONFLICT \(tipo,variante\) DO UPDATE/.test(q)));
   assert.ok(sql0.filter((q) => /biblioteca_historial/.test(q)).every((q) => q.includes("carga inicial")));
   // base de datos al día → nada que subir
-  const bd = { personajes: s.personajes.map((r) => ({ ...r, version: 3 })), atrezo: s.atrezo.map((r) => ({ ...r, version: 2 })), escenas: s.escenas.map((r) => ({ ...r, version: 1 })) };
+  const bd = { personajes: s.personajes.map((r) => ({ ...r, version: 3 })), atrezo: s.atrezo.map((r) => ({ ...r, version: 2 })), escenas: s.escenas.map((r) => ({ ...r, version: 1 })), escenarios: s.escenarios.map((r) => ({ ...r, version: 1 })), climas: s.climas.map((r) => ({ ...r, version: 1 })) };
   const d1 = diferencias(s, bd); assert.deepEqual(sqlSubida(d1), []);
   // una corrección aprobada en la semilla (mesa vieja más gastada) sube la versión de ESA pieza y de ninguna otra
   const cambiada = { ...s, atrezo: s.atrezo.map((r) => (r.tipo === "escritorio" && r.variante === "viejo" ? { ...r, look: { ...r.look, desgaste: 1 } } : r)) };
@@ -33,5 +33,29 @@ test("biblioteca ↔ base de datos: solo se sube lo nuevo o cambiado, con versi�
   // el SQL no deja pasar la marca de cierre del texto entre dólares
   const sucio = diferencias({ ...s, personajes: [{ id: "x", nombre: "a$fv$b", ficha: { n: "$fv$" } }] }, vacio);
   assert.ok(!sqlSubida(sucio).join("").includes("a$fv$b"));
-  assert.deepEqual(Object.keys(TABLAS), ["personajes", "atrezo", "escenas"]);
+  assert.deepEqual(Object.keys(TABLAS), ["personajes", "atrezo", "escenas", "escenarios", "climas"]);
+});
+
+test("vestuario, escenarios y climas: el personaje cambia de ropa sin cambiar de identidad y el clima elige su abrigo", async () => {
+  const V = await import("../tools/cartoon/biblioteca/vestuario.mjs"), { capaClima } = await import("../tools/cartoon/clima.mjs");
+  const abuela = F.ficha("abuela"), inv = V.vestir(abuela, "invierno");
+  assert.equal(inv.outfit.top.type, "abrigo"); assert.equal(inv.skin, abuela.skin); assert.deepEqual(inv.hair, abuela.hair); assert.deepEqual(inv.proportions, abuela.proportions);
+  assert.ok(inv.accessories.includes("bufanda")); assert.equal(inv.vestuario, undefined);
+  assert.equal(V.vestir(abuela, "base"), abuela);
+  assert.throws(() => V.vestir(abuela, "astronauta"), /vestuario «astronauta».*invierno/);
+  const prog = F.ficha("programador"); assert.ok(V.vestir(prog, "sudadera").accessories.includes("gafas") && V.vestir(prog, "sudadera").accessories.includes("gorra"), "conserva sus gafas y suma la gorra");
+  assert.equal(V.vestuarioPara(abuela, "lluvia"), "lluvia"); assert.equal(V.vestuarioPara(abuela, "calor"), "base"); assert.equal(V.vestuarioPara(F.ficha("robusto"), "calor"), "verano");
+  for (const [id, f] of Object.entries(F.personajes())) for (const n of V.vestuarios(f)) { const ch = (await import("../tools/cartoon/cartoon.js")).makeCharacter(V.vestir(f, n)); assert.ok(ch.body.height > 0, `${id}/${n}`); }
+  assert.ok(Object.keys(F.escenarios()).includes("calle") && F.escenarios().calle.variantes.noche);
+  // el clima es determinista en t y su lluvia se mueve
+  const c = F.climas().lluvia, a = capaClima(c, { t: 1.0 }), b = capaClima(c, { t: 1.0 }), d = capaClima(c, { t: 1.2 });
+  assert.deepEqual(a, b); assert.notDeepEqual(a.map((s) => s.d), d.map((s) => s.d)); assert.ok(a.some((s) => s.depth === 500), "tinte de luz");
+});
+
+test("escena con escenario, clima y vestuario automático", async () => {
+  const { validarEscena, verificar } = await import("../tools/cartoon/escena.mjs"), fs = await import("node:fs");
+  const spec = JSON.parse(fs.readFileSync(new URL("../tools/cartoon/escenas/calle-lluvia.json", import.meta.url), "utf8"));
+  assert.deepEqual(validarEscena(spec), []); assert.equal(verificar(spec, 8).ok, true);
+  const mal = structuredClone(spec); mal.clima = "granizo"; mal.escenario.variante = "amanecer"; mal.personajes[0].vestuario = "astronauta";
+  const p = validarEscena(mal).join("\n"); for (const f of ["clima «granizo»", "variante «amanecer»", "vestuario «astronauta»"]) assert.match(p, new RegExp(f));
 });

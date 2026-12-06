@@ -3,8 +3,74 @@
   "headPx": 118,
   "skin": "#e8b48a",
   "eyes": "#2a1d1a",
-  "hair": { "style": "rizado", "color": "#4a2c1d" },
-  "outfit": { "top": { "type": "camiseta", "color": "#ffb703" }, "bottom": { "type": "shorts", "color": "#2f6690" }, "shoes": "#e63946" },
-  "proportions": { "torso": 0.82, "thigh": 0.56, "shin": 0.5, "upper": 0.5, "fore": 0.45, "rChest": 0.44, "rWaist": 0.42, "rHip": 0.44 },
-  "nota": "Niño: cabeza grande respecto al cuerpo, piernas cortas, shorts y zapatillas de color (pies claros)."
+  "hair": {
+    "style": "rizado",
+    "color": "#4a2c1d"
+  },
+  "outfit": {
+    "top": {
+      "type": "camiseta",
+      "color": "#ffb703"
+    },
+    "bottom": {
+      "type": "shorts",
+      "color": "#2f6690"
+    },
+    "shoes": "#e63946"
+  },
+  "proportions": {
+    "torso": 0.82,
+    "thigh": 0.56,
+    "shin": 0.5,
+    "upper": 0.5,
+    "fore": 0.45,
+    "rChest": 0.44,
+    "rWaist": 0.42,
+    "rHip": 0.44
+  },
+  "nota": "Niño: cabeza grande respecto al cuerpo, piernas cortas, shorts y zapatillas de color (pies claros).",
+  "vestuario": {
+    "escuela": {
+      "descripcion": "camisa blanca y pantalón azul",
+      "outfit": {
+        "top": {
+          "type": "camisa",
+          "color": "#f1f1ec"
+        },
+        "bottom": {
+          "type": "pantalon",
+          "color": "#2f4f8f"
+        },
+        "shoes": "#2a2a33"
+      }
+    },
+    "pijama": {
+      "descripcion": "sudadera celeste",
+      "outfit": {
+        "top": {
+          "type": "sudadera",
+          "color": "#7fb5e0"
+        },
+        "bottom": {
+          "type": "pantalon",
+          "color": "#5a7fb0"
+        },
+        "shoes": "#d9d9e2"
+      }
+    },
+    "lluvia": {
+      "descripcion": "abrigo rojo",
+      "outfit": {
+        "top": {
+          "type": "abrigo",
+          "color": "#d33b3b"
+        },
+        "bottom": {
+          "type": "pantalon",
+          "color": "#2f3f66"
+        },
+        "shoes": "#f2c200"
+      }
+    }
+  }
 }
