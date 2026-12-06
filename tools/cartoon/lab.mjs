@@ -228,12 +228,12 @@ export async function runLab(spec, outDir) {
       });
       shapes.push(label(sp.id, 20, cy - 270));
       // diagnóstico del fotograma «paso»: normal · esqueleto · silueta · ropa · profundidad
-      const u = keys.paso, sk = A.pose(Bw, { ...C.caminar(Bw, u), view: "tres" }), body = C.drawCharacter(c, sk, { x: 0, y: 0, scale: sc5, view: "tres" });
+      const u = keys.paso, sk = A.pose(Bw, { ...C.caminar(Bw, u), view: "tres" }), body = C.drawCharacter(c, sk, { x: 0, y: 0, scale: sc5, view: "tres", volumen: false, contorno: false, sombraSuelo: false });
       const panels = ["normal", "esqueleto", "silueta", "ropa", "profundidad"], dy = 300 + r * rowH;
       const depths = [...new Set(body.filter((q) => q.d).map((q) => q.depth))].sort((a, b) => a - b);
       const ramp = (k) => { const t = k / Math.max(1, depths.length - 1); return `hsl(${Math.round(235 - 235 * t)},75%,55%)`; };
       panels.forEach((pn, k) => {
-        const ox = 110 + k * 230, mv = (q) => ({ ...q, d: q.d ? C.transformD(q.d, { x: ox, y: dy }) : q.d });
+        const ox = 110 + k * 230, mv = (q) => (q.d ? C.moveShape(q, { x: ox, y: dy }) : q);
         let src = body.filter((q) => q.d);
         if (pn === "esqueleto") src = src.map((q) => ({ ...q, fill: "#ece6da", stroke: "#c9c1b2" }));
         if (pn === "silueta") src = src.map((q) => ({ d: q.d, fill: "#111", depth: 1 }));
@@ -270,7 +270,10 @@ export async function runLab(spec, outDir) {
       const t = i / 30, fsh = [];
       CAST.forEach((sp, r) => { const c = C.makeCharacter(sp), Bw = A.bodyInView(c.body, "tres"), sc5 = 200 / c.body.height, yb = 260 + r * 290;
         const paso = C.caminarEnTiempo(Bw, t, { ...(perfiles[sp.id] ?? {}), brazos: opcs(sp.id).brazos }), dist = paso.distancia * sc5;
-        fsh.push({ d: `M0,${yb} L1080,${yb}`, stroke: "#1c1730", lw: 3, depth: -9 }, ...Array.from({ length: 36 }, (_, k) => ({ d: `M${k * 30},${yb} L${k * 30},${yb + 10}`, stroke: "#aaa", lw: 2, depth: -9 })));
+        // suelo: franja más oscura con textura (motas y tablones) que se desplaza con la cámara fija: el suelo es estático
+        fsh.push({ d: `M0,${yb} H1080 V${yb + 34} H0 Z`, fill: "#e6dfd0", depth: -60 }, { d: `M0,${yb} L1080,${yb}`, stroke: "#1c1730", lw: 3, depth: -9 },
+          ...Array.from({ length: 36 }, (_, k) => ({ d: `M${k * 30},${yb} L${k * 30 - 8},${yb + 34}`, stroke: "#cfc6b2", lw: 1.5, depth: -59 })),
+          ...Array.from({ length: 70 }, (_, k) => { const px = (k * 97 + r * 41) % 1080, py = yb + 6 + ((k * 53 + r * 17) % 24); return { d: `M${px},${py} h${6 + (k % 4) * 3}`, stroke: "#c4baa4", lw: 2, depth: -58 }; }));
         fsh.push(...C.drawCharacter(c, A.pose(Bw, { ...C.postura(paso.pose, { t }), view: "tres" }), { x: 120 + dist, y: yb, scale: sc5, view: "tres", expression: "neutral", ropa: paso.ropa, lookAt: { x: 1080, y: yb - 130 } })); });
       fs.writeFileSync(path.join(vdir, `f${String(i).padStart(2, "0")}.svg`), C.toSVG(fsh, { w: 1080, h: 260 + CAST.length * 290 - 250, bg: "#f6f3ec" }));
     } }
@@ -299,7 +302,7 @@ export async function runLab(spec, outDir) {
       const cy = y + 34 - top; let bad = 0;
       cells[r].forEach((c, k) => {
         const cx = 100 + k * fw;
-        for (const s of c.shapes) out.push(s.text != null ? { ...s, x: s.x + cx, y: s.y + cy } : { ...s, d: C.transformD(s.d, { x: cx, y: cy }) });
+        for (const s of c.shapes) out.push(C.moveShape(s, { x: cx, y: cy }));
         if (c.bb[0] + cx < cx - fw / 2 - 20 || c.bb[2] + cx > cx + fw / 2 + 40) fail("hoja_sin_solapes", `${name} fotograma ${k}: se sale de su celda (${Math.round(c.bb[0])}..${Math.round(c.bb[2])} px)`);
         if (c.iss.length) { bad++; out.push(label("✗", cx, cy + 30, true)); fail("estres_sin_cruces", `${name} fotograma ${k}: ${c.iss.join("; ")}`); }
       });

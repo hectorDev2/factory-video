@@ -68,6 +68,7 @@ export function toCanvas(ctx, shapes) {
       ctx.fillStyle = canvasFill(ctx, s.fill ?? "#fff"); ctx.fillText(s.text, s.x, s.y); ctx.restore(); continue;
     }
     const path = new P2(s.d);
+    if (s.clip) { ctx.clip(new P2(s.clip)); ctx.fillStyle = canvasFill(ctx, s.fill ?? "#000"); ctx.fill(path, s.rule ?? "nonzero"); ctx.restore(); continue; }
     if (s.stroke && s.lw) { ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.strokeStyle = s.stroke; ctx.lineWidth = s.lw * (s.fill ? 2 : 1); ctx.stroke(path); }
     if (s.fill) { ctx.fillStyle = canvasFill(ctx, s.fill); ctx.fill(path); }
     ctx.restore();
@@ -90,6 +91,7 @@ export function toSVG(shapes, { w = 1080, h = 1920, bg = null, viewBox = null } 
       body.push(`<text x="${f(s.x)}" y="${f(s.y)}" font-size="${f(s.size)}" font-weight="${s.weight ?? 800}" font-family="${s.font ?? "system-ui, sans-serif"}" text-anchor="${s.align === "left" ? "start" : s.align === "right" ? "end" : "middle"}" dominant-baseline="middle"${s.rot ? ` transform="rotate(${f(s.rot / D)} ${f(s.x)} ${f(s.y)})"` : ""}${a} fill="${paint(s.fill ?? "#fff")}"${s.stroke ? ` stroke="${s.stroke}" stroke-width="${f(s.lw ?? s.size * 0.16)}" paint-order="stroke" stroke-linejoin="round"` : ""}>${t}</text>`);
       continue;
     }
+    if (s.clip) { const cid = "c" + gi++; defs.push(`<clipPath id="${cid}"><path d="${s.clip}"/></clipPath>`); body.push(`<path d="${s.d}" fill="${paint(s.fill)}" fill-rule="${s.rule ?? "nonzero"}" clip-path="url(#${cid})"${a}/>`); continue; }
     if (s.stroke && s.lw && s.fill) body.push(`<path d="${s.d}" fill="none" stroke="${s.stroke}" stroke-width="${f(s.lw * 2)}" stroke-linejoin="round" stroke-linecap="round"${a}/>`);
     body.push(`<path d="${s.d}" fill="${paint(s.fill)}"${s.stroke && s.lw && !s.fill ? ` stroke="${s.stroke}" stroke-width="${f(s.lw)}" stroke-linejoin="round" stroke-linecap="round"` : ""}${a}/>`);
   }
@@ -115,6 +117,8 @@ export const smoothPath = (pts, close = false) => {
   return d + (close ? " Z" : "");
 };
 // Transforma un trazado (traslación + escala + espejo) sin depender del lienzo.
+/** Mueve una forma (también su recorte, si lo tiene): para montar hojas y tiras. */
+export const moveShape = (s, t) => (s.text != null ? { ...s, x: s.x + (t.x ?? 0), y: s.y + (t.y ?? 0) } : { ...s, d: transformD(s.d, t), ...(s.clip ? { clip: transformD(s.clip, t) } : {}) });
 export function transformD(d, { x = 0, y = 0, sx = 1, sy = 1 } = {}) {
   let i = 0;
   return d.replace(/([MLHVCSQTAZ])([^MLHVCSQTAZ]*)/gi, (_, cmd, args) => {
@@ -302,13 +306,14 @@ export function drawCharacter(ch, sk, opts = {}) {
   const yTop = y - B.height * scale, yBot = y;
   const COLOR = { piel: skin, arriba: top.color, abajo: bot.color, zapatos: ch.shoes };
   const farSide = view === "espalda" ? "R" : "L";
+  const CONTORNO = opts.contorno ?? true, VOLUMEN = opts.volumen ?? true, SOMBRA_SUELO = opts.sombraSuelo ?? true;
   for (const p of F.figureParts(ch, sk, { x, y, scale: scale * squash.sy, facing, view, hands, flex: opts.flex ?? {}, depth, ropa: opts.ropa ?? {} })) {
     // el lado lejano, un tono más oscuro: separa por profundidad el brazo o la pierna de atrás del torso (silueta clara)
     if (p.layer === "objeto") { out.push({ d: p.d, fill: p.fill ?? null, stroke: ink, lw: p.thin ? lw * 0.5 : lw * 0.85, depth: p.depth, part: p.part, layer: p.layer }); continue; }
     const base = COLOR[p.color] ?? skin, dark = p.color === "zapatos" && lum(base) < 0.22, far = p.side === farSide && view !== "frente";
     // lo lejano más oscuro; si el color ya es muy oscuro (zapatos negros), más claro: los dos pies se leen por separado
     const c = shade(base, (far ? (dark ? 0.28 : -0.16) : 0) + (p.shade ?? 0));
-    out.push({ d: p.d, fill: soft(c, yTop, yBot, 0.1), stroke: ink, lw: p.part === "dedo" ? lw * 0.75 : lw, depth: p.depth, part: p.part, layer: p.layer, side: p.side });
+    out.push({ d: p.d, fill: soft(c, yTop, yBot, 0.1), stroke: ink, lw: p.part === "dedo" ? lw * 0.5 : lw * (CONTORNO ? 0.72 : 1), depth: p.depth, part: p.part, layer: p.layer, side: p.side });
   }
   // cabeza grande — con su propia vista si se pide (headView): giro de cabeza independiente del cuerpo
   const hv = opts.headView ?? view, hback = hv === "espalda";
@@ -321,6 +326,7 @@ export function drawCharacter(ch, sk, opts = {}) {
   const headStart = out.length;
   out.push(...hairShapes(ch.hair.style, { x: hx, y: hy }, R, ch.hair.color, ink, lw, hv, dH - 0.2, dH + 0.6).map((s) => ({ ...s, d: facing < 0 ? transformD(s.d, { x: 2 * hx, sx: -1 }) : s.d })));
   out.push({ d: ellipse(hx, hy, R * (hv === "perfil" ? 0.92 : 1), R * 0.96), fill: soft(skin, hy - R, hy + R, 0.08), stroke: ink, lw, depth: dH });
+  const volHead = out.slice(headStart);
   if (hv !== "perfil" && !hback) for (const k of [-1, 1]) { const ex = X(k * R * (0.98 - side * 0.3) + side * R * 0.25); if (side < 0.9 || k === 1) out.push({ d: ellipse(ex, hy + R * 0.12, R * 0.16, R * 0.22), fill: skin, stroke: ink, lw, depth: dH - 0.1 }); }
   if (hv === "perfil") out.push({ d: ellipse(X(-R * 0.12), hy + R * 0.1, R * 0.15, R * 0.21), fill: skin, stroke: ink, lw, depth: dH + 0.05 });
   if (!hback) {
@@ -370,7 +376,37 @@ export function drawCharacter(ch, sk, opts = {}) {
     if (acc === "lazo") out.push({ d: `M${f(hx + R * 0.4)},${f(hy - R * 0.95)} L${f(hx + R * 0.1)},${f(hy - R * 1.2)} L${f(hx + R * 0.1)},${f(hy - R * 0.7)} Z M${f(hx + R * 0.4)},${f(hy - R * 0.95)} L${f(hx + R * 0.7)},${f(hy - R * 1.2)} L${f(hx + R * 0.7)},${f(hy - R * 0.7)} Z`, fill: ch.top.color, stroke: ink, lw, depth: dH + 0.8 });
     if (acc === "bufanda") { const n = T(sk.joints.neck); out.push({ d: rrect(n.x - R * 0.55, n.y - R * 0.12, R * 1.1, R * 0.32, R * 0.14), fill: shade(ch.top.color, 0.25), stroke: ink, lw, depth: depth + 3.6 }); }
   }
+  if (!headOnly) estilizar();
   return headOnly ? out.slice(headStart) : out;
+
+  // ACABADO (calidad de dibujo): volumen (sombra de borde con luz arriba-izquierda, sombra de la barbilla y del brazo cercano
+  // sobre el torso), CONTORNO de grosor variable (silueta exterior gruesa, líneas interiores finas) y SOMBRA en el suelo.
+  function estilizar() {
+    const parts = out.filter((q) => q.layer === "anatomia" || q.layer === "ropa"), k = lw * 2.1;
+    const shadow = (d, clip, depth, alpha, extra = {}) => out.push({ d, clip, fill: "#1b1030", alpha, depth, layer: "sombra", ...extra });
+    if (VOLUMEN) {
+      const rim = (q, kk = k, alpha = 0.13) => shadow(`${q.d} ${transformD(q.d, { x: -kk, y: -kk * 0.8 })}`, q.d, q.depth + 0.002, alpha, { rule: "evenodd" });
+      for (const q of parts) if (q.part !== "dedo" && q.part !== "palma") rim(q);
+      for (const q of volHead) if (q.fill && q.d && q.depth >= dH - 0.5 && q.depth <= dH + 0.7) rim(q, R * 0.09, 0.12);
+      const torso = parts.filter((q) => q.part === "prenda" || q.part === "torso" || q.part === "falda");
+      for (const t of torso) {
+        shadow(ellipse(hx, hy + R * 0.98, R * 0.92, R * 0.34), t.d, t.depth + 0.004, 0.2);                       // bajo la barbilla
+        for (const a of parts) if ((a.part === "brazo" || a.part === "manga") && a.side !== farSide && a.depth > t.depth) shadow(transformD(a.d, { x: k * 0.9, y: k * 0.6 }), t.d, t.depth + 0.005, 0.16);   // brazo cercano sobre el torso
+      }
+      for (const far of parts.filter((q) => (q.part === "pierna" || q.part === "zapato") && q.side === farSide))
+        for (const near of parts.filter((q) => (q.part === "pierna" || q.part === "zapato") && q.side !== farSide)) shadow(transformD(near.d, { x: -k * 0.8, y: k * 0.2 }), far.d, far.depth + 0.004, 0.14);   // pierna cercana sobre la lejana
+    }
+    const solid = [...parts, ...volHead.filter((q) => q.fill && q.d && q.stroke === ink)];
+    if (CONTORNO && solid.length) {
+      for (const q of volHead) if (q.stroke === ink && q.fill && q.d && q.lw) q.lw = Math.min(q.lw, lw * 0.78);
+      const dmin = Math.min(...solid.map((q) => q.depth));
+      out.push({ d: solid.map((q) => q.d).join(" "), fill: ink, stroke: ink, lw: lw * 1.55, depth: dmin - 0.05, part: "contorno", layer: "contorno" });
+    }
+    if (SOMBRA_SUELO) {
+      const a = T(sk.joints.ankle.L), b = T(sk.joints.ankle.R), cx = (a.x + b.x) / 2, rx = Math.abs(a.x - b.x) / 2 + B.height * scale * 0.13;
+      out.push({ d: ellipse(cx, y + lw * 0.8, rx, rx * 0.17), fill: "#1b1030", alpha: 0.2, depth: -50 + 0.01, part: "sombra_suelo", layer: "sombra" });
+    }
+  }
 }
 
 // ─── ENTORNOS Y ATREZO ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -515,7 +551,7 @@ export function shapesBBox(shapes) {
   const add = (x, y, r = 0) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
   for (const s of shapes) {
     if (s.text != null) { add(s.x, s.y, (s.size ?? 20) * 0.6); continue; }
-    if (!s.d) continue;
+    if (!s.d || s.layer === "sombra") continue;   // las sombras son acabado: no cuentan para el espacio que ocupa el personaje
     const lw = (s.lw ?? 0) / 2; let cur = [0, 0];
     for (const [, cmd, args] of s.d.matchAll(/([MLQCTSAHVZmlqctsahvz])([^MLQCTSAHVZmlqctsahvz]*)/g)) {
       const n = (args.match(/-?\d*\.?\d+(?:e-?\d+)?/g) ?? []).map(Number);
