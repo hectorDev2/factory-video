@@ -96,8 +96,10 @@ export function crearEscena(spec) {
     if (o.tipo !== "escritorio") continue;
     const sentarse = spec.acciones.find((a) => a.tipo === "sentarse" && a.en === o.junto), a = actors.get(sentarse?.quien);
     if (!a) continue;
-    const silla = objs.get(o.junto), x = standX(a, silla), place = { x, y: floor, scale: a.sc, facing: 1 }, W = (q) => ({ x: x + q.x * a.sc, y: floor + q.y * a.sc });
-    const typing = (amount) => a.ch.pose(C.postura(A.POSES.sentado({ seatY: a.seatY }), { actividad: "teclear", amount }));
+    const silla = objs.get(o.junto), x = silla.x, place = { x, y: floor, scale: a.sc, facing: 1 }, W = (q) => ({ x: x + q.x * a.sc, y: floor + q.y * a.sc });
+    const typing = (amount) => { const p = C.postura(A.POSES.sentado({ seatY: a.seatY }), { actividad: "teclear", amount });
+      p.L = { ...p.L, hip: p.L.hip - 6, knee: p.L.knee + 18, ankle: (p.L.ankle ?? 0) - 20 };   // el pie lejano retrasado: los dos zapatos se distinguen (≈2 largos de pie)
+      return a.ch.pose(p); };
     const sk = typing(1), u = a.ch.body.rFore[1] * 2 * a.sc * C.HAND_K, top = floor + C.deskTopFor(sk) * a.sc, s = (floor - top) / 300, w = 520 * s, sd = u * 2.6;
     const knee = W(sk.joints.knee.R), deskX = knee.x - u * 1.8 + w / 2, sh = W(sk.joints.shoulder.R), wristX = sh.x + (a.ch.body.upper * 0.3 + a.ch.body.fore * 0.92) * a.sc;
     const L = 2.7, rec = C.PERSPECTIVA.recede, an = Math.hypot(rec.x, rec.y), o2 = { x: wristX + 0.5 * u - (rec.x / an) * u * L * 0.47 * 0.55, y: top - sd * 0.06 };
@@ -126,9 +128,9 @@ export function crearEscena(spec) {
         x = pl.x; nota = done ? "sentado" : "se sienta"; sk = sitPose(a, ease(k));
         // si después va a teclear, el torso empieza a inclinarse hacia la mesa en el último tramo (sin saltos al empezar a teclear)
         const sig = a.acts.find((q) => q.tipo === "teclear" && q.desde_t >= ac.hasta_t - 1e-6), d = sig && desks.get(sig.en);
-        if (d && k > 0.7) sk = a.ch.pose(A.mixPose(sitPose(a, ease(k)).pose, d.typing(1).pose, ease((k - 0.7) / 0.3)));
+        if (d && k > 0.7) { const m = ease((k - 0.7) / 0.3); sk = a.ch.pose(A.mixPose(sitPose(a, ease(k)).pose, d.typing(1).pose, m)); x = pl.x + m * (pl.silla.x - sk.joints.pelvis.x * a.sc - pl.x); }   // la pelvis sigue sobre el asiento
       } else if (ac.tipo === "teclear") {
-        const d = desks.get(ac.en); x = d.place.x; nota = "teclea"; a.holds = null;
+        const d = desks.get(ac.en); x = d.silla.x; nota = "teclea"; a.holds = null;   // en la pose de teclear el origen es la pelvis: va sobre el centro del asiento
         const holds = [], base = d.typing(1); let skH = base;
         for (const [side, sp] of [["R", 0.26], ["L", 0.7]]) { const r = C.holdReach(a.ch, skH, side, "teclado", { kb: d.kb, s: sp }, d.place, { t: t - ac.desde_t, phase: side === "L" ? 0.5 : 0 }); skH = r.sk; hands[side] = { hold: r.hold }; holds.push([side, r]); }
         const mix = ease(clamp((t - ac.desde_t) / 0.45, 0, 1));
@@ -140,7 +142,7 @@ export function crearEscena(spec) {
     return { sk, x, hands, nota, acc: prev };
   };
 
-  const frame = (t) => {
+  const frame = (t, opts = {}) => {
     const shapes = [{ d: `M0,0 H${meta.w} V${meta.h} H0 Z`, fill: meta.fondo, depth: -70 }, { d: `M0,${floor} H${meta.w}`, stroke: "#1c1730", lw: 4, depth: -9 },
       { d: `M0,${floor} H${meta.w} V${meta.h} H0 Z`, fill: "#e6dfd0", depth: -60 }], checks = [];
     for (const o of objs.values()) {
@@ -152,7 +154,21 @@ export function crearEscena(spec) {
       shapes.push(...C.drawCharacter(a.ch, e.sk, { ...place, view: "tres", expression: "neutral", hands: e.hands, look: e.acc?.tipo === "teclear" ? [0.4, 0.3] : [0.2, 0], contorno: true }));
       const iss = C.figureIssues(e.sk, { allow: { objeto: true } }); if (iss.length) checks.push(`${a.id} t=${t.toFixed(2)} ${e.nota}: ${iss.join("; ")}`);
       if (e.acc?.tipo === "teclear" && a.holds) for (const [side, r] of a.holds) if (!r.ok) checks.push(`${a.id} t=${t.toFixed(2)}: la mano ${side} queda a ${Math.round(r.error)} px de las teclas`);
-      if (e.nota === "sentado" || e.nota === "teclea") { const j = e.sk.joints; if (Math.abs(j.pelvis.y - a.seatY) > a.Bt.rHip * 1.1) checks.push(`${a.id} t=${t.toFixed(2)}: la cadera no apoya en el asiento`); }
+      if (e.nota === "sentado" || e.nota === "teclea") {
+        const j = e.sk.joints, silla = objs.get(e.acc.en === undefined ? "" : e.acc.tipo === "teclear" ? desks.get(e.acc.en).silla.id : e.acc.en), s = C.propScaleFor(a.ch, "silla", a.sc), H = a.ch.body.height * a.sc;
+        const seatTop = floor - 190 * s, face = silla.x - 80 * s, pel = { x: e.x + j.pelvis.x * a.sc, y: floor + j.pelvis.y * a.sc };
+        const torso = shapes.filter((q) => q.part === "prenda" || q.part === "torso"), tb = C.shapesBBox(torso), feetY = [j.heel.L, j.heel.R, j.toe.L, j.toe.R].map((q) => Math.abs(q.y * a.sc));
+        const c = { pelvisAsiento: Math.abs(pel.x - silla.x), caderaAltura: Math.abs(j.pelvis.y - a.seatY) * a.sc, espaldaRespaldo: tb[0] - face, pies: Math.min(feetY[0], feetY[2]) + Math.min(feetY[1], feetY[3]) };
+        a.contactos = c;
+        if (c.pelvisAsiento > 55 * s) checks.push(`${a.id} t=${t.toFixed(2)}: la pelvis no está sobre el centro del asiento (${Math.round(c.pelvisAsiento)} px)`);
+        if (c.caderaAltura > a.Bt.rHip * 1.1 * a.sc) checks.push(`${a.id} t=${t.toFixed(2)}: la cadera no apoya en el asiento (${Math.round(c.caderaAltura)} px)`);
+        if (c.espaldaRespaldo > H * 0.18 || c.espaldaRespaldo < -H * 0.12) checks.push(`${a.id} t=${t.toFixed(2)}: la espalda ${c.espaldaRespaldo > 0 ? "queda lejos del" : "atraviesa el"} respaldo (${Math.round(c.espaldaRespaldo)} px)`);
+        if (c.pies > H * 0.05) checks.push(`${a.id} t=${t.toFixed(2)}: los pies no apoyan en el suelo (${Math.round(c.pies)} px)`);
+        // sombra de contacto discreta entre el cuerpo y el asiento (refuerza el peso sin tapar la silueta)
+        shapes.push({ d: C.ellipse(pel.x, seatTop - 1, a.Bt.rHip * a.sc * 1.05, a.Bt.rHip * a.sc * 0.2), fill: "#1b1030", alpha: 0.28, depth: -0.7, layer: "sombra" });
+        if (opts.marcas) for (const [pt, lab] of [[{ x: pel.x, y: seatTop }, "1 pelvis·asiento"], [{ x: face, y: pel.y - H * 0.12 }, "2 espalda·respaldo"], [{ x: e.x + (j.heel.R.x + j.toe.R.x) * a.sc / 2, y: floor }, "3 pies·suelo"]])
+          shapes.push({ d: C.ellipse(pt.x, pt.y, 9, 9), fill: "#ffcc00", stroke: "#111", lw: 2, depth: 998 }, { text: lab, x: pt.x + 14, y: pt.y + (lab[0] === "3" ? 34 : lab[0] === "1" ? -18 : 0), size: 20, fill: "#111", weight: 700, align: "left", depth: 999 });
+      }
     }
     return { shapes, checks };
   };
@@ -174,6 +190,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const spec = JSON.parse(fs.readFileSync(file, "utf8")), out = path.resolve(opt("--out", path.join(path.dirname(file), "salida"))), fps = Number(opt("--fps", 30));
   const bad = validarEscena(spec); if (bad.length) { console.error("❌ escena inválida:\n - " + bad.join("\n - ")); process.exit(1); }
   const sc = crearEscena(spec); fs.mkdirSync(out, { recursive: true });
+  if (rest.includes("--revision")) {   // pose de revisión: el fotograma sentado con los tres contactos marcados, antes del render completo
+    const acc = spec.acciones.find((a) => a.tipo === "teclear") ?? spec.acciones.find((a) => a.tipo === "sentarse"), tr = acc.desde_t + 1.2, { shapes, checks } = sc.frame(Math.min(tr, acc.hasta_t), { marcas: true });
+    fs.writeFileSync(path.join(out, "revision.svg"), C.toSVG(shapes, { w: sc.meta.w, h: sc.meta.h, bg: sc.meta.fondo }));
+    const cont = [...sc.actors.values()].map((a) => ({ quien: a.id, ...a.contactos })); console.log("contactos (px):", JSON.stringify(cont)); console.log(checks.length ? `❌ ${checks.join("\n   ")}` : "✅ tres contactos claros"); process.exit(checks.length ? 1 : 0);
+  }
   const total = Math.ceil(sc.duracion * fps) + 1, problemas = new Set();
   for (let i = 0; i < total; i++) { const { shapes, checks } = sc.frame(i / fps); checks.forEach((c) => problemas.add(c)); fs.writeFileSync(path.join(out, `f${String(i).padStart(4, "0")}.svg`), C.toSVG(shapes, { w: sc.meta.w, h: sc.meta.h, bg: sc.meta.fondo })); }
   fs.writeFileSync(path.join(out, "informe.json"), JSON.stringify({ escena: path.basename(file), fotogramas: total, fps, duracion: sc.duracion, aprobado: problemas.size === 0, problemas: [...problemas] }, null, 1));
