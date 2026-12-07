@@ -36,7 +36,7 @@ export function revisarStoryboard(texto, segundos) {
   const num = (s) => { const m = String(s).match(/^(\d+):(\d{2})(?:[.,](\d+))?$/); return m ? +m[1] * 60 + +m[2] + (m[3] ? +("0." + m[3]) : 0) : parseFloat(String(s).replace(",", ".")); };
   const T = "(\\d+(?::\\d{2})?(?:[.,]\\d+)?)", re = new RegExp(T + "\\s*(?:s\\s*)?[–—-]\\s*" + T + "\\s*s?(?![\\d:])", "g");
   const rangos = [];
-  for (const l of String(texto).split("\n")) if (/^\s*(#|\*\*|\||[-*]\s*\*\*|\d)/.test(l)) { const m = [...l.matchAll(re)][0]; if (m) rangos.push([num(m[1]), num(m[2])]); }
+  for (const l of String(texto).split("\n")) if (/^\s*(#|\*\*|\||[-*]\s*\*\*)/.test(l)) { const m = [...l.matchAll(re)][0]; if (m) rangos.push([num(m[1]), num(m[2])]); }
   if (rangos.length < 2) return { ok: null, rangos, problemas: ["no encontré al menos 2 escenas con su rango de tiempo (por ejemplo «0–4 s»)"] };
   rangos.sort((a, b) => a[0] - b[0]);
   const problemas = [];

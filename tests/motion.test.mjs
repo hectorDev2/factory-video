@@ -14,6 +14,10 @@ test("storyboard: detecta huecos, solapes, inicio distinto de 0 y duración err�
   assert.match(revisarStoryboard("- **E1** 0–4 s\n- **E2** 4–25 s", 30).problemas.join(), /pedido es de 30 s/);
   assert.equal(revisarStoryboard("sin escenas", 30).ok, null);
 });
+test("storyboard: una cabecera con números («zona segura y 260–1480») no cuenta como escena", () => {
+  const r = revisarStoryboard("30.0 s · 1080 × 1920 · zona segura y 260–1480\n\n**Escena 1** — 0–4 s\n- En pantalla: 2–3 cosas\n**Escena 2** — 4–30 s", 30);
+  assert.equal(r.ok, true); assert.deepEqual(r.rangos, [[0, 4], [4, 30]]);
+});
 test("el storyboard del video stickman cuadra con sus 48 s", () => {
   assert.equal(revisarStoryboard(fs.readFileSync(new URL("../docs/stickman-fabrica/storyboard.md", import.meta.url), "utf8"), 48).ok, true);
 });
