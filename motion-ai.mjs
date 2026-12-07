@@ -29,13 +29,31 @@ function clientInfo(root, client) {
   return { profile, photos };
 }
 
+
+/** Comprueba que los rangos de tiempo del STORYBOARD.md sean contiguos, empiecen en 0 y terminen en la duración pedida.
+ *  Acepta «0–4 s», «0:00–0:04» y «0.0-4.5». Devuelve { ok, rangos, problemas } (ok = null si no encuentra al menos 2 rangos). */
+export function revisarStoryboard(texto, segundos) {
+  const num = (s) => { const m = String(s).match(/^(\d+):(\d{2})(?:[.,](\d+))?$/); return m ? +m[1] * 60 + +m[2] + (m[3] ? +("0." + m[3]) : 0) : parseFloat(String(s).replace(",", ".")); };
+  const T = "(\\d+(?::\\d{2})?(?:[.,]\\d+)?)", re = new RegExp(T + "\\s*(?:s\\s*)?[–—-]\\s*" + T + "\\s*s?(?![\\d:])", "g");
+  const rangos = [];
+  for (const l of String(texto).split("\n")) if (/^\s*(#|\*\*|\||[-*]\s*\*\*|\d)/.test(l)) { const m = [...l.matchAll(re)][0]; if (m) rangos.push([num(m[1]), num(m[2])]); }
+  if (rangos.length < 2) return { ok: null, rangos, problemas: ["no encontré al menos 2 escenas con su rango de tiempo (por ejemplo «0–4 s»)"] };
+  rangos.sort((a, b) => a[0] - b[0]);
+  const problemas = [];
+  if (Math.abs(rangos[0][0]) > 0.05) problemas.push(`la primera escena empieza en ${rangos[0][0]} s, no en 0`);
+  for (let i = 1; i < rangos.length; i++) { const d = rangos[i][0] - rangos[i - 1][1]; if (Math.abs(d) > 0.05) problemas.push(`entre la escena ${i} y la ${i + 1} ${d > 0 ? "hay un hueco" : "hay un solape"} de ${Math.abs(d).toFixed(2)} s`); }
+  for (const [a, b] of rangos) if (b <= a) problemas.push(`el rango ${a}–${b} s no avanza`);
+  const fin = rangos.at(-1)[1]; if (Math.abs(fin - segundos) > 0.1) problemas.push(`la última escena termina en ${fin} s y el pedido es de ${segundos} s`);
+  return { ok: problemas.length === 0, rangos, problemas };
+}
+
 export function motionPrompt({ root, req, project, tpl, info }) {
   const kit = path.join(root, "motion-graphics-viegas");
   const [w, h] = SIZES[req.format] ?? SIZES["9x16"];
   const p = info.profile ?? {};
   return [
     `Haz UN motion graphic publicitario con el kit Motion Graphics Viegas (${kit}). El proyecto ya está creado en esta carpeta (${project}) con el motor, los scripts y estilo.json.`,
-    `Lee primero ${kit}/SKILL.md (sección «El proceso»), ${kit}/referencias/metodo.md, estilo.md, curvas.md, motor.md y reels.md. Ya está todo decidido: NO hagas preguntas ni esperes OK; no instales nada.`,
+    `Lee primero ${kit}/SKILL.md (sección «El proceso»), ${kit}/referencias/metodo.md, estilo.md, curvas.md, motor.md y reels.md, y después ${path.join(root, "motion-reglas", "reglas-de-movimiento.md")} (las reglas de movimiento de la fábrica: storyboard primero, tiempos, rebotes, cámara y lista final). Ya está todo decidido: NO hagas preguntas ni esperes OK; no instales nada.`,
     "",
     "ENCARGO:",
     `- Pedido de la persona: ${req.brief}`,
@@ -46,6 +64,7 @@ export function motionPrompt({ root, req, project, tpl, info }) {
     "",
     "CALIDAD (estos son los fallos que la persona vio en las plantillas y NO pueden repetirse):",
     "- NADA genérico: paleta, tipografía y textura salen del rubro y de la marca (comida = cálida y apetecible, nunca azul tecnológico; lujo = sobrio; fitness = energía…). Si la marca tiene colores, mándalos; si no, propón una paleta propia y escríbela en estilo.json.",
+    "- Reglas de movimiento (motion-reglas): nada se mueve en línea recta; entradas de ~0,5 s con rebote y salidas ~60 % más rápidas; contadores de ~1 s con ease-out; lo importante ≥ 1,5 s a la vista; cada clic aprieta (1 → 0,96 → 1); el cursor viaja en arco; los grupos entran escalonados 2–4 fotogramas; paneos con ease-in-out de ≥ 0,8 s; posiciones relativas al centro.",
     "- Movimiento TODO el tiempo: la cámara nunca se para (deriva lenta, parallax, zoom suave) y cada 1–1,5 s algo nuevo ocurre (entra un dato, cambia el plano, se subraya una palabra). Prohibido que todo entre en los primeros 2 s y luego quede congelado.",
     "- Estructura en 3 o 4 tiempos: gancho (0–1,5 s, lo más atractivo ya visible), desarrollo (producto/dato por dato, cada uno con su propio momento), cierre con la marca y la llamada a la acción sostenidos al menos 1,5 s y sin desvanecer a vacío.",
     "- Legibilidad de móvil: textos mínimos 44 px (titulares 90 px o más en 9:16), contraste fuerte, máximo 2 tipografías. Nada de etiquetas diminutas.",
@@ -53,7 +72,7 @@ export function motionPrompt({ root, req, project, tpl, info }) {
     "- Las fotos son protagonistas: grandes, con movimiento (Ken Burns, máscara que se abre, paralaje), nunca un círculo pequeño quieto.",
     "",
     "CÓMO TRABAJAR:",
-    "1. Escribe BRIEF.md y STORYBOARD.md (una línea por momento: qué entra, curva, duración, cámara).",
+    `1. Escribe BRIEF.md y STORYBOARD.md ANTES de tocar código: una entrada por escena, en orden, con su rango de tiempo (por ejemplo «**Escena 2 · Problema** — 4–11 s») y qué se ve, cómo se mueve y qué hace la cámara. Los rangos son contiguos, empiezan en 0 y la última termina exactamente en ${req.seconds} s (la fábrica lo comprueba). No reordenes ni cambies escenas después.`,
     `2. Construye la animación en escenas/pieza.html con el motor del kit (motor/motor.js; 3D con motor3d.js solo si aporta) y deja estilo.json con la paleta y fuentes de esta pieza.`,
     "3. Mira el resultado antes del render completo: `node scripts/render.mjs hoja pieza 12` y abre resultados/hojas/pieza.jpg con Read. Corrige lo que no cumpla las reglas.",
     "4. Render: `node scripts/render.mjs video pieza --calidad hd` → resultados/pieza.mp4. Luego `python3 scripts/revisar.py pieza` y lee resultados/revision.md: todo ≥ 8 o corrige y repite (máximo 3 vueltas).",
@@ -103,6 +122,11 @@ export async function makeMotionAI({ root, req, update, deps }) {
     ? await deps.runCodex(prompt, project, update, { model: "", addDirs: [kit, path.join(root, "media", req.client)], env, effort: req.effort === "high" ? "high" : "medium", pctStep: 0.6, pctCap: 90, timeoutMs: 60 * 60000 })
     : await deps.runClaude(prompt, project, update, { model: parseSpec(req.model).model || "sonnet", tools: motionTools(kit), addDirs: [kit, path.join(root, "media", req.client)], env, effort: req.effort === "high" ? "high" : "medium", pctStep: 0.6, pctCap: 90, timeoutMs: 60 * 60000 });
   if (!run.ok) throw Object.assign(new Error(`La IA no terminó la animación: ${run.error ?? "sin detalle"}`), { project: path.relative(root, project), session: run.session, limit: run.limit });
+  try {
+    const sb = revisarStoryboard(fs.readFileSync(path.join(project, "STORYBOARD.md"), "utf8"), req.seconds);
+    fs.writeFileSync(path.join(project, "STORYBOARD-CHECK.json"), JSON.stringify(sb, null, 1));
+    if (sb.ok === false) update({ activity: [`⚠ El storyboard no cuadra: ${sb.problemas.slice(0, 2).join("; ")}`] });
+  } catch { /* sin STORYBOARD.md: la revisión del director lo notará */ }
   const res = path.join(project, "resultados");
   const pick = () => fs.existsSync(path.join(res, "pieza.mp4")) ? path.join(res, "pieza.mp4")
     : (fs.existsSync(res) ? fs.readdirSync(res).filter((f) => f.endsWith(".mp4")).map((f) => path.join(res, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0] : null);

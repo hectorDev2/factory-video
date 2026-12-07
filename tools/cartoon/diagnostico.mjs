@@ -9,7 +9,7 @@ import { validarEscena, crearEscena } from "./escena.mjs";
 import * as C from "./cartoon.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-function navegador() {   // chrome-headless-shell: CHROME_PATH, o el que haya en las cachés habituales
+export function navegador() {   // chrome-headless-shell: CHROME_PATH, o el que haya en las cachés habituales
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
   for (const raiz of [path.join(os.homedir(), ".cache/hyperframes/chrome/chrome-headless-shell"), path.join(os.homedir(), "Library/Caches/ms-playwright"), path.join(os.homedir(), ".cache/ms-playwright")]) {
     if (!fs.existsSync(raiz)) continue;
