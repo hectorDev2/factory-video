@@ -492,6 +492,18 @@ Menú **Guion**. Usa [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) (
 
 **Pintura con código:** en 36 estilos (teatro de sombras, manuscrito iluminado, tinta, acuarela, grabado, collage de periódico…) Codex pinta los fondos, decorados y la imagen del cierre con [claude-drawing](https://github.com/cloveric/claude-drawing-skill) (`vendor/claude-drawing/`, MIT) y anima encima. Lee solo la cabecera del módulo y su ejemplo, nunca su `SKILL.md` de 740 KB.
 
+## 🎥 Piloto de Google Flow
+
+Menú **Flow**. Convierte un guion en un video completo, solo y sin pausas entre escenas: genera cada escena de 8 s en Google Flow con **Veo 3.1 Lite (720p, 10 créditos)**, las descarga, las une, les pone **narrador en español y música** (y subtítulos si quieres) y borra lo temporal. Queda un único `output/flow/<nombre>/<nombre>-final.mp4` vertical de 1080×1920.
+
+1. Escribe el guion con el formato fijo de [`docs/flow/modelo-guion.md`](docs/flow/modelo-guion.md): `## Escena N (m:ss–m:ss)` con Narración, Imagen y Movimiento. Las escenas salen de la duración ÷ 8 s (40 s = 5 escenas).
+2. Una sola vez: `node flow-login.mjs` abre un Brave normal con un perfil propio (`.flow-perfil/`, fuera de git); inicia sesión en tus cuentas de Google y deja la ventana abierta. El piloto se conecta a ese Brave con Playwright, sin volver a pedir login.
+3. En la pestaña, pulsa **▶ Generar todas las escenas**. Con **Video directo** (marcado por defecto) cada escena lleva el bloque base de estilo y personajes en su prompt, sin imagen previa, y los personajes se mantienen parejos.
+
+Si una cuenta se queda sin créditos (se restablecen cada día a las 12:02 a. m.), crea una colección en la siguiente cuenta y continúa; usa primero la que más créditos tiene (`flow-cuentas.json`, local). Todo el proceso se ve en la interfaz: el panel **⚙ Proceso** (cuenta y paso de cada escena) y el **Centro de procesos** de la campana, con progreso y botón de cancelar.
+
+Guía completa (modos, cuentas y créditos, posproducción, qué hacer si se detiene): [`docs/flow/piloto-flow.md`](docs/flow/piloto-flow.md).
+
 ## ☁ Google Drive
 
 En **Videos**, pulsa **☑ Seleccionar**, marca los reels y **☁ Enviar a Drive**. Se suben con `rclone` a una sola carpeta, `reels-lyrics`, con nombre `<cliente>-<reel>.mp4`. Los enviados llevan la insignia **☁ Drive** y tienen su propia categoría en el filtro. El registro vive en `drive-sent.json` (fuera de git). La contraseña de Google nunca pasa por la fábrica: autorizas tú en el navegador.
@@ -635,6 +647,10 @@ Cada video terminado sube su **ficha** (nombre, tipo, cliente, canción y artist
 | `lyricsource.mjs` | Letra oficial (LRCLIB), localizar la letra pegada y alinearla con las palabras oídas |
 | `fwords.py` | Tiempos por palabra con faster-whisper |
 | `film.mjs` | Película por guion y escenarios de Lemo-Opuscar |
+| `flow-auto.mjs` | Piloto de Google Flow: plan, cuentas y créditos, escenas, unir, posproducción y limpieza |
+| `flow-pw.mjs` | Motor Playwright (CDP a un Brave normal): proyecto, colección, modo Video, espera y descarga |
+| `flow-post.mjs` · `flow-audio.mjs` | Narrador en español, música, mezcla (la voz manda) y subtítulos del video de Flow |
+| `flow-login.mjs` · `flow-sesion.mjs` | Iniciar sesión una sola vez en el perfil del piloto y comprobar que sigue viva |
 | `orchestra.mjs` | Reparto de roles: Claude escribe la dirección y revisa; Codex construye. Arcos, ganchos, planos y anti-monotonía; pie para TikTok |
 | `stories.mjs` | Propone historias y escribe el guion con la fórmula de gancho, giro y remate |
 | `tools/rig.js` | Esqueleto de personajes en código: marcha, poses, escala (`makeCast`, `auditShot`), caras de perfil, respiración, parpadeo y sombra |
