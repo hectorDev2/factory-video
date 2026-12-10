@@ -1,0 +1,152 @@
+{
+  "video": "output/flow/flow-ui-test/test.mp4",
+  "salida": "output/flow/flow-ui-test/test-final.mp4",
+  "idioma": "es",
+  "voz": {
+    "proveedor": "supertonic",
+    "id": "M5"
+  },
+  "nota": "Cinco clips de 8 s: la voz entra 0,4 s después de cada corte. Música: tristeza → decisión → esfuerzo → triunfo → calidez.",
+  "narracion": [
+    {
+      "id": "n1",
+      "at": 0.4,
+      "fin": 7.5,
+      "text": "Su jefe le dijo que no servía para cocinar, y lo echó a la calle."
+    },
+    {
+      "id": "n2",
+      "at": 8.4,
+      "fin": 15.5,
+      "text": "Pero Luis no se rindió. Con una olla y un carrito, empezó de cero."
+    },
+    {
+      "id": "n3",
+      "at": 16.4,
+      "fin": 23.5,
+      "text": "Día tras día, año tras año, la fila fue creciendo."
+    },
+    {
+      "id": "n4",
+      "at": 24.4,
+      "fin": 31.5,
+      "text": "Hasta que un día abrió su propio restaurante."
+    },
+    {
+      "id": "n5",
+      "at": 32.4,
+      "fin": 39.4,
+      "text": "Años después, su antiguo jefe hizo fila para entrar. Y Luis, con una sonrisa, le abrió la puerta."
+    }
+  ],
+  "mezcla": {
+    "voz": 1.5,
+    "musica": 0.14,
+    "efectos": 0.17
+  },
+  "musica": {
+    "dur": 39.7,
+    "silencios": [],
+    "golpes": [
+      {
+        "t": 0.0,
+        "g": 0.8
+      },
+      {
+        "t": 24.0,
+        "g": 0.6
+      }
+    ],
+    "secciones": [
+      {
+        "de": 0,
+        "a": 8,
+        "tipo": "cuerdas",
+        "acordes": [
+          "Dm"
+        ],
+        "g": 0.8
+      },
+      {
+        "de": 8,
+        "a": 16,
+        "tipo": "piano",
+        "acordes": [
+          "Dm",
+          "Bb"
+        ],
+        "g": 1
+      },
+      {
+        "de": 8,
+        "a": 16,
+        "tipo": "cuerdas",
+        "acordes": [
+          "Dm",
+          "Bb"
+        ],
+        "g": 0.45
+      },
+      {
+        "de": 16,
+        "a": 24,
+        "tipo": "ostinato",
+        "acordes": [
+          "Bb",
+          "F",
+          "Gm",
+          "A"
+        ],
+        "g": 0.7
+      },
+      {
+        "de": 24,
+        "a": 32,
+        "tipo": "heroico",
+        "acordes": [
+          "Dm",
+          "Bb",
+          "C"
+        ],
+        "g": 0.7
+      },
+      {
+        "de": 32,
+        "a": 37.6,
+        "tipo": "cuerdas",
+        "acordes": [
+          "Bb",
+          "F",
+          "Gm",
+          "D"
+        ],
+        "g": 0.7
+      },
+      {
+        "de": 32,
+        "a": 37.6,
+        "tipo": "piano",
+        "acordes": [
+          "Bb",
+          "F",
+          "Gm",
+          "D"
+        ],
+        "g": 0.7
+      },
+      {
+        "de": 37.6,
+        "a": 39.7,
+        "tipo": "cierre",
+        "acordes": [
+          "D"
+        ],
+        "g": 1
+      }
+    ]
+  },
+  "subtitulos": {
+    "tam": 66,
+    "y": 0.7
+  }
+}

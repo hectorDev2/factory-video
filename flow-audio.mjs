@@ -40,6 +40,48 @@ function efecto(ear) {
   return f;
 }
 
+/** Subtítulos grabados en el video: cada frase se parte en líneas cortas repartidas según lo que dura la voz (Pillow dibuja el texto: este ffmpeg no trae drawtext). */
+export function subtitular(hoja, voces, salida, total, log = console.log) {
+  const cfg = { tam: 66, y: 0.70, ancho: 0.84, maxPalabras: 5, ...(hoja.subtitulos === true ? {} : hoja.subtitulos) };
+  const dir = path.join(CACHE, "subs", hash(JSON.stringify([hoja.narracion, cfg]))); fs.mkdirSync(dir, { recursive: true });
+  const trozos = [];
+  for (const n of hoja.narracion) {
+    const v = voces.find((x) => x.id === n.id); if (!v) continue;
+    const partes = n.text.split(/(?<=[.,;:!?…])\s+/).flatMap((p) => { const w = p.split(/\s+/); const k = Math.ceil(w.length / cfg.maxPalabras); return Array.from({ length: k }, (_, j) => w.slice(Math.floor((j * w.length) / k), Math.floor(((j + 1) * w.length) / k)).join(" ")); });
+    const pesos = partes.map((p) => p.length + 8), suma = pesos.reduce((a, b) => a + b, 0);
+    let t = v.at; for (let j = 0; j < partes.length; j++) { const d = (v.dur * pesos[j]) / suma; trozos.push({ texto: partes[j], de: t, a: j === partes.length - 1 ? v.at + v.dur + 0.25 : t + d }); t += d; }
+  }
+  const py = `
+import sys, json
+from PIL import Image, ImageDraw, ImageFont
+d = json.load(open(sys.argv[1]))
+fuente = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", d["tam"])
+for i, t in enumerate(d["trozos"]):
+    im = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0)); dr = ImageDraw.Draw(im)
+    palabras, lineas, actual = t["texto"].split(), [], ""
+    for p in palabras:
+        prueba = (actual + " " + p).strip()
+        if dr.textlength(prueba, font=fuente) > 1080 * d["ancho"] and actual: lineas.append(actual); actual = p
+        else: actual = prueba
+    lineas.append(actual)
+    alto = d["tam"] * 1.25; y = int(1920 * d["y"] - alto * len(lineas) / 2)
+    for l in lineas:
+        w = dr.textlength(l, font=fuente)
+        dr.text(((1080 - w) / 2, y), l, font=fuente, fill=(255, 255, 255, 255), stroke_width=7, stroke_fill=(0, 0, 0, 255))
+        y += alto
+    im.save(f"{d['dir']}/s{i:02d}.png")
+`;
+  const spec = path.join(dir, "spec.json"); fs.writeFileSync(spec, JSON.stringify({ ...cfg, dir, trozos }));
+  run("python3", ["-c", py, spec]);
+  const tmp = salida.replace(/\.mp4$/, ".sub.mp4"), args = ["-v", "error", "-y", "-i", salida];
+  trozos.forEach((_, i) => args.push("-i", path.join(dir, `s${String(i).padStart(2, "0")}.png`)));
+  let prev = "0:v", g = [];
+  trozos.forEach((t, i) => { g.push(`[${prev}][${i + 1}:v]overlay=0:0:enable='between(t,${t.de.toFixed(2)},${t.a.toFixed(2)})'[o${i}]`); prev = `o${i}`; });
+  args.push("-filter_complex", g.join(";"), "-map", `[${prev}]`, "-map", "0:a", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", tmp);
+  run("ffmpeg", args); fs.renameSync(tmp, salida);
+  log(`  subtítulos: ${trozos.length} líneas grabadas`);
+}
+
 export async function mezclar(rutaHoja, { soloVoz = false, log = console.log } = {}) {
   const hoja = JSON.parse(fs.readFileSync(rutaHoja, "utf8"));
   const video = path.resolve(ROOT, hoja.video), salida = path.resolve(ROOT, hoja.salida), total = dur(video);
@@ -68,7 +110,7 @@ export async function mezclar(rutaHoja, { soloVoz = false, log = console.log } =
     k++;
   };
   voces.forEach((v, i) => entrada(v.file, { at: v.at, vol: niv.voz, etiqueta: `v${i}` }));
-  g.push(`${voces.map((_, i) => `[v${i}]`).join("")}amix=inputs=${voces.length}:normalize=0:duration=longest[vo]`, `[vo]asplit=2[vo1][vo2]`);
+  g.push(voces.length ? `${voces.map((_, i) => `[v${i}]`).join("")}amix=inputs=${voces.length}:normalize=0:duration=longest[vo]` : `anullsrc=r=48000:cl=stereo,atrim=0:${total.toFixed(3)}[vo]`, musica ? `[vo]asplit=2[vo1][vo2]` : `[vo]anull[vo1]`);
   const mezcla = ["[vo1]"];
   if (musica) {
     entrada(musica, { at: 0, vol: niv.musica, etiqueta: "mu" });
@@ -84,6 +126,7 @@ export async function mezclar(rutaHoja, { soloVoz = false, log = console.log } =
   args.push("-filter_complex", g.join(";"), "-map", "0:v", "-map", "[out]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", total.toFixed(3), "-movflags", "+faststart", salida);
   fs.mkdirSync(path.dirname(salida), { recursive: true });
   run("ffmpeg", args);
+  if (hoja.subtitulos) subtitular(hoja, voces, salida, total, log);
   return { salida, segundos: dur(salida), voces, efectos: fx.length, musica: !!musica };
 }
 

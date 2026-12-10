@@ -49,3 +49,5 @@ docs/lab-programador/video/*.svg
 .flow-perfil/
 flow-borradores/
 temporal/
+
+flow-cuentas.json

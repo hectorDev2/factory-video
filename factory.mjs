@@ -1135,13 +1135,20 @@ function ui() {
       fs.mkdirSync(path.join(ROOT, "docs", "flow"), { recursive: true });
       const plan = path.join(ROOT, "docs", "flow", `${name}.md`);
       fs.writeFileSync(plan, md);
+      // texto de cada escena para el narrador y los subtítulos (junto al plan)
+      fs.writeFileSync(plan.replace(/\.md$/, ".guion.json"), JSON.stringify({ narracion: scenes.map((x) => String(x.narration ?? x.title ?? "").replace(/\s+/g, " ").trim()) }, null, 2));
       const args = ["flow-auto.mjs", plan];
+      const post = b.post ?? {};
+      if (post.voz) args.push("--voz");
+      if (post.musica) args.push("--musica");
+      if (post.subs) args.push("--subtitulos");
       if (/^[\d,-]+$/.test(String(b.clips ?? ""))) args.push("--clips", b.clips);
       if (/^[\w.+@,\s-]+$/.test(String(b.cuentas ?? "")) && String(b.cuentas).trim()) args.push("--cuentas", String(b.cuentas).replace(/\s+/g, ""));
       if (b.soloImagen) args.push("--solo-imagen");
       if (b.pasoAPaso) args.push("--paso-a-paso");
       if (b.una) args.push("--una");
       if (b.conservar) args.push("--conservar");
+      if (b.directo) args.push("--directo");
       if (b.motor === "brave" || b.motor === "pw") args.push("--motor", b.motor);
       Object.assign(FLOWAUTO, { log: [], vistas: {}, final: null, waiting: false, started: Date.now(), plan: path.relative(ROOT, plan), out: `output/flow/${name}`, code: null });
       const proc = spawn(process.execPath, args, { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"] });

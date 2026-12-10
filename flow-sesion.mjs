@@ -42,26 +42,24 @@ export function copiarSesion(log = console.log) {
   return n;
 }
 
-/** Abre Flow con la copia y devuelve { ok, correo } leyendo la foto de perfil. */
-export async function probarSesion({ visible = true, log = console.log } = {}) {
+/** Se conecta al Brave del piloto (lo abre si no está) y mira si Flow te reconoce. No cierra nada. */
+export async function probarSesion({ log = console.log } = {}) {
+  const { abrirBrave, PUERTO } = await import("./flow-pw.mjs");
   const { chromium } = await import("playwright");
-  const ctx = await chromium.launchPersistentContext(PERFIL, {
-    executablePath: BRAVE, headless: !visible, viewport: { width: 1280, height: 800 }, acceptDownloads: true,
-    // Playwright pone por defecto un llavero «de mentira» (--use-mock-keychain) y --password-store=basic: con ellos Brave no puede descifrar
-    // las cookies que cifró con la clave real de tu llavero. Se quitan para que use «Brave Safe Storage» de verdad.
-    ignoreDefaultArgs: ["--use-mock-keychain", "--password-store=basic"],
-  });
+  await abrirBrave();
+  const nav = await chromium.connectOverCDP(`http://127.0.0.1:${PUERTO}`);
   try {
-    const page = ctx.pages()[0] ?? await ctx.newPage();
+    const ctx = nav.contexts()[0];
+    const page = ctx.pages().find((x) => /flow\.google\.com/.test(x.url())) ?? await ctx.newPage();
     await page.goto("https://flow.google.com/", { waitUntil: "domcontentloaded", timeout: 45000 });
     await page.waitForTimeout(5000);
     const url = page.url();
-    if (/accounts\.google\.com/.test(url)) return { ok: false, motivo: "Flow te manda a iniciar sesión (Google no aceptó la copia de la sesión)", url };
+    if (/accounts\.google\.com/.test(url)) return { ok: false, motivo: "Flow te manda a iniciar sesión", url };
     const av = page.getByRole("button", { name: /cuenta de google|google account|detalles de la cuenta/i }).first();
     const etiqueta = await av.getAttribute("aria-label", { timeout: 15000 }).catch(() => null);
     const correo = etiqueta?.match(/[\w.+-]+@[\w.-]+/)?.[0] ?? null;
-    return correo ? { ok: true, correo, url } : { ok: false, motivo: "Flow abrió pero no veo tu cuenta (¿pantalla de bienvenida o aviso?)", url };
-  } finally { await ctx.close(); }
+    return correo ? { ok: true, correo, url } : { ok: false, motivo: "Flow abrió pero no veo tu cuenta (pantalla de bienvenida: falta iniciar sesión)", url };
+  } finally { await nav.close().catch(() => {}); }   // solo se desconecta
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -43,6 +43,7 @@ export function leerPlan(md) {
 }
 /** Los prompts van en UNA sola línea: en el cuadro de Flow un salto de línea equivale a pulsar Enter, que envía el texto a medias. */
 export const unaLinea = (t) => String(t ?? "").replace(/\s*\n\s*/g, " ").replace(/\s{2,}/g, " ").trim();
+export const promptDirecto = (bible, c) => unaLinea([bible, "SCENE: " + c.imagen, "ACTION: " + c.animacion, "Vertical 9:16, no text, no subtitles, no watermark."].filter(Boolean).join(" "));
 export const promptImagen = (bible, c) => unaLinea([bible, c.imagen, "Vertical 9:16 composition, no text, no letters, no watermark."].filter(Boolean).join(" "));
 
 /** Lo que el usuario ve en pantalla → qué hacer. */
@@ -293,6 +294,18 @@ export function migrarATemporal(estado, salida, temp, guardar) {
 }
 
 /** Une los clips ya descargados, en orden, en un solo video vertical (flow-montar.mjs). Con `parcial` une los que haya aunque falten. */
+/** Narrador + música + subtítulos sobre el video unido (flags --voz --musica --subtitulos). Devuelve el video con sonido, o el mismo si no se pidió nada. */
+async function sonorizar({ video, todos, estado, plan, salida, nombreVideo, post = {} }) {
+  const { voz = false, musica = false, subs = false } = post;
+  if (!video || (!voz && !musica)) return video;
+  try {
+    const { posproducir, leerGuion } = await import("./flow-post.mjs");
+    const out = await posproducir({ video, salida: path.join(salida, `${nombreVideo}-final.mp4`), textos: leerGuion(plan), clips: todos.map((c) => estado.clips[c.n]?.archivo), voz, musica, subs });
+    if (out && fs.existsSync(out)) { console.log(`🎙 Video con sonido: ${path.relative(ROOT, out)}`); console.log("@@FINAL " + JSON.stringify({ archivo: path.relative(ROOT, out), segundos: Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], { stdio: ["ignore", "pipe", "ignore"] }).toString()) })); return out; }
+  } catch (e) { console.log(`⚠ La posproducción falló (${String(e.message).split("\n")[0]}). Queda el video unido sin sonido; los clips se conservan.`); return null; }
+  return video;
+}
+
 async function unir({ estado, todos, salida, nombreVideo, parcial = false }) {
   const hechos = todos.map((c) => estado.clips[c.n]?.archivo).filter((a) => a && fs.existsSync(a));
   if (!hechos.length) { console.log("No hay clips descargados que unir."); return null; }
@@ -330,12 +343,16 @@ async function recogerDescarga(desde, destino, { esperaMs = 120000 } = {}) {
   return false;
 }
 
-const esColeccion = (u) => /^https:\/\/flow\.google\.com\/(?:[a-z-]+\/)?project\/[\w-]+\/collection\/[\w-]+/.test(String(u ?? ""));
-const esProyecto = (u) => /^https:\/\/flow\.google\.com\/(?:[a-z-]+\/)?project\/[\w-]+/.test(String(u ?? ""));
+const esColeccion = (u) => /^https:\/\/flow\.google\.com\/(?:[a-z-]+\/(?:\d+\/)?)?project\/[\w-]+\/collection\/[\w-]+/.test(String(u ?? ""));
+const esProyecto = (u) => /^https:\/\/flow\.google\.com\/(?:[a-z-]+\/(?:\d+\/)?)?project\/[\w-]+/.test(String(u ?? ""));
 /** Avisa a la UI (sin detenerse) de cómo va cada escena: imagen lista → animando → lista. */
 const vista = (o) => console.log("@@VISTA " + JSON.stringify(o));
 
-async function pilotoBrave({ motorPw, pendientes, todos, bible, cuentas, estado, guardar, salida, temp, conservar, nombreVideo, total, soloImagen, pasoAPaso }) {
+// Créditos conocidos por cuenta (archivo local, no se sube a git): { "correo": { creditos, actualizado } }. Se descuentan 10 por escena; sirven para usar primero la cuenta con más.
+const CRED_ARCHIVO = path.join(ROOT, "flow-cuentas.json");
+export const leerCreditos = () => { try { return JSON.parse(fs.readFileSync(CRED_ARCHIVO, "utf8")); } catch { return {}; } };
+export const guardarCreditos = (o) => fs.writeFileSync(CRED_ARCHIVO, JSON.stringify(o, null, 2));
+async function pilotoBrave({ marcarSinCreditos = () => {}, plan, post, motorPw, pendientes, todos, bible, cuentas, estado, guardar, salida, temp, conservar, nombreVideo, total, soloImagen, pasoAPaso, directo, gastarCreditos = () => {} }) {
   fs.mkdirSync(temp, { recursive: true });
   const { etapa } = await import(motorPw ? "./flow-pw.mjs" : "./flow-brave.mjs");
   const rel = (x) => path.relative(ROOT, x);
@@ -358,13 +375,13 @@ async function pilotoBrave({ motorPw, pendientes, todos, bible, cuentas, estado,
 
       // MODO AUTOMÁTICO (sin pausas): una sola sesión hace imagen → animar → descargar en la misma pestaña de Flow.
       if (!pasoAPaso && !soloImagen) {
-        const previa = estado.imagenes[clip.n];
+        const previa = directo ? undefined : estado.imagenes[clip.n];
         const t0 = Date.now();
         const r = await etapa({ tipo: "escena", cuenta, proyecto: estado.proyectos[cuenta], coleccion: estado.colecciones[cuenta], imagenUrl: previa && String(previa.cuenta) === String(cuenta) && esProyecto(previa.imagenUrl) ? previa.imagenUrl : undefined,
-          titulo: nombreVideo, tituloColeccion: nombreProyecto(nombreVideo, hechos + 1, total), promptImagen: promptImagen(bible, clip), prompt: unaLinea(clip.animacion), destinoVideo: destino, destinoFoto: foto, dirFallos: temp }, { onLinea: console.log });
+          titulo: nombreVideo, tituloColeccion: nombreProyecto(nombreVideo, hechos + 1, total), directo, promptDirecto: promptDirecto(bible, clip), promptImagen: promptImagen(bible, clip), prompt: unaLinea(clip.animacion), destinoVideo: destino, destinoFoto: foto, dirFallos: temp, onProyecto: (u) => { if (esProyecto(u)) { estado.proyectos[cuenta] = u; guardar(); } } }, { onLinea: console.log });
         if (r.imagenUrl && esProyecto(r.imagenUrl)) { estado.imagenes[clip.n] = { ...r, cuenta }; if (esProyecto(r.proyecto)) estado.proyectos[cuenta] = r.proyecto; if (esColeccion(r.coleccion)) estado.colecciones[cuenta] = r.coleccion; guardar(); try { fs.copyFileSync(r.captura, foto); } catch {} vista({ clip: clip.n, estado: "animando…", imagen: rel(foto) }); }
         if (r.error === "cuenta") { console.log(`↻ ${r.detalle ?? "Cuenta sin sesión"}. Cambio a la siguiente.`); siguiente(cuenta); continue; }
-        if (r.error === "creditos") { console.log(`↻ Cuenta ${cuenta} sin créditos. Cambio a la siguiente.`); siguiente(cuenta); continue; }
+        if (r.error === "creditos") { console.log(`↻ Cuenta ${cuenta} sin créditos. Cambio a la siguiente.`); marcarSinCreditos(cuenta); siguiente(cuenta); continue; }
         if (r.error) {
           const h = await pausa(r.error === "verificacion" ? `Flow pide verificación en la cuenta ${cuenta}.` : `Claude no pudo completar la escena ${clip.n}: ${r.detalle ?? r.error}.`);
           if (h === "saltar") siguiente(cuenta);
@@ -378,6 +395,7 @@ async function pilotoBrave({ motorPw, pendientes, todos, bible, cuentas, estado,
         vista({ clip: clip.n, estado: "escena lista", imagen: rel(foto), video: rel(destino) });
         estado.clips[clip.n] = { archivo: destino, cuenta, t: Date.now() }; guardar();
         console.log(`✓ Escena ${clip.n} lista → ${rel(destino)}`);
+        gastarCreditos(cuenta, directo ? 10 : 10);
         break;
       }
 
@@ -444,7 +462,7 @@ async function pilotoBrave({ motorPw, pendientes, todos, bible, cuentas, estado,
     }
   }
   console.log(`\nListo. Clips en ${rel(temp)}.`);
-  if (!soloImagen) { const quedan = todos.filter((c) => !estado.clips[c.n]?.archivo).length; if (quedan) console.log(`Faltan ${quedan} escena(s) para unir el video final.`); else { const fin = await unir({ estado, todos, salida, nombreVideo }); if (fin) { if (conservar) console.log("📌 Conservo los clips temporales (--conservar)."); else liberar({ estado, todos, temp, final: fin, guardar }); } } }
+  if (!soloImagen) { const quedan = todos.filter((c) => !estado.clips[c.n]?.archivo).length; if (quedan) console.log(`Faltan ${quedan} escena(s) para unir el video final.`); else { let fin = await unir({ estado, todos, salida, nombreVideo }); if (fin) { fin = (await sonorizar({ video: fin, todos, estado, plan, salida, nombreVideo, post })) ?? null; } if (fin) { if (conservar) console.log("📌 Conservo los clips temporales (--conservar)."); else liberar({ estado, todos, temp, final: fin, guardar }); } } }
 }
 
 // ---------- principal ----------
@@ -458,7 +476,8 @@ async function main() {
   const quiero = new Set(parseClips(flag("--clips"), clips.length));
   const motorBrave = ["brave", "pw"].includes(flag("--motor"));
   // «actual» = la cuenta que ya está abierta; con Brave real conviene dar correos (cambia desde el menú de la foto de perfil)
-  const cuentas = String(flag("--cuentas") || (motorBrave ? "actual" : "0,1,2,3")).split(",").map((x) => x.trim()).filter(Boolean).map((x) => (/^\d+$/.test(x) ? Number(x) : x));
+  let marcarSinCreditos = () => {}, gastarCreditos = () => {};
+  let cuentas = String(flag("--cuentas") || (motorBrave ? "actual" : "0,1,2,3")).split(",").map((x) => x.trim()).filter(Boolean).map((x) => (/^\d+$/.test(x) ? Number(x) : x));
   const nombre = path.basename(plan).replace(/\.md$/, "");
   const nombreVideo = nombre.replace(/^flow-ui-/, "");   // así se llama el proyecto en Flow
   const salida = path.join(ROOT, "output", "flow", nombre);
@@ -471,10 +490,39 @@ async function main() {
   const hecho = (c) => estado.clips[c.n]?.liberado || (estado.clips[c.n]?.archivo && fs.existsSync(estado.clips[c.n].archivo));
   const pendientes = clips.filter((c) => quiero.has(c.n) && !hecho(c));
   console.log(`${clips.length} clips en el plan · ${pendientes.length} por generar (${pendientes.map((c) => c.n).join(", ") || "ninguno"}) · cuentas ${cuentas.join(",")}`);
-  if (estado.finalizado && fs.existsSync(path.join(ROOT, estado.finalizado.archivo)) && !pendientes.length) { console.log(`✓ Este video ya está terminado: ${estado.finalizado.archivo}`); return; }
+  if (estado.finalizado && fs.existsSync(path.join(ROOT, estado.finalizado.archivo)) && !pendientes.length && !flag("--posproducir")) { console.log(`✓ Este video ya está terminado: ${estado.finalizado.archivo}`); return; }
+  if (flag("--motor") === "pw") {   // las cuentas se resuelven por correo: el número /u/N depende del orden en que iniciaste sesión
+    const { cuentasConSesion } = await import("./flow-pw.mjs");
+    const dispo = await cuentasConSesion();
+    if (!dispo.length) throw new Error("El Brave del piloto no tiene ninguna cuenta con sesión: corre «node flow-login.mjs», inicia sesión y déjala abierta.");
+    const cr0 = leerCreditos();
+    console.log("👤 Cuentas con sesión: " + dispo.map((d) => `${d.email} (/u/${d.idx}${cr0[d.email] ? ` · ≈${cr0[d.email].creditos} créditos` : ""})`).join(" · "));
+    const pedidas = cuentas.filter((x) => x !== "actual");
+    const sel = pedidas.length ? pedidas.map((x) => (typeof x === "number" ? dispo.find((d) => d.idx === x) : dispo.find((d) => d.email === String(x).toLowerCase()))).filter(Boolean) : dispo;
+    if (!sel.length) throw new Error("Ninguna de las cuentas pedidas tiene sesión en el Brave del piloto.");
+    const emailDe = Object.fromEntries(dispo.map((d) => [d.idx, d.email]));
+    estado.sinCreditos ??= {};
+    // Flow restablece los créditos todos los días a las 12:02 a. m.: una cuenta marcada «sin créditos» vale hasta el próximo reinicio
+    const ultimoReinicio = (() => { const d = new Date(); d.setHours(0, 2, 0, 0); return d.getTime(); })();
+    const cred = leerCreditos();
+    const reciente = (d) => (estado.sinCreditos[d.email] ?? 0) > Math.max(ultimoReinicio, cred[d.email]?.actualizado ?? 0);   // si me avisaste de más créditos después, la marca ya no vale
+    const aptas = sel.filter((d) => !reciente(d)).sort((a, b) => (cred[b.email]?.creditos ?? 50) - (cred[a.email]?.creditos ?? 50));   // primero la cuenta con más créditos
+    for (const d of sel.filter(reciente)) console.log(`⏭ ${d.email} se quedó sin créditos hoy: la salto hasta las 12:02 a. m.`);
+    if (!aptas.length) throw new Error("Todas las cuentas están sin créditos (marcadas desde el último reinicio de las 12:02 a. m.). Borra «sinCreditos» de estado.json si ya se restablecieron.");
+    cuentas = aptas.map((d) => d.idx);
+    marcarSinCreditos = (idx) => { estado.sinCreditos[emailDe[idx]] = Date.now(); guardar(); const c = leerCreditos(); c[emailDe[idx]] = { creditos: 0, actualizado: Date.now() }; guardarCreditos(c); };
+    gastarCreditos = (idx, n) => { const c = leerCreditos(), e = emailDe[idx]; if (e && c[e]) { c[e].creditos = Math.max(0, c[e].creditos - n); guardarCreditos(c); } };
+  }
+  const post = { voz: !!flag("--voz"), musica: !!flag("--musica"), subs: !!flag("--subtitulos") };
+  if (flag("--posproducir")) {   // sonorizar un video ya unido (output/flow/<video>/<video>.mp4)
+    const v = path.join(salida, `${nombreVideo}.mp4`);
+    if (!fs.existsSync(v)) throw new Error("No existe el video unido " + path.relative(ROOT, v));
+    const o = await sonorizar({ video: v, todos: clips, estado, plan: path.resolve(plan), salida, nombreVideo, post });
+    console.log(o && o !== v ? `✓ ${path.relative(ROOT, o)}` : "No se pidió voz ni música (--voz --musica --subtitulos)."); return;
+  }
   if (flag("--unir")) { await unir({ estado, todos: clips, salida, nombreVideo, parcial: true }); return; }
   if (flag("--seco")) return;
-  if (!pendientes.length) { await unir({ estado, todos: clips, salida, nombreVideo }); return; }
+  if (!pendientes.length) { const v = await unir({ estado, todos: clips, salida, nombreVideo }); if (v) await sonorizar({ video: v, todos: clips, estado, plan: path.resolve(plan), salida, nombreVideo, post }); return; }
   // Una escena por pasada: se genera la imagen, (con tu visto bueno) se anima, y se para. La siguiente la lanzas tú cuando quieras.
   if (flag("--una")) {
     const quedan = pendientes.length - 1;
@@ -482,7 +530,7 @@ async function main() {
     console.log(`Una escena por vez: ahora la escena ${pendientes[0].n}${quedan ? `; después quedan ${quedan} (lánzalas cuando quieras)` : " (es la última)"}.`);
   }
 
-  if (["brave", "pw"].includes(flag("--motor"))) return pilotoBrave({ motorPw: flag("--motor") === "pw", pendientes, todos: clips, bible, cuentas, estado, guardar, salida, temp, conservar: !!flag("--conservar"), nombreVideo, total: clips.length, soloImagen: !!flag("--solo-imagen"), pasoAPaso: !!flag("--paso-a-paso") });
+  if (["brave", "pw"].includes(flag("--motor"))) return pilotoBrave({ marcarSinCreditos, plan: path.resolve(plan), post, motorPw: flag("--motor") === "pw", pendientes, todos: clips, bible, cuentas, estado, guardar, salida, temp, conservar: !!flag("--conservar"), nombreVideo, total: clips.length, soloImagen: !!flag("--solo-imagen"), pasoAPaso: !!flag("--paso-a-paso"), directo: !!flag("--directo"), gastarCreditos });
   const ctx = await abrir(path.join(ROOT, ".flow-perfil"));
   const page = ctx.pages()[0] ?? await ctx.newPage();
   let ci = 0;

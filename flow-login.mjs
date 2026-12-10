@@ -22,14 +22,14 @@ const propios = ps.filter((l) => l.includes(`--user-data-dir=${PERFIL}`) && l.in
 for (const pid of propios) { try { process.kill(pid, "SIGTERM"); console.log(`Cerré el Brave del piloto que seguía abierto (pid ${pid}).`); } catch {} }
 if (propios.length) await new Promise((r) => setTimeout(r, 2500));
 
-spawn("open", ["-n", "-a", "Brave Browser", "--args", `--user-data-dir=${PERFIL}`, "--no-first-run", "--no-default-browser-check", "https://accounts.google.com/"], { detached: true, stdio: "ignore" }).unref();
+spawn("open", ["-n", "-a", "Brave Browser", "--args", `--user-data-dir=${PERFIL}`, "--remote-debugging-port=9333", "--remote-debugging-address=127.0.0.1", "--no-first-run", "--no-default-browser-check", "https://accounts.google.com/"], { detached: true, stdio: "ignore" }).unref();
 console.log(`
 Se abrió una ventana de Brave con el perfil del piloto (${path.relative(ROOT, PERFIL)}/). Es un Brave normal: autocompletado y contraseñas incluidos.
 
   1. (Opcional) Ajustes → Sync → «Ya tengo un código», para traer tus contraseñas y autocompletado.
   2. Inicia sesión en tus cuentas de Google (en accounts.google.com → «Usar otra cuenta» para añadir las demás).
   3. Abre https://flow.google.com y comprueba que te reconoce.
-  4. Cierra esa ventana (Cmd+Q con ella al frente).
+  4. DÉJALA ABIERTA: el piloto se conecta a esta misma ventana (no inicia otro navegador, así Google no te cierra la sesión).
 
-Luego comprueba el piloto con:  node flow-sesion.mjs --probar
+Luego comprueba con:  node flow-sesion.mjs
 `);
