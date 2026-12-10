@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as C from "../tools/cartoon/cartoon.js";
 import * as A from "../tools/anatomy.js";
+import * as S from "../tools/cartoon/stickman.mjs";
+import * as Story from "../tools/cartoon/stickman-story.mjs";
 
 const ana = C.makeCharacter({ id: "ana", headPx: 120, hair: { style: "coleta", color: "#4a2c1d" }, accessories: ["gafas"] });
 const valid = (s) => (s.text != null ? typeof s.text === "string" : /^M-?[\d.]/.test(s.d));
@@ -32,6 +34,89 @@ test("personaje: formas válidas en todas las vistas, expresiones y bocas", () =
     assert.ok(sh.length > 10 && sh.every(valid), `${view}/${expression}`);
   }
   assert.ok(C.drawCharacter(ana, ana.pose(A.POSES.de_pie()), { headOnly: true }).length < C.drawCharacter(ana, ana.pose(A.POSES.de_pie())).length);
+});
+
+test("rostro: frente, tres cuartos y perfil reconstruyen volumen y rasgos sin duplicar nariz ni ojos", () => {
+  const ch = C.makeCharacter({ id: "modelo", headPx: 120, rostro: { nariz: "grande", edad: "adulto" } });
+  const render = (view) => C.drawCharacter(ch, ch.pose(A.POSES.de_pie(), { view }), { view, headView: view, headOnly: true });
+  const box = (shapes) => C.shapesBBox(shapes.filter((s) => s.part === "cabeza"));
+  const front = render("frente"), three = render("tres"), profile = render("perfil");
+  const width = (b) => b[2] - b[0], eyeWidths = three.filter((s) => s.part === "ojo").map((s) => { const b = C.shapesBBox([s]); return b[2] - b[0]; });
+  assert.equal(front.filter((s) => s.part === "ojo").length, 2);
+  assert.equal(three.filter((s) => s.part === "ojo").length, 2);
+  assert.equal(profile.filter((s) => s.part === "ojo").length, 1, "perfil muestra un solo ojo");
+  assert.ok(width(box(front)) > width(box(three)) && width(box(three)) > width(box(profile)), "el ancho de la cabeza debe proyectarse con cada giro");
+  assert.ok(eyeWidths[0] < eyeWidths[1] * 0.7, "el ojo lejano en tres cuartos debe reducirse claramente");
+  assert.equal(profile.filter((s) => s.part === "nariz").length, 0, "en perfil la nariz forma parte de la silueta, no se pega encima");
+  const hat = C.makeCharacter({ accessories: ["montera"] }), hatWidth = (view) => { const s = C.drawCharacter(hat, hat.pose(A.POSES.de_pie(), { view }), { view, headOnly: true }).filter((x) => x.part === "accesorio"); const b = C.shapesBBox(s); return b[2] - b[0]; };
+  assert.ok(hatWidth("frente") > hatWidth("tres") && hatWidth("tres") > hatWidth("perfil"), "el tocado también debe proyectarse con la cabeza");
+});
+
+test("stickman: trazo vectorial limpio y microacción continua de caminar, frenar, mirar y saludar", () => {
+  const body = S.makeStickmanBody(), walk = S.stateAt(body, 0.9), stop = S.stateAt(body, 2.35), wave = S.stateAt(body, 3.15), end = S.stateAt(body, 3.95);
+  assert.ok(walk.x > S.stateAt(body, 0.1).x, "avanza durante la caminata");
+  assert.ok(Math.abs(S.stateAt(body, 1.65 + 1 / 24).x - S.stateAt(body, 1.65 - 1 / 24).x) < 45, "frena sin saltar al terminar el ciclo");
+  assert.ok(stop.headTurn > 0.8, "al frenar orienta la mirada a cámara");
+  assert.ok(wave.pose.R.shoulder > 90 && wave.wave > 0.5, "levanta y anima el brazo del saludo");
+  assert.ok(end.pose.R.shoulder < wave.pose.R.shoulder, "el brazo se relaja después del gesto");
+  const shapes = S.drawStickman(body, wave), limbs = shapes.filter((s) => ["torso", "brazo", "pierna"].includes(s.part));
+  assert.ok(limbs.length >= 10 && limbs.every((s) => !s.fill && s.stroke === S.INK && s.lw === S.STROKE), "extremidades con trazo consistente, sin rellenos anatómicos");
+  assert.ok(shapes.some((s) => s.part === "cabeza" && s.fill === "#ffffff"));
+  const svg = S.renderSvgAt(body, 3.15);
+  assert.match(svg, /width="720" height="1280"/);
+});
+
+test("stickman pilot: exporta secuencia vectorial reproducible sin modelos de IA", async () => {
+  const fs = await import("node:fs"), os = await import("node:os"), path = await import("node:path");
+  const { renderPilot } = await import("../tools/cartoon/stickman-pilot.mjs"), out = fs.mkdtempSync(path.join(os.tmpdir(), "stickman-"));
+  try {
+    const report = renderPilot(out, 12);
+    assert.equal(report.frames, 48);
+    assert.equal(report.usesMachineLearning, false);
+    assert.ok(fs.existsSync(path.join(out, "f0000.svg")) && fs.existsSync(path.join(out, "f0047.svg")));
+    assert.match(fs.readFileSync(path.join(out, "f0000.svg"), "utf8"), /<svg[\s\S]*<\/svg>/);
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});
+
+test("stickman story: historia de Miguel con accesorios de fábrica, paneos y salida determinista", () => {
+  const wide = Story.cameraAt(1), screen = Story.cameraAt(8), props = Story.cameraAt(15), propHold = Story.cameraAt(15.8), final = Story.cameraAt(23.5);
+  assert.notEqual(wide.zoom, screen.zoom, "hay acercamiento de cámara al monitor");
+  assert.notEqual(screen.centerX, wide.centerX, "la cámara panea entre personajes y pantalla");
+  assert.equal(props.shot, "utilería", "hay un plano dedicado a mostrar los accesorios");
+  assert.ok(props.zoom >= 1.7, "el plano acerca lo suficiente el teclado y el café");
+  assert.ok(propHold.zoom >= 2, "el plano detalle se mantiene el tiempo suficiente para distinguir los props");
+  assert.equal(final.shot, "cierre");
+  const svg = Story.renderStoryFrame(10);
+  assert.match(svg, /LA FÁBRICA/);
+  assert.match(svg, /código|render|guion/i);
+  assert.match(svg, /viewBox=/);
+  assert.equal(svg, Story.renderStoryFrame(10), "el mismo tiempo produce el mismo cuadro");
+  const propSvg = Story.renderStoryFrame(15);
+  assert.match(propSvg, /TECLADO/);
+  assert.match(propSvg, /CAFÉ/);
+});
+
+test("cabezas: perfil lateral suave, oreja anatómica y hoja solo de cabezas", () => {
+  const ch = C.makeCharacter({ id: "cabeza", headPx: 120, rostro: { nariz: "grande", edad: "adulto" }, accessories: ["montera", { tipo: "poncho", color: "#b8452e" }] });
+  const head = (view) => C.drawCharacter(ch, ch.pose(A.POSES.de_pie(), { view }), { view, headView: view, headOnly: true });
+  const profile = head("perfil"), three = head("tres"), front = head("frente");
+  const bounds = (items) => C.shapesBBox(items);
+  const faceBox = (items) => bounds(items.filter((s) => s.part === "cabeza"));
+  const [fx0, fy0, fx1, fy1] = faceBox(front), [px0, py0, px1, py1] = faceBox(profile);
+  assert.ok(Math.abs((fy1 - fy0) - (py1 - py0)) < 8, "el cráneo conserva su altura en perfil");
+  assert.ok(px1 - px0 < 90, "perfil limita la proyección de nariz y boca sin aplastar el cráneo");
+  assert.equal(profile.filter((s) => s.part === "ojo").length, 1);
+  assert.equal(profile.filter((s) => s.part === "nariz").length, 0);
+  const ear = profile.filter((s) => s.part === "oreja");
+  assert.ok(ear.length >= 2 && ear.some((s) => s.fill), "perfil debe tener oreja con volumen, no un símbolo flotante");
+  const eyeBox = bounds(profile.filter((s) => s.part === "ojo"));
+  const earBox = bounds(ear);
+  assert.ok((earBox[0] + earBox[2]) / 2 < (eyeBox[0] + eyeBox[2]) / 2, "la oreja queda detrás del ojo");
+  const accessoryWidths = [front, three, profile].map((items) => { const b = bounds(items.filter((s) => s.part === "accesorio")); return b[2] - b[0]; });
+  assert.ok(accessoryWidths[2] > accessoryWidths[1] * 0.72, "el tocado no se aplasta en perfil");
+  assert.ok(profile.every((s) => !["torso", "brazo", "pierna", "zapato"].includes(s.part)), "la hoja de revisión no incluye cuerpos");
+  const poncho = C.makeCharacter({ accessories: [{ tipo: "poncho", color: "#b8452e" }] });
+  assert.equal(C.drawCharacter(poncho, poncho.pose(A.POSES.de_pie()), { view: "perfil", headOnly: true }).filter((s) => s.part === "accesorio").length, 0, "la hoja de cabeza excluye el poncho");
 });
 
 test("atrezo con anclas reales: sentarse en la silla deja los pies en el suelo si la silla es de su talla", () => {

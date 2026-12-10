@@ -272,7 +272,7 @@ export function handShapes(wrist, dirAng, size, pose = "abierta", { fill, ink, l
 
 function hairShapes(style, head, R, color, ink, lw, view, depthBack, depthFront) {
   const out = [], { x, y } = head, back = [], front = [];
-  const side = view === "perfil" ? 1 : view === "tres" ? 0.6 : 0;
+  const side = view === "perfil" ? 1 : view === "tres" ? 0.8 : 0;
   switch (style) {
     case "calvo": break;
     case "corto": front.push(smoothPath([[x - R * 1.02, y - R * 0.05], [x - R * 0.9, y - R * 0.75], [x - R * 0.2 + side * R * 0.2, y - R * 1.12], [x + R * 0.7, y - R * 0.85], [x + R * 1.02, y - R * 0.15], [x + R * 0.55, y - R * 0.5], [x - R * 0.1, y - R * 0.62], [x - R * 0.7, y - R * 0.35]], true)); break;
@@ -282,7 +282,7 @@ function hairShapes(style, head, R, color, ink, lw, view, depthBack, depthFront)
     case "coleta": back.push(smoothPath([[x - R * 0.9 - side * R * 0.3, y - R * 0.6], [x - R * 1.55, y - R * 0.2], [x - R * 1.6, y + R * 0.7], [x - R * 1.25, y + R * 0.4], [x - R * 1.15, y - R * 0.1]], true));
       front.push(smoothPath([[x - R * 1.02, y - R * 0.1], [x - R * 0.9, y - R * 0.85], [x, y - R * 1.1], [x + R * 0.95, y - R * 0.7], [x + R * 1.0, y - R * 0.2], [x + R * 0.6, y - R * 0.55], [x - R * 0.5, y - R * 0.5]], true)); break;
     case "puntas": front.push(poly([[x - R * 1.0, y - R * 0.1], [x - R * 1.05, y - R * 0.9], [x - R * 0.55, y - R * 0.95], [x - R * 0.45, y - R * 1.45], [x - R * 0.05, y - R * 1.0], [x + R * 0.25, y - R * 1.5], [x + R * 0.45, y - R * 1.0], [x + R * 0.95, y - R * 1.2], [x + R * 0.85, y - R * 0.7], [x + R * 1.05, y - R * 0.2], [x + R * 0.6, y - R * 0.55], [x - R * 0.4, y - R * 0.55]])); break;
-    case "rizado": { const pts = []; for (let i = 0; i <= 10; i++) { const a = Math.PI * (1.05 + (0.9 * i) / 10), rr = R * (1.12 + (i % 2) * 0.12); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); } pts.push([x + R * 0.9, y - R * 0.3], [x, y - R * 0.6], [x - R * 0.9, y - R * 0.3]); front.push(smoothPath(pts, true)); break; }
+    case "rizado": { const pts = [], sx = view === "perfil" ? 0.66 : view === "tres" ? 0.88 : 1, ox = view === "perfil" ? -R * 0.12 : 0; for (let i = 0; i <= 10; i++) { const a = Math.PI * (1.05 + (0.9 * i) / 10), rr = R * (1.12 + (i % 2) * 0.12); pts.push([x + ox + Math.cos(a) * rr * sx, y + Math.sin(a) * rr]); } pts.push([x + ox + R * 0.9 * sx, y - R * 0.3], [x + ox, y - R * 0.6], [x + ox - R * 0.9 * sx, y - R * 0.3]); front.push(smoothPath(pts, true)); break; }
     default: { const e = peloExtra(style, head, R, side, view); if (e) { back.push(...e.back); front.push(...e.front); } break; }
     case "mono": front.push(smoothPath([[x - R * 1.0, y - R * 0.15], [x - R * 0.85, y - R * 0.85], [x, y - R * 1.08], [x + R * 0.85, y - R * 0.85], [x + R * 1.0, y - R * 0.15], [x + R * 0.5, y - R * 0.55], [x - R * 0.5, y - R * 0.55]], true)); front.push(ellipse(x - side * R * 0.5, y - R * 1.25, R * 0.42, R * 0.36)); break;
   }
@@ -324,42 +324,65 @@ export function drawCharacter(ch, sk, opts = {}) {
   // MIRADA AL OBJETIVO: si no se fija «look», los ojos miran a lookAt o, si una mano usa algo (hold), a su punto de contacto
   const target = lookAt ?? Object.values(hands ?? {}).find((h) => h?.hold)?.hold?.contact ?? null;
   const look = look0 ?? (target ? (() => { const vx = target.x - hx, vy = target.y - hy, n = Math.hypot(vx, vy) || 1; return [(vx / n) * facing, vy / n]; })() : [0, 0]);
-  const side = hv === "perfil" ? 1 : hv === "tres" ? 0.55 : 0, dir = facing;
+  const side = hv === "perfil" ? 1 : hv === "tres" ? 0.8 : 0, dir = facing;
   const X = (u) => hx + u * dir; // u en px, positivo = hacia donde mira
   const headStart = out.length;
   out.push(...hairShapes(ch.hair.style, { x: hx, y: hy }, R, ch.hair.color, ink, lw, hv, dH - 0.2, dH + 0.6).map((s) => ({ ...s, d: facing < 0 ? transformD(s.d, { x: 2 * hx, sx: -1 }) : s.d })));
-  out.push({ d: ellipse(hx, hy, R * (hv === "perfil" ? 0.92 : 1), R * 0.96), fill: soft(skin, hy - R, hy + R, 0.08), stroke: ink, lw, depth: dH });
+  const age = ch.rostro?.edad ?? "adulto", nose = ch.rostro?.nariz ?? "recta";
+  // La oreja lateral nace detrás del contorno del cráneo; el borde de la cara la tapa parcialmente.
+  // Así queda anclada a la cabeza (y no como un símbolo pegado sobre la mejilla).
+  if (hv === "perfil") out.push({ d: ellipse(X(-0.52 * R), hy + 0.13 * R, R * 0.17, R * 0.23), fill: skin, stroke: ink, lw: lw * 0.8, depth: dH - 0.08, part: "oreja" });
+  const headPath = (points) => smoothPath(points.map(([u, v]) => [X(u * R), hy + v * R]), true);
+  const headD = hv === "perfil"
+    ? (() => {
+      // Perfil reconstruido con el mismo volumen vertical del frente: la frente y el maxilar
+      // forman un cráneo continuo, y nariz/labios solo sobresalen suavemente de su eje.
+      const tip = nose === "grande" ? 0.78 : nose === "aguilena" ? 0.76 : nose === "chata" ? 0.68 : 0.72;
+      const chin = age === "joven" ? 0.82 : age === "mayor" ? 0.88 : 0.85;
+      const p = (u, v) => `${f(X(u * R))},${f(hy + v * R)}`;
+      return `M${p(-0.48,-0.76)} C${p(-0.34,-0.94)} ${p(0.12,-0.98)} ${p(0.38,-0.78)} C${p(0.57,-0.63)} ${p(0.61,-0.35)} ${p(0.61,-0.12)} C${p(0.62,-0.02)} ${p(0.66,0.035)} ${p(tip,0.10)} C${p(tip+0.015,0.14)} ${p(0.74,0.18)} ${p(0.65,0.205)} C${p(0.63,0.23)} ${p(0.64,0.25)} ${p(0.69,0.275)} C${p(0.70,0.295)} ${p(0.68,0.315)} ${p(0.62,0.33)} C${p(0.64,0.355)} ${p(0.62,0.38)} ${p(0.58,0.40)} C${p(0.54,0.65)} ${p(0.32,0.84)} ${p(0.03,chin)} C${p(-0.31,0.88)} ${p(-0.52,0.60)} ${p(-0.56,0.28)} C${p(-0.60,-0.08)} ${p(-0.56,-0.54)} ${p(-0.48,-0.76)} Z`;
+    })()
+    : hv === "tres"
+      ? headPath([[-0.82,-0.72],[-0.65,-0.96],[-0.23,-1],[0.2,-0.96],[0.58,-0.74],[0.78,-0.42],[0.8,-0.1],[0.88,0.02],[0.76,0.16],[0.69,0.36],[0.59,0.65],[0.32,0.86],[-0.12,0.91],[-0.52,0.72],[-0.76,0.37],[-0.84,-0.05]])
+      : ellipse(hx, hy, R * (age === "joven" ? 1.02 : age === "mayor" ? 0.96 : 1), R * (age === "joven" ? 1 : 0.96));
+  out.push({ d: headD, part: "cabeza", fill: soft(skin, hy - R, hy + R, 0.08), stroke: ink, lw, depth: dH });
   const volHead = out.slice(headStart);
   // OREJAS: óvalo sencillo que sobresale de la cabeza (de frente y tres cuartos va DETRÁS del contorno: solo asoma lo necesario)
   // o se apoya en el lado de la cara (perfil), inclinado hacia atrás, con una curva interior. Anclada a hx/hy: se mueve con la cabeza.
   const ear = (cx, cy, rx, ry, tilt, dep, inner) => {
-    out.push({ d: ellipse(cx, cy, ry, rx, (90 + tilt * dir) * D), fill: skin, stroke: ink, lw: lw * 0.85, depth: dep });
-    if (inner) out.push({ d: `M${f(cx - dir * rx * 0.15)},${f(cy - ry * 0.5)} Q${f(cx + dir * rx * 0.75)},${f(cy + ry * 0.02)} ${f(cx - dir * rx * 0.15)},${f(cy + ry * 0.5)}`, stroke: ink, lw: lw * 0.5, depth: dep + 0.01 });
+    out.push({ d: ellipse(cx, cy, ry, rx, (90 + tilt * dir) * D), fill: skin, stroke: ink, lw: lw * 0.85, depth: dep, part: "oreja" });
+    if (inner) out.push({ d: `M${f(cx - dir * rx * 0.25)},${f(cy - ry * 0.48)} Q${f(cx + dir * rx * 0.65)},${f(cy - ry * 0.15)} ${f(cx + dir * rx * 0.12)},${f(cy + ry * 0.02)} Q${f(cx - dir * rx * 0.3)},${f(cy + ry * 0.18)} ${f(cx - dir * rx * 0.15)},${f(cy + ry * 0.42)}`, stroke: ink, lw: lw * 0.42, depth: dep + 0.01, part: "oreja" });
   };
-  if (hv !== "perfil" && !hback) for (const k of [-1, 1]) { const ex = X(k * R * (1.0 - side * 0.3) + side * R * 0.25); if (side < 0.9 || k === 1) ear(ex, hy + R * 0.1, R * 0.12, R * 0.21, k * 8, dH - 0.1, false); }
-  if (hv === "perfil") ear(X(-R * 0.2), hy + R * 0.06, R * 0.12, R * 0.22, -12, dH + 0.05, true);
+  if (hv === "frente" && !hback) for (const k of [-1, 1]) ear(X(k * R * 0.92), hy + R * 0.1, R * 0.09, R * 0.16, k * 8, dH - 0.1, false);
+  if (hv === "tres" && !hback) ear(X(R * 0.66), hy + R * 0.08, R * 0.085, R * 0.15, 10, dH - 0.1, true);
+  if (hv === "perfil") {
+    const p = (u, v) => `${f(X(u * R))},${f(hy + v * R)}`;
+    out.push({ d: `M${p(-0.55,0.04)} C${p(-0.43,-0.03)} ${p(-0.35,0.03)} ${p(-0.39,0.14)} C${p(-0.42,0.24)} ${p(-0.54,0.24)} ${p(-0.55,0.16)}`, stroke: ink, lw: lw * 0.48, depth: dH + 0.05, part: "oreja" });
+    out.push({ d: `M${p(-0.51,0.07)} Q${p(-0.43,0.08)} ${p(-0.46,0.16)}`, stroke: ink, lw: lw * 0.42, depth: dH + 0.06, part: "oreja" });
+  }
   if (!hback) {
     const E = EXPRESSIONS[expression] ?? EXPRESSIONS.neutral, G = { ...MIRADA, ...(ch.mirada ?? {}) };
     // MIRADA aprobada del estilo: dos óvalos oscuros pequeños y separados, sin anillos. Tamaño y separación en proporción
     // al ANCHO de la cara (2R): se conservan en primer plano y en plano general. La emoción la llevan cejas y párpados.
     const FW = 2 * R, rx0 = G.rx * FW, ry0 = G.ry * FW, ey = hy + G.y * FW;
-    const centre = hv === "perfil" ? R * 0.5 : hv === "tres" ? side * R * 0.45 : 0, half = (G.sep * FW) / 2;
-    const eyesX = hv === "perfil" ? [centre] : hv === "tres" ? [centre - half * 0.85, centre + half * 0.95] : [-half, half];
+    const centre = hv === "perfil" ? R * 0.28 : hv === "tres" ? side * R * 0.34 : 0, half = (G.sep * FW) / 2;
+    const eyesX = hv === "perfil" ? [centre] : hv === "tres" ? [centre - half * 0.38, centre + half * 0.75] : [-half, half];
     const scale0 = { round: 1, small: 0.78 }[E.eyeShape] ?? 1, wide = E.eyeShape === "round" && E.eye > 1.1 ? 1.22 : 1;
+    const ageEye = age === "joven" ? 1.16 : age === "mayor" ? 0.94 : 1;
     eyesX.forEach((u, i) => {
-      const far = hv === "tres" && i === 0, ex = X(u), rx = rx0 * (far ? 0.85 : 1) * scale0 * wide, ryFull = ry0 * scale0 * wide;
+      const far = hv === "tres" && i === 0, ex = X(u), rx = rx0 * (far ? 0.56 : 1) * scale0 * wide * ageEye, ryFull = ry0 * scale0 * wide * ageEye;
       const open = clamp((1 - blink) * (E.eyeShape === "half" ? 0.55 : E.eyeShape === "droop" ? 0.7 : 1), 0, 1), ry = ryFull * open;
       const px = ex + (look[0] + (E.eyeShape === "side" ? 0.6 : 0)) * rx * 0.6 * dir, py = ey + look[1] * ryFull * 0.4;
       if (E.eyeShape === "happy" || open < 0.25) {
         // ojos cerrados o felices: un arco fino
-        out.push({ d: `M${f(px - rx * 1.25)},${f(py)} Q${f(px)},${f(py - ryFull * (E.eyeShape === "happy" ? 1.1 : -0.25))} ${f(px + rx * 1.25)},${f(py)}`, stroke: ink, lw: lw * 0.9, depth: dH + 1 });
+        out.push({ d: `M${f(px - rx * 1.25)},${f(py)} Q${f(px)},${f(py - ryFull * (E.eyeShape === "happy" ? 1.1 : -0.25))} ${f(px + rx * 1.25)},${f(py)}`, stroke: ink, lw: lw * 0.9, depth: dH + 1, part: "ojo" });
       } else if (open < 0.99) {
         // párpado: la mitad de arriba del óvalo queda tapada por una línea recta o inclinada (cansancio, tristeza)
         const tilt = (E.eyeShape === "droop" ? 1 : 0) * ryFull * 0.35 * (i === 0 ? -1 : 1) * dir, top = py - ryFull + (1 - open) * 2 * ryFull;
-        out.push({ d: `M${f(px - rx)},${f(top - tilt)} L${f(px + rx)},${f(top + tilt)} Q${f(px + rx)},${f(py + ryFull)} ${f(px)},${f(py + ryFull)} Q${f(px - rx)},${f(py + ryFull)} ${f(px - rx)},${f(top - tilt)} Z`, fill: ch.eyes, depth: dH + 1 });
+        out.push({ d: `M${f(px - rx)},${f(top - tilt)} L${f(px + rx)},${f(top + tilt)} Q${f(px + rx)},${f(py + ryFull)} ${f(px)},${f(py + ryFull)} Q${f(px - rx)},${f(py + ryFull)} ${f(px - rx)},${f(top - tilt)} Z`, fill: ch.eyes, depth: dH + 1, part: "ojo" });
         out.push({ d: `M${f(px - rx * 1.3)},${f(top - tilt * 1.3)} L${f(px + rx * 1.3)},${f(top + tilt * 1.3)}`, stroke: ink, lw: lw * 0.8, depth: dH + 1.05 });
       } else {
-        out.push({ d: ellipse(px, py, rx, ryFull), fill: ch.eyes, depth: dH + 1 });
+        out.push({ d: ellipse(px, py, rx, ryFull), fill: ch.eyes, depth: dH + 1, part: "ojo" });
         out.push({ d: ellipse(px + rx * 0.3 * dir, py - ryFull * 0.38, rx * 0.28, rx * 0.28), fill: "#ffffff", alpha: 0.9, depth: dH + 1.1 });   // brillo pequeño
       }
       if (E.eyeShape === "angry") { const k = (i === 0 ? 1 : -1) * dir * (hv === "frente" ? 1 : -1); out.push({ d: `M${f(px - rx * 1.3)},${f(py - ryFull * 0.9 + k * ryFull * 0.5)} L${f(px + rx * 1.3)},${f(py - ryFull * 0.9 - k * ryFull * 0.5)}`, stroke: ink, lw: lw * 0.8, depth: dH + 1.05 }); }
@@ -367,11 +390,14 @@ export function drawCharacter(ch, sk, opts = {}) {
       const [ang, hgt] = E.brow, bw = rx * 1.6, by = ey - ry0 * 2.3 + hgt * R * 0.9, inner = hv === "frente" ? (u < 0 ? 1 : -1) : (i === 0 ? 1 : -1), tilt = ang * D * inner * dir;
       out.push({ d: `M${f(ex - bw * Math.cos(tilt))},${f(by - bw * Math.sin(tilt))} Q${f(ex)},${f(by - bw * 0.22)} ${f(ex + bw * Math.cos(tilt))},${f(by + bw * Math.sin(tilt))}`, stroke: ink, lw: lw * 1.1 * cejaGrosor(ch.rostro), depth: dH + 1.4 });
     });
-    // nariz
-    out.push(hv === "perfil" ? { d: `M${f(X(R * 0.86))},${f(hy - R * 0.02)} Q${f(X(R * 1.1))},${f(hy + R * 0.2)} ${f(X(R * 0.86))},${f(hy + R * 0.28)}`, fill: skin, stroke: ink, lw, depth: dH + 0.9 } : { d: `M${f(X(side * R * 0.32))},${f(hy + R * 0.22)} Q${f(X(side * R * 0.32 + R * 0.06))},${f(hy + R * 0.3)} ${f(X(side * R * 0.32 - R * 0.02))},${f(hy + R * 0.33)}`, stroke: ink, lw: lw * 0.8, depth: dH + 0.9 });
-    if (ch.rostro) out.push(...rostroShapes(ch.rostro, { hx, hy, R, X, hv, side, ink, lw, depth: dH + 0.95, skin }));
+    // En perfil la nariz ya integra el contorno de la cabeza. En frontal/tres cuartos se dibuja una sola nariz:
+    // la específica del personaje si existe, o la línea neutral; nunca dos trazos superpuestos.
+    const customNose = ch.rostro?.nariz && ch.rostro.nariz !== "recta";
+    if (hv !== "perfil" && !customNose) out.push({ d: `M${f(X(side * R * 0.32))},${f(hy + R * 0.22)} Q${f(X(side * R * 0.32 + R * 0.06))},${f(hy + R * 0.3)} ${f(X(side * R * 0.32 - R * 0.02))},${f(hy + R * 0.33)}`, stroke: ink, lw: lw * 0.8, depth: dH + 0.9, part: "nariz" });
+    if (ch.rostro) out.push(...rostroShapes(ch.rostro, { hx, hy, R, X, hv, side, ink, lw, depth: dH + 0.95, skin, noseInSilhouette: hv === "perfil" }));
     // boca
-    const m = mouthD(mouth && mouth !== "X" ? mouth : E.mouth, X(side * R * 0.3 + (hv === "perfil" ? R * 0.18 : 0)), hy + R * 0.48, R * (hv === "perfil" ? 0.36 : 0.5) * (1 + 0.15 * (E.mouth === "laugh")));
+    const mouthU = hv === "perfil" ? R * 0.56 : side * R * 0.3;
+    const m = mouthD(mouth && mouth !== "X" ? mouth : E.mouth, X(mouthU), hy + R * 0.48, R * (hv === "perfil" ? 0.16 : hv === "tres" ? 0.4 : 0.5) * (1 + 0.15 * (E.mouth === "laugh")));
     out.push({ d: m.d, fill: m.fill, stroke: ink, lw: lw * 1.05, depth: dH + 1 });
     if (ch.cheeks && (E.blush ?? 0.25) > 0) for (const u of hv === "perfil" ? [R * 0.35] : hv === "tres" ? [R * 0.6] : [-R * 0.55, R * 0.55]) out.push({ d: ellipse(X(u), hy + R * 0.35, R * 0.13, R * 0.08), fill: "#ff7d7d", alpha: 0.25 + 0.4 * (E.blush ?? 0.25), depth: dH + 0.95 });
   }
@@ -379,7 +405,17 @@ export function drawCharacter(ch, sk, opts = {}) {
   // accesorios
   for (const acc0 of ch.accessories) {
     const acc = acc0?.tipo ?? acc0;
-    if (ACC_NUEVOS.includes(acc)) { out.push(...accesorio(acc, acc0?.color ?? null, { hx, hy, R, X, dir, hv, hback, side, ink, lw, dH, depth, sk, T })); continue; }
+    // El modo de inspección solo conserva elementos que pertenecen a la cabeza. La capa,
+    // chal, bufanda y poncho son vestuario; no deben contaminar una hoja de cráneos.
+    const accesorioCabeza = ["llauto", "mascaipacha", "plumas", "orejeras", "chullo", "montera", "sombrero_ala", "jipijapa", "sombrero_copa", "bombin", "tricornio", "bicornio", "morrion", "kepi", "boina", "peineta", "gorguera", "cruz", "gafas", "gorra", "auriculares", "lazo"].includes(acc);
+    if (headOnly && !accesorioCabeza) continue;
+    if (ACC_NUEVOS.includes(acc)) {
+      const parts = accesorio(acc, acc0?.color ?? null, { hx, hy, R, X, dir, hv, hback, side, ink, lw, dH, depth, sk, T });
+      const headwear = ["llauto", "mascaipacha", "plumas", "orejeras", "chullo", "montera", "sombrero_ala", "jipijapa", "sombrero_copa", "bombin", "tricornio", "bicornio", "morrion", "kepi", "boina", "peineta", "gorguera", "cruz"].includes(acc);
+      const sx = !headwear ? 1 : hv === "perfil" ? 0.78 : hv === "tres" ? 0.9 : 1, tx = hx * (1 - sx);
+      out.push(...parts.map((s) => ({ ...s, ...(s.d ? { d: sx === 1 ? s.d : transformD(s.d, { x: tx, sx }) } : {}), ...(s.clip && sx !== 1 ? { clip: transformD(s.clip, { x: tx, sx }) } : {}), part: "accesorio" })));
+      continue;
+    }
     if (acc === "gafas" && !hback) { const G = { ...MIRADA, ...(ch.mirada ?? {}) }, FW = 2 * R, c0 = hv === "perfil" ? R * 0.5 : hv === "tres" ? side * R * 0.45 : 0, h0 = (G.sep * FW) / 2;
       // montura FINA y lentes amplias alrededor del ojo: un solo anillo, no tres
       for (const u of hv === "perfil" ? [c0] : hv === "tres" ? [c0 - h0 * 0.85, c0 + h0 * 0.95] : [-h0, h0]) out.push({ d: ellipse(X(u), hy + G.y * FW, FW * 0.13, FW * 0.12), stroke: ink, lw: lw * 0.55, depth: dH + 1.6 });

@@ -16,7 +16,17 @@
    "x": -140,
    "pies": 850,
    "alto": 311,
-   "vestuario": "siglo20/campesino_andino"
+   "vestuario": "siglo20/campesino_andino",
+   "vello": { "tipo": "bigote" },
+   "rostro": { "edad": "adulto", "nariz": "grande", "cejas": "pobladas" },
+   "view": "tres",
+   "headView": "tres",
+   "look": [0.85, -0.05],
+   "pose": {
+    "L": { "shoulder": 4, "elbow": 18 },
+    "R": { "shoulder": 34, "elbow": 35, "wrist": -4 }
+   },
+   "hands": { "L": "relajada", "R": "senalar" }
   },
   {
    "id": "b",
@@ -25,7 +35,17 @@
    "pies": 905,
    "alto": 345,
    "vestuario": "siglo20/campesina_andina",
-   "mira": "izquierda"
+   "vello": null,
+   "rostro": { "edad": "mayor", "nariz": "recta", "cejas": "finas", "arrugas": 0.65, "ojeras": 0.3 },
+   "mira": "izquierda",
+   "view": "tres",
+   "headView": "frente",
+   "look": [0, 0],
+   "pose": {
+    "L": { "shoulder": -7, "elbow": 32 },
+    "R": { "shoulder": 8, "elbow": 18, "wrist": -3 }
+   },
+   "hands": { "L": "relajada", "R": "relajada" }
   },
   {
    "id": "c",
@@ -33,7 +53,16 @@
    "x": 1250,
    "pies": 970,
    "alto": 385,
-   "mira": "derecha"
+   "mira": "derecha",
+   "rostro": { "edad": "joven", "nariz": "chata", "cejas": "finas", "pecas": true },
+   "view": "perfil",
+   "headView": "perfil",
+   "look": [0.8, -0.1],
+   "pose": {
+    "L": { "shoulder": 4, "elbow": 18 },
+    "R": { "shoulder": 18, "elbow": 48, "wrist": 2 }
+   },
+   "hands": { "L": "relajada", "R": "relajada" }
   }
  ],
  "objetos": [],

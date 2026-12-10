@@ -227,14 +227,14 @@ export const cejaGrosor = (r) => CEJAS[r?.cejas] ?? 1;
 
 /** r: { nariz, cejas, edad, arrugas 0..1, ojeras 0..1, pecas, lunar }. c: { hx, hy, R, X, hv, side, ink, lw, depth, skin } */
 export function rostroShapes(r, c) {
-  const { hy, R, X, hv, side, ink, lw, depth, skin } = c, out = [], e = { ...(EDADES[r.edad] ?? {}), ...(r.arrugas != null ? { arrugas: r.arrugas } : {}), ...(r.ojeras != null ? { ojeras: r.ojeras } : {}) };
-  const per = hv === "perfil", FW = 2 * R, h0 = 0.2 * FW, c0 = per ? R * 0.5 : hv === "tres" ? side * R * 0.45 : 0, ey = hy + 0.04 * R, eyes = per ? [c0] : hv === "tres" ? [c0 - h0 * 0.85, c0 + h0 * 0.95] : [-h0, h0];
+  const { hy, R, X, hv, side, ink, lw, depth, skin, noseInSilhouette = false } = c, out = [], e = { ...(EDADES[r.edad] ?? {}), ...(r.arrugas != null ? { arrugas: r.arrugas } : {}), ...(r.ojeras != null ? { ojeras: r.ojeras } : {}) };
+  const per = hv === "perfil", FW = 2 * R, h0 = 0.2 * FW, c0 = per ? R * 0.28 : hv === "tres" ? side * R * 0.34 : 0, ey = hy + 0.04 * R, eyes = per ? [c0] : hv === "tres" ? [c0 - h0 * 0.38, c0 + h0 * 0.75] : [-h0, h0];
   const nx = per ? R * 0.86 : side * R * 0.32, line = (d, a, w = 0.6) => out.push({ d, stroke: ink, lw: lw * w, alpha: a, depth });
-  if (r.nariz === "aguilena" || r.nariz === "grande") {
+  if (!noseInSilhouette && (r.nariz === "aguilena" || r.nariz === "grande")) {
     const k = r.nariz === "grande" ? 1.5 : 1;
-    if (per) out.push({ d: `M${X(R * 0.8)},${hy - R * 0.1} Q${X(R * (0.95 + 0.3 * k))},${hy + R * 0.15} ${X(R * 0.86)},${hy + R * (0.3 + 0.08 * k)} L${X(R * 0.7)},${hy + R * 0.3}`, fill: skin, stroke: ink, lw, depth: depth + 0.05 });
+    if (per) out.push({ d: `M${X(R * 0.8)},${hy - R * 0.1} Q${X(R * (0.95 + 0.3 * k))},${hy + R * 0.15} ${X(R * 0.86)},${hy + R * (0.3 + 0.08 * k)} L${X(R * 0.7)},${hy + R * 0.3}`, fill: skin, stroke: ink, lw, depth: depth + 0.05, part: "nariz" });
     else { line(`M${X(nx + R * 0.04)},${hy - R * 0.12} Q${X(nx + R * 0.1 * k)},${hy + R * 0.12} ${X(nx + R * 0.08 * k)},${hy + R * 0.3}`, 0.8, 0.9); line(`M${X(nx - R * 0.12 * k)},${hy + R * 0.3} Q${X(nx)},${hy + R * (0.36 + 0.04 * k)} ${X(nx + R * 0.14 * k)},${hy + R * 0.3}`, 0.9, 0.9); }
-  } else if (r.nariz === "chata") out.push({ d: `M${X(nx - R * 0.08)},${hy + R * 0.2} Q${X(nx)},${hy + R * 0.14} ${X(nx + R * 0.08)},${hy + R * 0.2}`, stroke: skin, lw: lw * 2, depth: depth + 0.04 });
+  } else if (!noseInSilhouette && r.nariz === "chata") out.push({ d: `M${X(nx - R * 0.08)},${hy + R * 0.2} Q${X(nx)},${hy + R * 0.14} ${X(nx + R * 0.08)},${hy + R * 0.2}`, stroke: skin, lw: lw * 2, depth: depth + 0.04, part: "nariz" });
   if (e.ojeras > 0) for (const x of eyes) line(`M${X(x - R * 0.12)},${ey + R * 0.2} Q${X(x)},${ey + R * 0.28} ${X(x + R * 0.12)},${ey + R * 0.2}`, 0.5 * e.ojeras + 0.1, 0.5);
   if (e.arrugas > 0) {
     const a = 0.25 + 0.5 * e.arrugas;

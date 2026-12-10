@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Locuta con Supertonic 3 (local, ligero, 44,1 kHz, español) las líneas de una película.
 
-    <vendor>/supertonic/.venv/bin/python supertonic_tts.py lines.tsv [--voices '{"n":"M5","p":"M3"}'] [--out voice] [--steps 8]
+    <vendor>/supertonic/.venv/bin/python supertonic_tts.py lines.tsv [--voices '{"n":"M5","p":"M3"}'] [--out voice] [--steps 8] [--lang es|en]
 
 lines.tsv: una fila por línea, separada por tabuladores:  clave  inicio  fin  rol  texto
   - `inicio`/`fin` son el hueco de la escena (segundos). Si la frase natural no cabe, se vuelve a sintetizar MÁS RÁPIDA en el propio
@@ -57,6 +57,7 @@ def main():
     if "--voices" in a: voices.update(json.loads(a[a.index("--voices") + 1]))
     out = Path(a[a.index("--out") + 1]) if "--out" in a else Path(".")
     steps = int(a[a.index("--steps") + 1]) if "--steps" in a else 8
+    lang = a[a.index("--lang") + 1] if "--lang" in a else "es"  # es, en, … (los que traiga Supertonic)
     out.mkdir(parents=True, exist_ok=True)
     tts = load_text_to_speech(str(HOME / "assets" / "onnx"), False)
     styles = {}
@@ -72,7 +73,7 @@ def main():
         hueco = max(fin - ini - 0.15, 0)
         speed = 1.0
         while True:
-            w, d = tts(texto, "es", style(voices.get(rol) or voices["n"]), steps, speed)
+            w, d = tts(texto, lang, style(voices.get(rol) or voices["n"]), steps, speed)
             dur = float(d[0]) if hasattr(d, "__len__") else float(d)
             if not hueco or dur <= hueco or speed >= FASTEST: break
             speed = min(FASTEST, round(speed * max(dur / hueco, 1.04), 2))

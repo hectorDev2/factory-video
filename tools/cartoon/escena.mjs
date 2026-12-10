@@ -29,6 +29,8 @@ const { capaClima } = await import(path.join(HERE, "clima.mjs"));
 
 export const TIPOS_ACCION = ["esperar", "caminar", "sentarse", "teclear"];
 export const TIPOS_OBJETO = ["silla", "escritorio", ...OBJ.TIPOS_PIEZA];
+const VISTAS = ["frente", "tres", "perfil"];
+const ANGULOS_POSE = ["shoulder", "elbow", "wrist", "hip", "knee", "ankle"];
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export const cargarFicha = (id) => FUENTE.ficha(id);   // la biblioteca: copia de la base de datos o, sin ella, las semillas del repo
@@ -40,7 +42,21 @@ export function validarEscena(spec) {
   const climaId = typeof spec.clima === "string" ? spec.clima : spec.clima?.id;
   if (climaId && !FUENTE.climas()[climaId]) p.push(`clima «${climaId}» desconocido (${Object.keys(FUENTE.climas()).join(", ")})`);
   if (spec.escenario) { const e = FUENTE.escenarios()[spec.escenario.id]; if (!e) p.push(`escenario «${spec.escenario.id}» desconocido (${Object.keys(FUENTE.escenarios()).join(", ")})`); else if (spec.escenario.variante && !e.variantes?.[spec.escenario.variante]) p.push(`escenario «${spec.escenario.id}» no tiene la variante «${spec.escenario.variante}» (hay: ${Object.keys(e.variantes ?? {}).join(", ")})`); }
-  for (const c of chars.values()) { try { const f = cargarFicha(c.ficha); if (c.vestuario && c.vestuario !== "auto") VEST.vestir(f, c.vestuario); } catch (e) { p.push(`${c.id}: ${e.message}`); } if (!(c.alto > 0)) p.push(`${c.id}: falta «alto» en px`); if (c.pies !== undefined && !Number.isFinite(c.pies)) p.push(`${c.id}: «pies» debe ser un número (y de los pies en px)`); for (const l of c.lleva ?? []) { if (!OBJ.TIPOS_MANO.includes(l.objeto)) p.push(`${c.id}: no puede llevar «${l.objeto}» (hay: ${OBJ.TIPOS_MANO.join(", ")})`); else { try { LIB.resolver(l.objeto, l.variante ?? "base", l.ajustes); } catch (e) { p.push(`${c.id}: ${e.message}`); } } if (l.mano && !["R", "L"].includes(l.mano)) p.push(`${c.id}: «mano» debe ser R o L`); } if (c.mira && !["izquierda", "derecha"].includes(c.mira)) p.push(`${c.id}: «mira» debe ser izquierda o derecha`); }
+  for (const c of chars.values()) {
+    try { const f = cargarFicha(c.ficha); if (c.vestuario && c.vestuario !== "auto") VEST.vestir(f, c.vestuario); } catch (e) { p.push(`${c.id}: ${e.message}`); }
+    if (!(c.alto > 0)) p.push(`${c.id}: falta «alto» en px`);
+    if (c.pies !== undefined && !Number.isFinite(c.pies)) p.push(`${c.id}: «pies» debe ser un número (y de los pies en px)`);
+    if (c.mira && !["izquierda", "derecha"].includes(c.mira)) p.push(`${c.id}: «mira» debe ser izquierda o derecha`);
+    for (const k of ["view", "headView"]) if (c[k] !== undefined && !VISTAS.includes(c[k])) p.push(`${c.id}: vista «${c[k]}» desconocida (usa: ${VISTAS.join(", ")})`);
+    if (c.look !== undefined && (!Array.isArray(c.look) || c.look.length !== 2 || c.look.some((v) => !Number.isFinite(v) || v < -1 || v > 1))) p.push(`${c.id}: «look» debe ser [x, y] con valores entre -1 y 1`);
+    if (c.vello !== undefined && c.vello !== null && !C.VELLOS.includes(c.vello.tipo)) p.push(`${c.id}: vello facial «${c.vello.tipo}» desconocido`);
+    for (const [side, hand] of Object.entries(c.hands ?? {})) if (!["L", "R"].includes(side) || !C.HAND_POSES.includes(hand)) p.push(`${c.id}: mano «${side}:${hand}» no válida`);
+    for (const [side, angles] of Object.entries(c.pose ?? {})) {
+      if (!["L", "R"].includes(side) || !angles || typeof angles !== "object") { p.push(`${c.id}: pose «${side}» debe ser un brazo/pierna L o R`); continue; }
+      for (const [key, value] of Object.entries(angles)) if (!ANGULOS_POSE.includes(key) || !Number.isFinite(value)) p.push(`${c.id}: ángulo de pose «${side}.${key}» inválido`);
+    }
+    for (const l of c.lleva ?? []) { if (!OBJ.TIPOS_MANO.includes(l.objeto)) p.push(`${c.id}: no puede llevar «${l.objeto}» (hay: ${OBJ.TIPOS_MANO.join(", ")})`); else { try { LIB.resolver(l.objeto, l.variante ?? "base", l.ajustes); } catch (e) { p.push(`${c.id}: ${e.message}`); } } if (l.mano && !["R", "L"].includes(l.mano)) p.push(`${c.id}: «mano» debe ser R o L`); }
+  }
   for (const o of objs.values()) {
     if (!TIPOS_OBJETO.includes(o.tipo)) p.push(`objeto ${o.id}: tipo «${o.tipo}» desconocido (${TIPOS_OBJETO.join(", ")})`);
     if (TIPOS_OBJETO.includes(o.tipo)) { try { LIB.resolver(o.tipo, o.variante ?? "base", o.ajustes); } catch (e) { p.push(`objeto ${o.id}: ${e.message}`); } }
@@ -79,8 +95,12 @@ export function crearEscena(spec) {
   const objs = new Map(spec.objetos.map((o) => [o.id, o]));
   const actors = new Map();
   for (const c of spec.personajes) {
-    const base = cargarFicha(c.ficha), vest = c.vestuario === "auto" ? VEST.vestuarioPara(base, climaId) : (c.vestuario ?? "base"), vf = VEST.vestir(base, vest), ch = C.makeCharacter(c.rostro ? { ...vf, rostro: { ...(vf.rostro ?? {}), ...c.rostro } } : vf), sc = c.alto / ch.body.height, Bt = A.bodyInView(ch.body, "tres");
-    actors.set(c.id, { id: c.id, ch, sc, Bt, fy: c.pies ?? floor, x0: c.x ?? 0, mira: c.mira === "izquierda" ? -1 : 1, lleva: c.lleva ?? [], acts: spec.acciones.filter((a) => a.quien === c.id).sort((a, b) => a.desde_t - b.desde_t), seatY: -C.propScaleFor(ch, "silla", 1) * 190 });
+    const base = cargarFicha(c.ficha), vest = c.vestuario === "auto" ? VEST.vestuarioPara(base, climaId) : (c.vestuario ?? "base"), vf = VEST.vestir(base, vest);
+    const faceSpec = { ...vf, ...(c.vello !== undefined ? { vello: c.vello } : {}), ...(c.rostro ? { rostro: { ...(vf.rostro ?? {}), ...c.rostro } } : {}) };
+    const ch = C.makeCharacter(faceSpec), sc = c.alto / ch.body.height, Bt = A.bodyInView(ch.body, c.view ?? "tres");
+    actors.set(c.id, { id: c.id, ch, sc, Bt, fy: c.pies ?? floor, x0: c.x ?? 0, mira: c.mira === "izquierda" ? -1 : 1,
+      view: c.view ?? "tres", headView: c.headView ?? c.view ?? "tres", look: c.look ?? [0.2, 0], pose: c.pose ?? {}, hands: c.hands ?? {}, expression: c.expression ?? "neutral",
+      lleva: c.lleva ?? [], acts: spec.acciones.filter((a) => a.quien === c.id).sort((a, b) => a.desde_t - b.desde_t), seatY: -C.propScaleFor(ch, "silla", 1) * 190 });
   }
   const usaPlanos = (spec.personajes ?? []).some((c) => c.pies !== undefined);   // «pies» = y de los pies: da planos de profundidad
   [...actors.values()].sort((p, q) => p.fy - q.fy).forEach((q, i) => { q.rank = i; });
@@ -130,18 +150,22 @@ export function crearEscena(spec) {
     desks.set(o.id, { o: o2, u, kb, deskX, s, sd, skew, top, w, place, typing, silla });
   }
 
-  const sitPose = (a, u) => A.pose(a.Bt, { ...F.sentarse(a.Bt, u, { seatY: a.seatY }), view: "tres" });
+  const sitPose = (a, u) => A.pose(a.Bt, { ...F.sentarse(a.Bt, u, { seatY: a.seatY }), view: a.view });
   /** Estado de un personaje en el instante t: { sk, x, hands, nota } */
+  const poseReposo = (a) => {
+    const base = A.POSES.de_pie(), pose = { ...base, ...a.pose, L: { ...base.L, ...(a.pose.L ?? {}) }, R: { ...base.R, ...(a.pose.R ?? {}) } };
+    return a.ch.pose(pose, { view: a.view });
+  };
   const estado = (a, t) => {
-    let prev = null, dirNow = a.mira, x = a.x0, sk = A.pose(a.Bt, { ...A.POSES.de_pie(), view: "tres" }), hands = {}, nota = "espera";
+    let prev = null, dirNow = a.mira, x = a.x0, sk = poseReposo(a), hands = {}, nota = "espera";
     for (const ac of a.acts) {
       if (t < ac.desde_t) break;
       const pl = plan.get(ac), k = clamp((t - ac.desde_t) / (ac.hasta_t - ac.desde_t), 0, 1), done = t >= ac.hasta_t;
       if (ac.tipo === "caminar") {
-        const u = pl.N * k, p = F.caminar(a.Bt, u, { zancada: pl.zancada }), dir = Math.sign(pl.x1 - pl.x0) || 1;
+        const u = pl.N * k, p = F.caminar(a.Bt, u, { zancada: pl.zancada, view: a.view }), dir = Math.sign(pl.x1 - pl.x0) || 1;
         x = pl.x0 + dir * u * p.avance * a.sc; nota = done ? "llegó" : "camina";
-        sk = A.pose(a.Bt, { ...C.postura(p, { t }), view: "tres" }); dirNow = dir;
-        if (done) { x = pl.x1; sk = A.pose(a.Bt, { ...A.POSES.de_pie(), view: "tres" }); }   // al llegar se endereza (los pies se reúnen)
+        sk = A.pose(a.Bt, { ...C.postura(p, { t }), view: a.view }); dirNow = dir;
+        if (done) { x = pl.x1; sk = poseReposo(a); }   // al llegar se endereza (los pies se reúnen)
       } else if (ac.tipo === "sentarse") {
         x = pl.x; nota = done ? "sentado" : "se sienta"; sk = sitPose(a, ease(k));
         // si después va a teclear, el torso empieza a inclinarse hacia la mesa en el último tramo (sin saltos al empezar a teclear)
@@ -177,7 +201,8 @@ export function crearEscena(spec) {
         const side = l.mano ?? "R", J = e.sk.joints, W = (q) => ({ x: place.x + q.x * a.sc * e.facing, y: place.y + q.y * a.sc }), w = W(J.wrist[side]), el = W(J.elbow[side]), dx = w.x - el.x, dy = w.y - el.y, n = Math.hypot(dx, dy) || 1, Hc = a.ch.body.height * a.sc, r = LIB.resolver(l.objeto, l.variante, l.ajustes);
         shapes.push(...OBJ.objetoMano(l.objeto, { gx: w.x + (dx / n) * Hc * 0.04, gy: w.y + (dy / n) * Hc * 0.04, H: Hc, ang: (dx / n) * 12 * e.facing, t, color: r.color }));
       }
-      shapes.push(...C.drawCharacter(a.ch, e.sk, { ...place, view: "tres", expression: "neutral", hands: hl, look: e.acc?.tipo === "teclear" ? [0.4, 0.3] : [0.2, 0], contorno: true }));
+      shapes.push(...C.drawCharacter(a.ch, e.sk, { ...place, view: a.view, headView: a.headView, expression: a.expression,
+        hands: { ...a.hands, ...hl }, look: e.acc?.tipo === "teclear" ? [0.4, 0.3] : a.look, contorno: true }));
       const iss = C.figureIssues(e.sk, { allow: { objeto: true } }); if (iss.length) checks.push(`${a.id} t=${t.toFixed(2)} ${e.nota}: ${iss.join("; ")}`);
       if (e.acc?.tipo === "teclear" && a.holds) for (const [side, r] of a.holds) if (!r.ok) checks.push(`${a.id} t=${t.toFixed(2)}: la mano ${side} queda a ${Math.round(r.error)} px de las teclas`);
       if (e.nota === "sentado" || e.nota === "teclea") {

@@ -6,6 +6,19 @@ import * as C from "../tools/cartoon/cartoon.js";
 import { validarEscena, verificar, crearEscena } from "../tools/cartoon/escena.mjs";
 
 const oficina = () => JSON.parse(fs.readFileSync(new URL("../tools/cartoon/escenas/oficina.json", import.meta.url), "utf8"));
+const pilotoReel = () => JSON.parse(fs.readFileSync(new URL("../tools/cartoon/escenas/piloto-reel.json", import.meta.url), "utf8"));
+
+test("piloto reel: vertical de 20–30 s, un personaje, caminar/sentarse/teclear y sin fallos", () => {
+  const spec = pilotoReel();
+  assert.deepEqual(validarEscena(spec), []);
+  assert.equal(spec.meta.w, 1080);
+  assert.equal(spec.meta.h, 1920);
+  assert.ok(spec.acciones.at(-1).hasta_t >= 20 && spec.acciones.at(-1).hasta_t <= 30);
+  assert.equal(spec.personajes.length, 1);
+  assert.deepEqual(new Set(spec.acciones.map((a) => a.tipo)), new Set(["esperar", "caminar", "sentarse", "teclear"]));
+  const r = verificar(spec, 3);
+  assert.equal(r.ok, true, r.problemas.join("\n"));
+});
 
 test("escena: la descripción de ejemplo es válida y todos sus fotogramas pasan las comprobaciones del motor", () => {
   const spec = oficina();
@@ -65,6 +78,25 @@ test("plaza_andina: «pies» da planos y la escena se verifica sin problemas", a
   const spec = JSON.parse(fs.readFileSync(new URL("../tools/cartoon/escenas/plaza-andina.json", import.meta.url), "utf8"));
   assert.deepEqual(validarEscena(spec), []);
   assert.equal(verificar(spec, 2).ok, true);
+  const sc = crearEscena(spec);
+  assert.equal(sc.actors.get("a").ch.vello?.tipo, "bigote", "el visitante conserva su bigote como rasgo propio");
+  assert.equal(sc.actors.get("b").ch.vello, null, "la abuela no hereda vello facial del vestuario ni de otra persona");
+});
+
+test("escena: cada personaje puede fijar vistas, mirada, pose y manos sin perder ambos brazos", () => {
+  const base = oficina(), varied = structuredClone(base), ana = varied.personajes[0];
+  ana.view = "perfil"; ana.headView = "tres"; ana.look = [-0.65, -0.15];
+  ana.pose = { L: { shoulder: 20, elbow: 35 }, R: { shoulder: 42, elbow: 28 } };
+  ana.hands = { L: "relajada", R: "senalar" };
+  assert.deepEqual(validarEscena(varied), []);
+  const plainSvg = C.toSVG(crearEscena(base).frame(1).shapes, { w: 1920, h: 1080 });
+  const variedFrame = crearEscena(varied).frame(1);
+  const variedSvg = C.toSVG(variedFrame.shapes, { w: 1920, h: 1080 });
+  assert.notEqual(variedSvg, plainSvg, "la configuración de presentación debe cambiar el fotograma");
+  assert.ok(variedFrame.shapes.some((s) => s.part === "brazo" && s.side === "L"));
+  assert.ok(variedFrame.shapes.some((s) => s.part === "brazo" && s.side === "R"));
+  const bad = structuredClone(varied); bad.personajes[0].view = "diagonal";
+  assert.match(validarEscena(bad).join("\n"), /vista «diagonal» desconocida/);
 });
 
 test("diagnóstico: las guías solo están en la imagen de diagnóstico, no en la limpia", async () => {
