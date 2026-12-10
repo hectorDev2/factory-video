@@ -46,3 +46,6 @@ Overview_*.zip
 .cache/
 docs/lab-programador/*.svg
 docs/lab-programador/video/*.svg
+.flow-perfil/
+flow-borradores/
+temporal/

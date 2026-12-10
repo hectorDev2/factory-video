@@ -32,6 +32,7 @@ import { resumen as budgetSummary, DEFAULT_LIMITS } from "./presupuesto.mjs";
 import { vozConfig, vozEstado, vozSintetiza, urlSegura } from "./voz-tts.mjs";
 import * as clon from "./clonar-voz.mjs";
 import { componer } from "./musica-eleven.mjs";
+import { estado, correrPruebas } from "./estado.mjs";
 import { syncStatus, syncAll, syncTodo, registrarPublicacion, importarTikTok } from "./insforge-sync.mjs";
 import { findBin, hasBin, NPX, NPX_ARGS, PYTHON, revealArgs } from "./bin.mjs";
 
@@ -48,6 +49,24 @@ const DEFAULT_MARKETING = {
   hashtags: { formato: ["#letras", "#lyrics", "#lyricvideo", "#letrasdecanciones"], traduccion: ["#traduccion", "#subtitulado", "#spanishlyrics"], cancion: [], marca: [] },
   notes: "",
 };
+const FLOWAUTO = { proc: null, log: [], waiting: false, revisar: null };
+// El registro y las vistas del piloto se guardan en output/flow/<video>/registro.json: si el servidor se cierra o se cae, al volver se recuperan.
+let flowRegT = null;
+function flowRegistro(fin = false) {
+  if (!FLOWAUTO.out) return;
+  clearTimeout(flowRegT);
+  flowRegT = setTimeout(() => { try { fs.writeFileSync(path.join(ROOT, FLOWAUTO.out, "registro.json"), JSON.stringify({ log: FLOWAUTO.log, vistas: FLOWAUTO.vistas ?? {}, out: FLOWAUTO.out, plan: FLOWAUTO.plan, code: FLOWAUTO.code, fin, t: Date.now() })); } catch {} }, fin ? 0 : 1500);
+}
+(() => {
+  try {
+    const base = path.join(OUTPUT, "flow");
+    const regs = fs.readdirSync(base).map((d) => path.join(base, d, "registro.json")).filter((f) => fs.existsSync(f)).map((f) => ({ f, m: fs.statSync(f).mtimeMs })).sort((a, b) => b.m - a.m);
+    if (!regs[0]) return;
+    const r = JSON.parse(fs.readFileSync(regs[0].f, "utf8"));
+    Object.assign(FLOWAUTO, { log: r.log ?? [], vistas: r.vistas ?? {}, out: r.out, plan: r.plan, code: r.code ?? null });
+    if (!r.fin) FLOWAUTO.log.push("⚠ El piloto se interrumpió (el servidor se cerró). Tus escenas, prompts e imágenes están guardados: pulsa «Siguiente escena» para continuar donde se quedó.");
+  } catch {}
+})();
 const RUNS = path.join(ROOT, "runs"); // estado de cada generación con Claude
 const BOOT = Date.now().toString(36); // cambia en cada arranque: la página avisa para recargar // media/<cliente>/<carpeta>/<archivo>
 const MEDIA_EXT = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".svg", ".mp4", ".mov", ".webm"];
@@ -784,6 +803,8 @@ function ui() {
       saveConfig(patch);
       json(res, { ok: true, ai: aiStatus(), budget: budgetSummary() });
     },
+    "GET /api/estado": (req, res) => json(res, estado(toolStatus(), { ai: aiStatus(), sync: syncStatus(), tiktok: tiktok.status(), presupuesto: budgetSummary() })),
+    "POST /api/estado/tests": async (req, res) => json(res, await correrPruebas()),
     "GET /api/budget": (req, res) => json(res, budgetSummary()),
     // ----- Fichas de video en InsForge -----
     "GET /api/sync/status": (req, res) => json(res, syncStatus()),
@@ -1069,6 +1090,91 @@ function ui() {
         json(res, await proposeStories({ root: ROOT, topic: String(b.topic ?? "").slice(0, 300), language: b.language === "en" ? "en" : "es", styles }));
       } catch (e) { json(res, { error: e.message }, 500); }
     },
+    // Google Flow: cuántos clips, y el prompt de imagen + el de animación de cada escena.
+    "POST /api/flow/plan": async (req, res) => {
+      const b = await body(req);
+      const script = String(b.script ?? "").trim();
+      if (script.length < 20) return json(res, { error: "pega el guion primero" }, 400);
+      try {
+        const { planFlow, parseRanges } = await import("./flow.mjs");
+        json(res, await planFlow({ script, seconds: Math.max(8, Math.min(180, Number(b.seconds) || (parseRanges(script).at(-1)?.b) || 60)), clipSeconds: Number(b.clipSeconds) || 8, language: b.language === "en" ? "en" : "es", style: String(b.style ?? "").slice(0, 200), vertical: b.vertical !== false }));
+      } catch (e) { json(res, { error: e.message }, 500); }
+    },
+    "POST /api/flow/clips": async (req, res) => {
+      const b = await body(req);
+      const { planClips } = await import("./flow.mjs");
+      json(res, planClips(b.seconds, b.clipSeconds));
+    },
+    // Piloto automático de Google Flow (flow-auto.mjs): un solo trabajo a la vez; su terminal es el registro, y «Continuar» = pulsar Enter.
+    // Borrador: el guion, la duración, el bloque de continuidad y los prompts de cada escena se guardan en flow-borradores/ (no se pierden al recargar).
+    "POST /api/flow/draft": async (req, res) => {
+      const b = await body(req), d = b.data ?? {};
+      const name = String(d.name ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "sin-nombre";
+      const txt = JSON.stringify({ ...d, savedAt: Date.now() });
+      if (txt.length > 2e6) return json(res, { error: "borrador demasiado grande" }, 413);
+      fs.mkdirSync(path.join(ROOT, "flow-borradores"), { recursive: true });
+      fs.writeFileSync(path.join(ROOT, "flow-borradores", `${name}.json`), txt);
+      json(res, { ok: true, name, savedAt: Date.now() });
+    },
+    "GET /api/flow/draft": (req, res, q) => {
+      const dir = path.join(ROOT, "flow-borradores");
+      const all = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => ({ name: f.slice(0, -5), m: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.m - a.m) : [];
+      const want = q.get("name") ? all.find((x) => x.name === q.get("name")) : all[0];
+      let draft = null; if (want) try { draft = JSON.parse(fs.readFileSync(path.join(dir, want.name + ".json"), "utf8")); } catch {}
+      json(res, { draft, lista: all.slice(0, 20).map((x) => ({ name: x.name, savedAt: x.m })) });
+    },
+    "POST /api/flow/auto/start": async (req, res) => {
+      if (FLOWAUTO.proc) return json(res, { error: "Ya hay un piloto en marcha." }, 409);
+      const b = await body(req);
+      const scenes = (Array.isArray(b.scenes) ? b.scenes : []).filter((x) => x.imagePrompt && x.animationPrompt);
+      if (!scenes.length) return json(res, { error: "No hay escenas con prompt de imagen y de animación." }, 400);
+      const name = "flow-ui-" + (String(b.name ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "proyecto");
+      const clean = (t) => String(t ?? "").replace(/```/g, "\x27\x27\x27").trim();
+      const md = [`# ${name}`, "", "## Bloque de continuidad", "", "```", clean(b.bible), "```", "",
+        ...scenes.flatMap((x, i) => [`## Clip ${i + 1} · ${x.range ?? ""} — ${clean(x.title).slice(0, 80)}`, "", "**① Imagen**", "", "```", clean(x.imagePrompt), "```", "", "**② Animación**", "", "```", clean(x.animationPrompt), "```", ""])].join("\n");
+      fs.mkdirSync(path.join(ROOT, "docs", "flow"), { recursive: true });
+      const plan = path.join(ROOT, "docs", "flow", `${name}.md`);
+      fs.writeFileSync(plan, md);
+      const args = ["flow-auto.mjs", plan];
+      if (/^[\d,-]+$/.test(String(b.clips ?? ""))) args.push("--clips", b.clips);
+      if (/^[\w.+@,\s-]+$/.test(String(b.cuentas ?? "")) && String(b.cuentas).trim()) args.push("--cuentas", String(b.cuentas).replace(/\s+/g, ""));
+      if (b.soloImagen) args.push("--solo-imagen");
+      if (b.pasoAPaso) args.push("--paso-a-paso");
+      if (b.una) args.push("--una");
+      if (b.conservar) args.push("--conservar");
+      if (b.motor === "brave" || b.motor === "pw") args.push("--motor", b.motor);
+      Object.assign(FLOWAUTO, { log: [], vistas: {}, final: null, waiting: false, started: Date.now(), plan: path.relative(ROOT, plan), out: `output/flow/${name}`, code: null });
+      const proc = spawn(process.execPath, args, { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"] });
+      FLOWAUTO.proc = proc;
+      const feed = (d) => { for (const l of String(d).split("\n")) { if (!l.trim()) continue;
+        if (l.startsWith("@@REVISAR ")) { try { FLOWAUTO.revisar = JSON.parse(l.slice(10)); } catch {} continue; }
+        if (l.startsWith("@@REVISADO")) { FLOWAUTO.revisar = null; continue; }
+        if (l.startsWith("@@FINAL ")) { try { FLOWAUTO.final = JSON.parse(l.slice(8)); } catch {} continue; }
+        if (l.startsWith("@@VISTA ")) { try { const v = JSON.parse(l.slice(8)); (FLOWAUTO.vistas ??= {})[v.clip] = v; } catch {} continue; }
+        FLOWAUTO.log.push(l); if (l.includes("⏸")) FLOWAUTO.waiting = true; } FLOWAUTO.log = FLOWAUTO.log.slice(-300); flowRegistro(); };
+      proc.stdout.on("data", feed); proc.stderr.on("data", feed);
+      proc.on("close", (c) => { FLOWAUTO.proc = null; FLOWAUTO.waiting = false; FLOWAUTO.code = c; flowRegistro(true); });
+      json(res, { ok: true, plan: FLOWAUTO.plan, clips: scenes.length });
+    },
+    "GET /api/flow/auto/status": (req, res) => {
+      const dir = path.join(ROOT, FLOWAUTO.out ?? "output/flow/_");
+      let estado = null; try { estado = JSON.parse(fs.readFileSync(path.join(dir, "estado.json"), "utf8")); } catch {}
+      json(res, { running: !!FLOWAUTO.proc, vistas: FLOWAUTO.vistas ?? {}, final: FLOWAUTO.final ?? null, revisar: FLOWAUTO.revisar ?? null, waiting: FLOWAUTO.waiting, code: FLOWAUTO.code, log: FLOWAUTO.log, out: FLOWAUTO.out, clips: estado?.clips ?? {} });
+    },
+    "POST /api/flow/auto/enter": async (req, res) => {
+      const b = await body(req);
+      if (!FLOWAUTO.proc) return json(res, { error: "No hay piloto en marcha." }, 400);
+      FLOWAUTO.waiting = false; FLOWAUTO.revisar = null;
+      FLOWAUTO.proc.stdin.write(b.saltar ? "saltar\n" : b.accion === "regenerar" ? "regenerar\n" : "\n");
+      json(res, { ok: true });
+    },
+    // Vista previa de lo que el piloto pide revisar (solo dentro de output/flow).
+    "GET /api/flow/auto/file": (req, res, q) => {
+      const f = path.resolve(ROOT, String(q.get("p") ?? "")), okDir = [path.join(OUTPUT, "flow"), path.join(ROOT, "temporal", "flow")];
+      if (!okDir.some((d) => f.startsWith(d + path.sep)) || !fs.existsSync(f)) return notFound(res);
+      sendFile(res, f, /\.mp4$/.test(f) ? "video/mp4" : "image/png");
+    },
+    "POST /api/flow/auto/stop": (req, res) => { if (FLOWAUTO.proc) FLOWAUTO.proc.kill("SIGTERM"); json(res, { ok: true }); },
     "POST /api/film/story-script": async (req, res) => {
       const b = await body(req), i = b.idea ?? {};
       if (!i.title) return json(res, { error: "falta la historia" }, 400);

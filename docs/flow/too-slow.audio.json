@@ -1,0 +1,355 @@
+{
+  "video": "output/flow/too-slow.mp4",
+  "salida": "output/flow/too-slow-audio.mp4",
+  "idioma": "es",
+  "voz": {
+    "proveedor": "supertonic",
+    "id": "M5"
+  },
+  "nota": "Los tiempos salen de mirar el video montado: caída ≈19,0 s · se ajusta la cinta 27–29 s · arranca a correr ≈29,7 s · corte al estadio 34,1 s · confeti 37,1 s · meta 37,6 s · cierre 39,6 s.",
+  "narracion": [
+    {
+      "id": "n1",
+      "at": 0.5,
+      "fin": 7.0,
+      "text": "Llegó último. Y el entrenador le dijo que era demasiado lento para este equipo."
+    },
+    {
+      "id": "n2",
+      "at": 8.4,
+      "fin": 15.4,
+      "text": "Lo dejaron solo en la pista. Pero algo dentro de él se negaba a rendirse."
+    },
+    {
+      "id": "n3",
+      "at": 16.2,
+      "fin": 18.8,
+      "text": "Esa noche, entrenó solo."
+    },
+    {
+      "id": "n4",
+      "at": 20.3,
+      "fin": 23.5,
+      "text": "Se cayó. Y nadie lo estaba mirando."
+    },
+    {
+      "id": "n5",
+      "at": 25.0,
+      "fin": 29.4,
+      "text": "Pero se levantó. Y volvió a correr."
+    },
+    {
+      "id": "n6",
+      "at": 31.8,
+      "fin": 36.9,
+      "text": "Día tras día. Paso a paso. Hasta que el más lento fue el más rápido."
+    },
+    {
+      "id": "n7",
+      "at": 39.6,
+      "fin": 41.6,
+      "text": "La duda forja campeones."
+    }
+  ],
+  "musica": {
+    "dur": 41.7,
+    "secciones": [
+      {
+        "de": 0,
+        "a": 8,
+        "tipo": "cuerdas",
+        "acordes": [
+          "Dm"
+        ],
+        "g": 0.8
+      },
+      {
+        "de": 8,
+        "a": 16,
+        "tipo": "piano",
+        "acordes": [
+          "Dm",
+          "Bb"
+        ],
+        "g": 1
+      },
+      {
+        "de": 8,
+        "a": 16,
+        "tipo": "cuerdas",
+        "acordes": [
+          "Dm",
+          "Bb"
+        ],
+        "g": 0.45
+      },
+      {
+        "de": 16,
+        "a": 19,
+        "tipo": "cuerdas",
+        "acordes": [
+          "Gm"
+        ],
+        "g": 0.7
+      },
+      {
+        "de": 16,
+        "a": 19,
+        "tipo": "latido",
+        "acordes": [
+          "Gm"
+        ],
+        "g": 1
+      },
+      {
+        "de": 20.8,
+        "a": 24,
+        "tipo": "cuerdas",
+        "acordes": [
+          "Gm",
+          "Dm"
+        ],
+        "g": 0.6
+      },
+      {
+        "de": 24,
+        "a": 31.7,
+        "tipo": "ostinato",
+        "acordes": [
+          "Bb",
+          "F",
+          "Gm",
+          "A"
+        ],
+        "g": 1
+      },
+      {
+        "de": 29.8,
+        "a": 31.7,
+        "tipo": "redoble",
+        "g": 1
+      },
+      {
+        "de": 31.7,
+        "a": 37.5,
+        "tipo": "heroico",
+        "acordes": [
+          "Dm",
+          "Bb",
+          "C"
+        ],
+        "g": 0.75
+      },
+      {
+        "de": 37.6,
+        "a": 39.6,
+        "tipo": "heroico",
+        "acordes": [
+          "D"
+        ],
+        "g": 0.83
+      },
+      {
+        "de": 39.6,
+        "a": 41.7,
+        "tipo": "cierre",
+        "acordes": [
+          "D"
+        ],
+        "g": 1
+      }
+    ],
+    "silencios": [
+      {
+        "de": 19.0,
+        "a": 20.8
+      }
+    ],
+    "golpes": [
+      {
+        "t": 0.0,
+        "g": 1
+      },
+      {
+        "t": 19.0,
+        "g": 0.9
+      },
+      {
+        "t": 29.7,
+        "g": 0.7
+      },
+      {
+        "t": 34.1,
+        "g": 0.42
+      },
+      {
+        "t": 37.6,
+        "g": 0.91
+      }
+    ]
+  },
+  "efectos": [
+    {
+      "at": 0.0,
+      "ear": "a timpani struck once",
+      "vol": 0.9
+    },
+    {
+      "at": 0.9,
+      "ear": "clothing rustling as someone moves",
+      "vol": 0.4
+    },
+    {
+      "at": 2.2,
+      "ear": "a small group of people laughing together",
+      "vol": 0.3
+    },
+    {
+      "at": 4.6,
+      "ear": "a person sighing, a long breath out",
+      "vol": 0.3
+    },
+    {
+      "at": 8.6,
+      "ear": "a hard shoe stepping on concrete",
+      "vol": 0.55,
+      "rep": {
+        "n": 6,
+        "cada": 0.62,
+        "baja": 0.1
+      }
+    },
+    {
+      "at": 12.6,
+      "ear": "a person sighing, a long breath out",
+      "vol": 0.3
+    },
+    {
+      "at": 16.4,
+      "ear": "an owl hooting at night, a soft round hoo",
+      "vol": 0.25
+    },
+    {
+      "at": 15.95,
+      "ear": "a crunchy footstep on gravel",
+      "vol": 0.5,
+      "rep": {
+        "n": 9,
+        "cada": 0.34,
+        "baja": 0
+      }
+    },
+    {
+      "at": 19.0,
+      "ear": "a person falling down onto a tiled floor",
+      "vol": 0.85
+    },
+    {
+      "at": 20.0,
+      "ear": "someone panting out of breath after running",
+      "vol": 0.45,
+      "dur": 4.0
+    },
+    {
+      "at": 24.0,
+      "ear": "someone panting out of breath after running",
+      "vol": 0.35,
+      "dur": 3.0
+    },
+    {
+      "at": 27.6,
+      "ear": "clothing rustling as someone moves",
+      "vol": 0.5
+    },
+    {
+      "at": 28.6,
+      "ear": "a short hard blow of breath",
+      "vol": 0.35
+    },
+    {
+      "at": 29.7,
+      "ear": "a crunchy footstep on gravel",
+      "vol": 0.55,
+      "rep": {
+        "n": 7,
+        "cada": 0.29,
+        "baja": 0
+      }
+    },
+    {
+      "at": 31.65,
+      "ear": "a rope whirled through the air",
+      "vol": 0.4
+    },
+    {
+      "at": 31.8,
+      "ear": "a hard shoe stepping on concrete",
+      "vol": 0.5,
+      "rep": {
+        "n": 8,
+        "cada": 0.29,
+        "baja": 0
+      }
+    },
+    {
+      "at": 34.05,
+      "ear": "a heavy deep whoosh of something large passing",
+      "vol": 0.7
+    },
+    {
+      "at": 34.3,
+      "ear": "a hard shoe stepping on concrete",
+      "vol": 0.5,
+      "rep": {
+        "n": 10,
+        "cada": 0.28,
+        "baja": 0
+      }
+    },
+    {
+      "at": 35.8,
+      "ear": "a crowd cheering and whooping",
+      "vol": 0.25
+    },
+    {
+      "at": 37.1,
+      "ear": "a party popper pulled, a sharp pop with a puff",
+      "vol": 0.44
+    },
+    {
+      "at": 37.3,
+      "ear": "a party popper pulled, a sharp pop with a puff",
+      "vol": 0.39
+    },
+    {
+      "at": 37.6,
+      "ear": "an orchestral bass drum struck hard",
+      "vol": 0.5
+    },
+    {
+      "at": 37.7,
+      "ear": "a crash cymbal struck hard, a bright metallic wash",
+      "vol": 0.3
+    },
+    {
+      "at": 37.8,
+      "ear": "a crowd cheering and whooping",
+      "vol": 0.39
+    },
+    {
+      "at": 38.3,
+      "ear": "a small audience applauding",
+      "vol": 0.3
+    },
+    {
+      "at": 39.75,
+      "ear": "a fast sparkling run of four high bell notes",
+      "vol": 0.55
+    }
+  ],
+  "mezcla": {
+    "voz": 1.5,
+    "musica": 0.14,
+    "efectos": 0.17
+  }
+}

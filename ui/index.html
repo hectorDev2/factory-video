@@ -793,6 +793,7 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
       <button data-tab="biblioteca"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg>Biblioteca</button>
       <button data-tab="publicar"><svg viewBox="0 0 24 24"><path d="M3 11v3a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>Publicar</button>
       <button data-tab="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18.5 14.5c1.6.8 2.5 2.6 2.5 5.5"/></svg>Clientes</button>
+      <button data-tab="estado"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Estado</button>
       <button data-tab="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</button>
     </nav>
     <div class="side-foot" id="sideFoot"></div>
@@ -981,6 +982,7 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
       <section class="view" id="v-musica" hidden></section>
       <!-- AJUSTES -->
       <section class="view" id="v-ajustes" hidden></section>
+      <section class="view" id="v-estado" hidden></section>
     </main>
   </div>
 </div>
@@ -2206,9 +2208,9 @@ async function upload(items, slotId) {
 // ===================== Navegación y estructura (diseño de Stitch) =====================
 const enc = encodeURIComponent;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const VIEWS = ["inicio", "hacer", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "clip", "voz", "drive", "descargas", "tiktok", "marketing", "musica", "ajustes"];
+const VIEWS = ["inicio", "hacer", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "clip", "voz", "drive", "descargas", "tiktok", "marketing", "musica", "ajustes", "estado"];
 // Cada pantalla pertenece a una de las 6 entradas del menú; las demás se alcanzan por sus pestañas internas.
-const NAVMAP = { inicio: "inicio", hacer: "hacer", reel: "hacer", crear: "hacer", motion: "hacer", guion: "hacer", clip: "hacer", voz: "hacer", videos: "biblioteca", drive: "biblioteca", descargas: "biblioteca", musica: "biblioteca", marketing: "publicar", tiktok: "publicar", clientes: "clientes", cliente: "clientes", ajustes: "ajustes" };
+const NAVMAP = { inicio: "inicio", hacer: "hacer", reel: "hacer", crear: "hacer", motion: "hacer", guion: "hacer", clip: "hacer", voz: "hacer", videos: "biblioteca", drive: "biblioteca", descargas: "biblioteca", musica: "biblioteca", marketing: "publicar", tiktok: "publicar", clientes: "clientes", cliente: "clientes", ajustes: "ajustes", estado: "estado" };
 const ALIAS = { biblioteca: "videos", publicar: "marketing" };   // lo que abre cada entrada del menú que no es una pantalla
 const SUBTABS = {
   hacer: [["reel", "Subtitular un reel"], ["crear", "Video con música e imágenes"], ["motion", "Motion graphics"], ["guion", "Película por guion"], ["clip", "Videoclip con letra"], ["voz", "Clonar voz"]],
@@ -2233,7 +2235,7 @@ function go(view, arg) {
   if (location.hash !== hash) history.replaceState(null, "", hash);
   $("#main").scrollTop = 0;
   watchSubTabs(view);
-  ({ inicio: renderHome, hacer: renderHacer, tiktok: renderTikTokView, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, clip: renderClip, voz: renderVoz, drive: renderDrive, descargas: renderDescargas, marketing: renderMarketing, musica: renderMusica, ajustes: renderAjustes })[view](arg);
+  ({ estado: renderEstado, inicio: renderHome, hacer: renderHacer, tiktok: renderTikTokView, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, clip: renderClip, voz: renderVoz, drive: renderDrive, descargas: renderDescargas, marketing: renderMarketing, musica: renderMusica, ajustes: renderAjustes })[view](arg);
 }
 $$(".nav2 button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go); });
@@ -3320,7 +3322,7 @@ async function renderGuion(arg) {
   const v = $("#v-guion");
   v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Películas</span><h1>De un guion a una película</h1><p class="hint" style="margin:6px 0 0;max-width:660px">Escribe o pega tu guion, elige uno de los 99 estilos (acuarela, noticiero, pizarra, neón…) y la IA dirige, dibuja, narra y musicaliza una película entera, hecha en código.</p></div></div>
     <div id="guWarn"></div>
-    <div class="chips" id="guMode" style="margin-bottom:12px"><button class="pillbtn on" data-m="text">✍ Ya tengo el guion</button><button class="pillbtn" data-m="ideas">💡 Que la IA proponga la historia</button><button class="pillbtn" data-m="song">🎵 Desde una canción</button></div>
+    <div class="chips" id="guMode" style="margin-bottom:12px"><button class="pillbtn on" data-m="text">✍ Ya tengo el guion</button><button class="pillbtn" data-m="ideas">💡 Que la IA proponga la historia</button><button class="pillbtn" data-m="song">🎵 Desde una canción</button><button class="pillbtn" data-m="flow">🎥 Google Flow · automático</button><button class="pillbtn" data-m="poses">🕹 Guion + láminas de 6 poses</button></div>
     <section class="card2" id="guIdeas" hidden style="margin-bottom:14px"><div class="wz-card-h"><h3>A · Elige una historia</h3></div>
       <div class="row"><label class="field" style="flex:1;min-width:260px">Tema <small>(opcional)</small><input id="guITopic" placeholder="Ej.: Ricardo Palma con diablos, leyendas de miedo de Lima, la Casa Matusita…" /></label>
         <button class="btn primary" id="guIGo" type="button" style="align-self:end">💡 Proponer 3 historias</button></div>
@@ -3349,6 +3351,49 @@ async function renderGuion(arg) {
         <button class="btn" type="button" id="guVozPlay">▶ Escuchar</button><audio id="guVozAudio" hidden></audio></div>
       <p class="hint" id="guVozHint" style="margin:6px 0 0">Solo voces de uso comercial. Escúchalas con una frase de tu historia antes de generar.</p>
     </section>
+    <section class="card2" id="guFlow" hidden style="margin-top:14px">
+      <div class="wz-card-h"><h3>🎥 Google Flow · automático</h3><span class="hint" id="flowDraftSt"></span><span class="hint">Pega el guion arriba → genera los prompts → el piloto hace todo en Flow (imagen, animar, descargar) rotando tus cuentas.</span></div>
+      <div class="row" style="margin-bottom:12px;align-items:end"><label class="field">Duración del video (s) <small class="hint" id="flowSecHint" style="font-weight:400"></small><input id="flowSec" type="number" min="8" max="180" value="60" /></label>
+        <label class="field">Duración de cada clip<select id="flowClip"><option value="8">8 s (máximo de Flow)</option><option value="6">6 s</option><option value="4">4 s</option></select></label>
+        <button class="btn primary" id="flowPlan" type="button">✨ Generar prompts de imagen y animación</button><span class="hint" id="flowPlanStatus"></span></div>
+      <div class="hint" id="flowSummary" style="margin:0 0 12px"></div>
+      <label class="field" id="flowBibleBox" hidden style="margin-bottom:12px">Bloque de continuidad (se pega al inicio de cada prompt de imagen para que los personajes no cambien)<textarea id="flowBible" rows="4"></textarea></label>
+      <div id="flowScenes" class="gu-ideas"></div>
+      <div class="card2" id="flowAuto" style="margin-top:6px"><div class="wz-card-h"><h3>🤖 Piloto automático de Flow</h3></div>
+        <p class="hint" style="margin:0 0 10px">Repite tu flujo en Flow, en tu Brave real (Claude lo maneja con tus sesiones) o en un navegador propio (perfil .flow-perfil):: imagen → Animar → descargar, rotando entre tus cuentas. Si hay verificación o falla algo, se detiene y te pide ayuda aquí.</p>
+        <div class="row" style="margin-bottom:10px"><label class="field">Navegador<select id="faMotor"><option value="pw">Playwright (perfil del piloto; inicia sesión una vez con flow-login)</option><option value="brave">Mi Brave real (con mis sesiones, vía Claude)</option><option value="own">Navegador propio del piloto (hay que iniciar sesión una vez)</option></select></label></div>
+        <div class="row" style="align-items:end;margin-bottom:10px"><label class="field">Clips (vacío = todos)<input id="faClips" placeholder="1-3" style="width:90px" /></label>
+          <label class="field">Cuentas (correos separados por coma; vacío = la que está abierta en Flow)<input id="faCuentas" placeholder="polbarazorda@gmail.com, otra@gmail.com" style="width:340px" /></label>
+          <label class="check"><input type="checkbox" id="faPaso" /> Pedirme el visto bueno (imagen y escena) antes de seguir</label>
+          <label class="check"><input type="checkbox" id="faLimpiar" checked /> Al terminar, borrar los clips temporales (libera espacio; queda el video final)</label>
+          <label class="check"><input type="checkbox" id="faUna" /> Una escena por vez (la siguiente la lanzo yo)</label>
+          <label class="check"><input type="checkbox" id="faImg" /> Solo imágenes (0 créditos, sin animar)</label></div>
+        <div class="row"><button class="btn primary" id="faStart" type="button">▶ Generar todas las escenas</button><button class="btn" id="faGo" type="button" hidden>✋ Ya lo resolví, continuar</button><button class="btn" id="faSkip" type="button" hidden>↻ Saltar cuenta</button><button class="btn" id="faStop" type="button" hidden>■ Detener</button></div>
+        <div id="faSig" hidden style="margin-top:12px;padding:12px 14px;border:1px solid var(--accent, #7c5cff);border-radius:10px;background:rgba(124,92,255,.10)"></div>
+        <div id="faFinal" hidden style="margin-top:12px"></div>
+        <div id="faVistas" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px"></div>
+        <div id="faRev" hidden style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px"><b id="faRevT"></b><div id="faRevM" style="margin:10px 0"></div>
+          <div class="row"><button class="btn primary" id="faOk" type="button">✓ Aprobar y seguir</button><button class="btn" id="faRe" type="button">↻ Regenerar</button><button class="btn" id="faNo" type="button">⤼ Saltar este clip</button></div></div>
+        <pre class="activity" id="faLog" style="white-space:pre-wrap;max-height:240px;overflow:auto;margin-top:10px" hidden></pre></div>
+      <details style="margin-top:14px"><summary class="hint" style="cursor:pointer">Modo manual (subir a mano los clips que hiciste en Flow)</summary>
+      <p class="hint" style="margin:0 0 12px">Pegá el guion arriba: cada línea o párrafo crea una escena. Agregá la imagen de referencia y los clips/imágenes que generaste en Flow. Se guardan dentro de la carpeta del cliente para que Claude pueda unirlos después.</p>
+      <div class="row" style="margin-bottom:12px"><label class="field">Imagen de referencia de personajes<input id="flowRefs" type="file" accept="image/*" multiple /></label><span class="hint" id="flowRefNames"></span><button class="btn" id="flowRefresh" type="button">↻ Actualizar escenas desde el guion</button></div>
+      <div class="row" style="margin-top:12px"><button class="btn primary" id="flowSave" type="button">⬆ Guardar materiales y preparar instrucciones</button><span class="hint" id="flowStatus"></span></div>
+      <label class="field" style="margin-top:12px">Instrucciones para Claude (se copian al portapapeles)<textarea id="flowHandoff" rows="7" readonly placeholder="Al guardar los materiales aparece el pedido para unirlos escena por escena."></textarea></label>
+      <p class="hint" style="margin:6px 0 0">Importante: esto carga y ordena archivos, no ejecuta Google Flow ni renderiza la película. La unión automática será una etapa posterior.</p>
+      </details>
+    </section>
+    <section class="card2" id="guPoses" hidden style="margin-top:14px">
+      <div class="wz-card-h"><h3>Guion por escena + láminas de 6 poses</h3><span class="hint">Una lámina por escena · 6 poses clave · voz sincronizada por escena</span></div>
+      <p class="hint" style="margin:0 0 12px">Pegá arriba el guion completo con sus tiempos, narración y acciones. No hace falta volver a cargar cada pose: adjuntá solamente una lámina de seis viñetas por escena. Yo interpretaré el movimiento y los momentos clave a partir del guion y las imágenes.</p>
+      <div class="row" style="margin-bottom:12px"><label class="field grow">Estilo visual<input id="poseStyle" value="Pixel art de cuento ilustrado" placeholder="Ej.: pixel art 16-bit, acuarela, stickman…" /></label><label class="field grow">Continuidad de personajes<input id="poseContinuity" placeholder="Rasgos, vestuario y proporciones que no deben cambiar" /></label></div>
+      <div class="row" style="margin-bottom:12px;align-items:end"><label class="field">Cantidad de escenas<input id="poseCount" type="number" min="1" max="30" value="10" /></label><label class="field">Duración por escena (s)<input id="poseSeconds" type="number" min="1" max="60" value="6" /></label><span class="hint" id="poseTotal">Duración total: 60 s</span><button class="btn" id="poseRefresh" type="button">↻ Crear / actualizar escenas</button></div>
+      <div id="poseScenes" class="gu-ideas"></div>
+      <div class="row" style="margin-top:12px"><button class="btn primary" id="poseExport" type="button">⬆ Guardar láminas y exportar manifiesto</button><span class="hint" id="poseStatus"></span></div>
+      <label class="field" style="margin-top:12px">Manifiesto listo para entregar<textarea id="poseManifest" rows="8" readonly placeholder="Al exportar se genera el JSON con tiempos, narración, seis poses y rutas de las láminas."></textarea></label>
+      <div class="row" style="margin-top:8px"><button class="btn" id="poseDownload" type="button" disabled>⬇ Descargar JSON</button><button class="btn" id="poseCopy" type="button" disabled>Copiar JSON</button></div>
+      <p class="hint" style="margin-top:8px">Aclaración: esta pantalla prepara el paquete de entrada. La interpolación y la sincronización de voz requieren que el motor de render consuma el manifiesto; esta UI todavía no genera el video.</p>
+    </section>
     <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>2 · Elige el estilo</h3><span class="hint" id="guPick">Ninguno elegido</span></div>
       <div class="chips" id="guCats"></div><div class="gu-grid" id="guGrid"></div></section>
     <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>3 · Hacer la película</h3></div>
@@ -3367,10 +3412,36 @@ async function renderGuion(arg) {
   $("#guTrack").innerHTML = state.tracks.map((t) => `<option value="${esc(t.id)}">${esc(t.artist ? t.artist + " — " : "")}${esc(t.title ?? t.id)} (${mmss(t.duration)})</option>`).join("");
   $$("#guMode button").forEach((b) => (b.onclick = () => {
     gu.mode = b.dataset.m; $$("#guMode button").forEach((x) => x.classList.toggle("on", x === b));
-    $("#guSong").hidden = gu.mode !== "song"; $("#guIdeas").hidden = gu.mode !== "ideas"; $("#guH1").textContent = gu.mode === "song" || gu.mode === "ideas" ? "B · El guion (revísalo y corrígelo)" : "1 · Tu guion";
-    for (const id of ["guSec", "guVoice"]) { const l = $("#" + id).closest("label"); if (l) l.hidden = gu.mode === "song"; }
+    $("#guSong").hidden = gu.mode !== "song"; $("#guIdeas").hidden = gu.mode !== "ideas"; $("#guFlow").hidden = gu.mode !== "flow"; $("#guPoses").hidden = gu.mode !== "poses"; $("#guH1").textContent = gu.mode === "song" || gu.mode === "ideas" || gu.mode === "flow" ? "B · El guion (revísalo y corrígelo)" : "1 · Tu guion";
+    for (const id of ["guSec", "guVoice"]) { const l = $("#" + id).closest("label"); if (l) l.hidden = gu.mode === "song" || gu.mode === "flow"; }
+    for (const id of ["guLang", "guFmt", "guModel", "guEffort", "guVoice", "guApprove", "guBoard", "guMute", "guNoSubs"]) { const el = $("#" + id); const l = el?.closest("label"); if (l) l.hidden = gu.mode === "flow"; }
+    $("#guVozRow").hidden = gu.mode === "flow"; $("#guVozHint").hidden = gu.mode === "flow";
+    $("#guGrid").closest("section").hidden = gu.mode === "flow" || gu.mode === "poses"; $("#guGo").closest("section").hidden = gu.mode === "flow" || gu.mode === "poses";
+    $("#guScript").hidden = false; $("#guCount").hidden = false;
+    if (gu.mode === "poses") { $("#guH1").textContent = "Guion completo con tiempos y acciones"; $("#guScript").placeholder = "Escena 1 (00–06): narración… Acción: pose 1; pose 2; … pose 6.\nEscena 2 (06–12): …"; }
+    else { $("#guScript").placeholder = "Escena 1: …\nEscena 2: …\n(Cada párrafo o línea será una escena. Mejor claro y corto.)"; }
+    if (gu.mode === "flow") flowBuildScenes();
+    if (gu.mode === "poses") poseBuildScenes();
     $("#guMuteLbl").textContent = gu.mode === "song" ? "Sin audio (sincronizado a la canción, para ponerla desde TikTok)" : "Sin audio (video mudo)";
   }));
+  $("#flowRefresh").onclick = flowBuildScenes;
+  $("#flowRefs").onchange = () => { $("#flowRefNames").textContent = [...$("#flowRefs").files].map((f) => f.name).join(" · "); };
+  $("#flowSave").onclick = saveFlowMaterials;
+  $("#flowPlan").onclick = flowPlan;
+  $("#flowSec").oninput = () => { $("#flowSec").dataset.manual = "1"; $("#flowSecHint").textContent = "fijada por ti"; };
+  $("#flowSec").ondblclick = () => flowAutoDuracion(true);   // doble clic = volver a la detectada
+  $("#guScript").addEventListener("input", () => { clearTimeout(window.__flowDur); window.__flowDur = setTimeout(() => flowAutoDuracion(), 500); });
+  flowRestaurar().then(() => flowAutoDuracion());
+  $("#faStart").onclick = faStart;
+  $("#faUna").onchange = () => { $("#faStart").textContent = $("#faUna").checked ? "▶ Siguiente escena" : "▶ Generar todas las escenas"; }; $("#faUna").onchange(); $("#faOk").onclick = () => api("/api/flow/auto/enter", {}).then(faPoll); $("#faRe").onclick = () => api("/api/flow/auto/enter", { accion: "regenerar" }).then(faPoll); $("#faNo").onclick = () => api("/api/flow/auto/enter", { saltar: true }).then(faPoll); $("#faGo").onclick = () => api("/api/flow/auto/enter", {}).then(faPoll); $("#faSkip").onclick = () => api("/api/flow/auto/enter", { saltar: true }).then(faPoll); $("#faStop").onclick = () => api("/api/flow/auto/stop", {}).then(faPoll);
+  faPoll();
+  const flowSum = () => { const t = Math.max(8, Number($("#flowSec").value) || 60), c = Number($("#flowClip").value) || 8, n = Math.ceil(t / c); $("#flowSummary").innerHTML = `<b>Para ${t} s con clips de ${c} s necesitas generar ${n} clips</b> (${n} imágenes + ${n} animaciones)${t % c ? ` · el último dura ${t % c} s` : ""}.`; };
+  $("#flowSec").oninput = flowSum; $("#flowClip").onchange = flowSum; flowSum();
+  $("#poseRefresh").onclick = poseBuildScenes;
+  $("#poseCount").oninput = $("#poseSeconds").oninput = () => { $("#poseTotal").textContent = `Duración total: ${(Number($("#poseCount").value) || 0) * (Number($("#poseSeconds").value) || 0)} s`; };
+  $("#poseExport").onclick = savePoseManifest;
+  $("#poseDownload").onclick = downloadPoseManifest;
+  $("#poseCopy").onclick = async () => { try { await navigator.clipboard.writeText($("#poseManifest").value); toast("Manifiesto copiado."); } catch { $("#poseManifest").select(); document.execCommand("copy"); toast("Manifiesto copiado."); } };
   // Mudo y narración se excluyen: sin audio no hay voz.
   $("#guMute").onchange = () => { const m = $("#guMute").checked; $("#guVoice").disabled = m; if (m) $("#guVoice").checked = false; };
   const hear = new Audio();
@@ -3520,6 +3591,289 @@ function reviewFilm(r) {
     $("#guOk").onclick = () => go(null);
     $("#guRedo").onclick = () => go($("#guNotes").value.trim());
   });
+}
+// Parte el guion en escenas respetando su estructura (no «una línea = una escena»):
+//  1) si trae encabezados «Escena N», «## Escena N», «Clip N»…, cada encabezado abre una escena y su texto llega hasta el siguiente;
+//  2) si no, cada párrafo (separado por línea en blanco) es una escena; 3) y solo si es un bloque de líneas sueltas, cada línea.
+// Se descarta la charla de despedida («Si te sirve, puedo preparar…») y, si la numeración vuelve a empezar (varios guiones pegados), se usa el primero.
+function flowSplitEscenas(script) {
+  const cola = /^\s*(?:[-*_]{3,}\s*$|si te sirve|¿?quieres que|puedo preparar|te puedo|espero que|av[ií]same|dime si|¿?te gustar[ií]a)/i;
+  const cab = /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(?:escena|scene|clip)\s*0*(\d+)\b/i;
+  const lines = String(script).split("\n");
+  const heads = []; lines.forEach((l, i) => { const m = cab.exec(l); if (m) heads.push({ i, n: Number(m[1]) }); });
+  let aviso = "";
+  if (heads.length >= 2) {
+    // varios guiones pegados: la numeración vuelve a 1 (o baja) → me quedo con el primero
+    let cut = heads.length;
+    for (let k = 1; k < heads.length; k++) if (heads[k].n <= heads[k - 1].n) { cut = k; break; }
+    if (cut < heads.length) aviso = `Detecté ${heads.filter((h, k) => k === 0 || h.n <= heads[k - 1].n).length} guiones en el texto; usé el primero (${cut} escenas). Pega solo el que quieras para cambiarlo.`;
+    const usar = heads.slice(0, cut);
+    const out = usar.map((h, k) => {
+      const fin = k + 1 < usar.length ? usar[k + 1].i : (heads[cut]?.i ?? lines.length);
+      const cuerpo = [];
+      for (const l of lines.slice(h.i, fin)) { if (cuerpo.length && cola.test(l)) break; if (l.trim()) cuerpo.push(l.trim().replace(/^#{1,6}\s*/, "").replace(/\*\*/g, "")); }
+      return cuerpo.join(" ").slice(0, 600);
+    });
+    return { escenas: out, aviso };
+  }
+  const util = []; for (const l of lines) { if (util.length && cola.test(l)) break; util.push(l); }
+  const parrafos = util.join("\n").split(/\n\s*\n/).map((p) => p.split("\n").map((x) => x.trim()).filter(Boolean).join(" ")).filter(Boolean);
+  if (parrafos.length >= 2) return { escenas: parrafos.map((p) => p.slice(0, 600)), aviso };
+  return { escenas: util.map((x) => x.trim()).filter(Boolean), aviso };
+}
+function flowBuildScenes(override) {
+  const box = $("#flowScenes"); if (!box) return;
+  let lines = override;
+  if (!Array.isArray(lines)) { const r = flowSplitEscenas($("#guScript").value); lines = r.escenas; const sm = $("#flowSummary"); if (sm) sm.textContent = r.aviso || (lines.length > 1 ? `${lines.length} escenas detectadas en el guion.` : ""); }
+  const scenes = lines.length ? lines : [""];
+  const previous = $$("#flowScenes [data-scene]").map((card) => ({ imgp: $(".flow-imgp", card).value, anip: $(".flow-anip", card).value, meta: $(".flow-meta", card).textContent, image: $(".flow-image", card).files[0], video: $(".flow-video", card).files[0] }));
+  box.innerHTML = "";
+  scenes.forEach((line, i) => {
+    const card = document.createElement("section"); card.className = "gu-idea"; card.dataset.scene = String(i + 1);
+    card.innerHTML = `<b>Escena ${String(i + 1).padStart(2, "0")}</b><p class="c"></p><small class="hint flow-meta"></small><label class="field">① Prompt de IMAGEN (pégalo en Flow → generar imagen)<textarea class="flow-imgp" rows="4" placeholder="Pulsa «Generar prompts» arriba, o escríbelo tú"></textarea></label><button class="btn flow-copy" type="button" data-k="img">Copiar imagen</button><label class="field">② Prompt de ANIMACIÓN (Flow → imagen a video, con esa imagen como primer fotograma)<textarea class="flow-anip" rows="3"></textarea></label><button class="btn flow-copy" type="button" data-k="ani">Copiar animación</button><div class="row"><label class="field">Imagen de esta escena<input class="flow-image" type="file" accept="image/*" /></label><label class="field">Video generado en Flow<input class="flow-video" type="file" accept="video/*" /></label></div><span class="hint flow-files"></span>`;
+    $(".c", card).textContent = line;
+    $(".flow-imgp", card).value = previous[i]?.imgp || ""; $(".flow-anip", card).value = previous[i]?.anip || "";
+    $(".flow-meta", card).textContent = previous[i]?.meta || "";
+    for (const b of $$(".flow-copy", card)) b.onclick = async () => { const t = $(b.dataset.k === "img" ? ".flow-imgp" : ".flow-anip", card).value; const full = b.dataset.k === "img" && $("#flowBible").value.trim() ? $("#flowBible").value.trim() + "\n" + t : t; try { await navigator.clipboard.writeText(full); toast("Copiado"); } catch { toast("No se pudo copiar; selecciona el texto", true); } };
+    for (const [selector, file] of [[".flow-image", previous[i]?.image], [".flow-video", previous[i]?.video]]) if (file) {
+      const dt = new DataTransfer(); dt.items.add(file); $(selector, card).files = dt.files;
+    }
+    const update = () => { $(".flow-files", card).textContent = [$(".flow-image", card).files[0]?.name, $(".flow-video", card).files[0]?.name].filter(Boolean).join(" · ") || "Elegí una imagen y/o un clip para esta escena."; };
+    $(".flow-image", card).onchange = update; $(".flow-video", card).onchange = update; update();
+    box.append(card);
+  });
+  const key = `factory.flow.${slug($("#guClient").value)}.${slug($("#guName").value || "proyecto")}`;
+  try {
+    const saved = JSON.parse(localGet(key) || "null");
+    if (saved?.scenes?.length === scenes.length) { $$(".flow-imgp", box).forEach((el, i) => { if (!el.value && saved.scenes[i]?.imagePrompt) el.value = saved.scenes[i].imagePrompt; }); $$(".flow-anip", box).forEach((el, i) => { if (!el.value && saved.scenes[i]?.animationPrompt) el.value = saved.scenes[i].animationPrompt; }); if (saved.bible && !$("#flowBible").value) { $("#flowBible").value = saved.bible; $("#flowBibleBox").hidden = false; } }
+  } catch {}
+}
+
+// Piloto automático de Flow: manda los prompts (editables) a /api/flow/auto/* y muestra el registro; si se detiene por ti, avisa.
+let faTimer = null;
+async function faPoll() {
+  const st = await api("/api/flow/auto/status").catch(() => null); if (!st) return;
+  const log = $("#faLog"); if (!log) return;
+  log.hidden = !st.log.length; log.textContent = st.log.slice(-60).join("\n"); log.scrollTop = log.scrollHeight;
+  $("#faStart").disabled = st.running; $("#faStop").hidden = !st.running; $("#faGo").hidden = !st.waiting; $("#faSkip").hidden = !st.waiting;
+  // Aviso fijo cuando una pasada termina: qué escena quedó lista y cómo seguir
+  const sg = $("#faSig");
+  if (sg) {
+    const lg = st.log.join("\n"), hecha = [...lg.matchAll(/✓ Clip (\d+)/g)].pop()?.[1], faltan = lg.match(/Faltan (\d+) escena/)?.[1];
+    const terminado = !st.running && st.code === 0 && hecha;
+    sg.hidden = !terminado;
+    if (terminado) sg.innerHTML = st.final
+      ? `🎉 <b>Terminado.</b> Las ${hecha} escenas están unidas en el video final (abajo).`
+      : `✓ <b>Escena ${hecha} lista y guardada.</b> ${faltan ? `Faltan ${faltan}. ` : ""}El piloto se detuvo a propósito («Una escena por vez»): pulsa <b>${$("#faStart").textContent}</b> cuando quieras seguir con la siguiente.`;
+    $("#faStart").style.boxShadow = terminado && !st.final && faltan ? "0 0 0 3px rgba(124,92,255,.6)" : "";
+  }
+  const fin = st.final, fb = $("#faFinal"); if (fb) { fb.hidden = !fin; if (fin && fb.dataset.k !== fin.archivo) { fb.dataset.k = fin.archivo; fb.innerHTML = `<b>🎞 Video final · ${Math.round(fin.segundos)} s</b><div style="margin-top:6px"><video src="/api/flow/auto/file?p=${enc(fin.archivo)}" controls style="max-height:420px;border-radius:8px"></video></div>`; } }
+  const vs = Object.values(st.vistas ?? {}).sort((a, b) => a.clip - b.clip), fu = (p) => "/api/flow/auto/file?p=" + enc(p) + "&t=" + (st.log.length);
+  const sig = JSON.stringify(vs);
+  if ($("#faVistas").dataset.sig !== sig) { $("#faVistas").dataset.sig = sig;
+    $("#faVistas").innerHTML = vs.map((v) => `<div style="width:170px"><div class="hint" style="margin-bottom:4px"><b>Escena ${v.clip}</b> · ${esc(v.estado)}</div>${v.video ? `<video src="${fu(v.video)}" poster="${fu(v.imagen)}" controls loop playsinline style="width:100%;border-radius:8px"></video>` : `<img src="${fu(v.imagen)}" style="width:100%;border-radius:8px" />`}</div>`).join(""); }
+  const rv = st.revisar, box = $("#faRev"); box.hidden = !rv;
+  if (rv && box.dataset.k !== rv.archivo) {
+    box.dataset.k = rv.archivo;
+    const u = "/api/flow/auto/file?p=" + enc(rv.archivo) + "&t=" + Date.now();
+    $("#faRevT").textContent = `Clip ${rv.clip} · revisa la ${rv.tipo}`;
+    $("#faRevM").innerHTML = rv.archivo.endsWith(".mp4") ? `<video src="${u}" controls autoplay loop style="max-height:420px;border-radius:8px"></video>` : `<img src="${u}" style="max-height:420px;border-radius:8px" />`;
+  }
+  if (st.waiting && document.title[0] !== "⏸") document.title = "⏸ Flow te necesita";
+  if (!st.waiting && document.title[0] === "⏸") document.title = "Video Factory";
+  if (!st.running && faTimer) { clearInterval(faTimer); faTimer = null; if (st.code != null) toast(st.code === 0 ? `Piloto terminado · ${st.out}` : "El piloto se detuvo con error (mira el registro).", st.code !== 0); }
+}
+async function faStart() {
+  if (![...$$("#flowScenes .flow-imgp")].some((t) => t.value.trim())) { await flowPlan(); }
+  const cards = $$("#flowScenes [data-scene]");
+  const scenes = cards.map((c, i) => ({ title: $(".c", c)?.textContent.slice(0, 60) || `Escena ${i + 1}`, range: ($(".flow-meta", c)?.textContent.split("·")[0] ?? "").trim(), imagePrompt: $(".flow-imgp", c).value.trim(), animationPrompt: $(".flow-anip", c).value.trim() }));
+  if (!scenes.some((s) => s.imagePrompt)) return toast("Primero genera los prompts de imagen y animación.", true);
+  if (!$("#faImg").checked) {
+    const n = scenes.length, rango = $("#faClips").value.trim(), nEj = $("#faUna").checked ? 1 : n;
+    if (!confirm(`Voy a generar ${$("#faUna").checked ? "la siguiente escena" : `las ${n} escenas`} de 8 s en Flow, solo, sin pedirte nada por escena.\n\nCosto: ≈ ${nEj * 10} créditos de Flow (10 por escena, Veo 3.1 Lite${rango ? `; clips ${rango}` : ""}). Las imágenes cuestan 0.\n\nAl final se unen en un solo video y se borran los clips temporales. ¿Empiezo?`)) return;
+  }
+  try {
+    await api("/api/flow/auto/start", { name: $("#guName").value, bible: $("#flowBible").value, scenes, clips: $("#faClips").value.trim(), cuentas: $("#faCuentas").value.trim(), soloImagen: $("#faImg").checked, pasoAPaso: $("#faPaso").checked, una: $("#faUna").checked, conservar: !$("#faLimpiar").checked, motor: $("#faMotor").value });
+    clearInterval(faTimer); faTimer = setInterval(faPoll, 2000); faPoll();
+  } catch (e) { toast(e.message, true); }
+}
+
+// Duración automática: sale de los tiempos del guion («(0:32–0:40)», «Duración: 42 s»…). Si la escribes tú, esa manda.
+function flowDetectar(script) {
+  const t = (x) => (x.includes(":") ? x.split(":").reduce((m, v) => m * 60 + Number(v), 0) : Number(x));
+  const re = /(\d{1,2}(?::\d{2})?)\s*[–—-]\s*(\d{1,2}(?::\d{2})?)\s*s?\b/g, tramos = [];
+  for (const line of String(script).split("\n")) {
+    const head = line.slice(0, 80), m = re.exec(head); re.lastIndex = 0;
+    if (m && /^\s*(?:#+\s*)?(?:escena\s*)?\d+[.):\s-]/i.test(head) && t(m[2]) > t(m[1])) tramos.push([t(m[1]), t(m[2])]);
+  }
+  let total = tramos.length >= 2 ? Math.max(...tramos.map((x) => x[1])) : 0;
+  const d = String(script).match(/duraci[oó]n[^\d\n]{0,12}(\d+(?:[.,]\d+)?)\s*(min|minutos?|s|seg|segundos?)\b/i);
+  if (!total && d) total = Math.round(parseFloat(d[1].replace(",", ".")) * (/^min/i.test(d[2]) ? 60 : 1));
+  const largos = [...new Set(tramos.map((x) => x[1] - x[0]))];
+  const clip = largos.length === 1 && [4, 6, 8].includes(largos[0]) ? largos[0] : 8;   // escenas iguales de 4/6/8 s → clips de ese largo
+  if (total) return { total: Math.max(8, Math.min(180, total)), clip, escenas: tramos.length };
+  const palabras = String(script).replace(/[#*_>\-]|\([^)]*\)/g, " ").split(/\s+/).filter(Boolean).length;
+  return palabras >= 25 ? { total: Math.max(8, Math.min(180, Math.round(palabras / 2.6 / 8) * 8)), clip: 8, escenas: 0, estimada: true } : null;
+}
+function flowAutoDuracion(force) {
+  const sec = $("#flowSec"), clip = $("#flowClip"), hint = $("#flowSecHint"); if (!sec) return;
+  const d = flowDetectar($("#guScript").value);
+  if (sec.dataset.manual === "1" && !force) { if (hint) hint.textContent = "fijada por ti"; return; }
+  if (!d) { if (hint) hint.textContent = sec.dataset.manual === "1" ? "fijada por ti" : "no detecté tiempos en el guion: escríbela"; return; }
+  sec.value = d.total; clip.value = String(d.clip); sec.dataset.manual = "";
+  const nEsc = Math.ceil(d.total / d.clip);
+  if (hint) hint.textContent = d.estimada ? `≈ estimada por la longitud del texto → ${nEsc} escenas de ${d.clip} s (≈ ${nEsc * 10} créditos)` : `detectada del guion → ${nEsc} escenas de ${d.clip} s (≈ ${nEsc * 10} créditos)`;
+}
+
+// Borrador automático: lo que escribes y los prompts de cada escena se guardan solos (en el servidor y en este navegador) y se recuperan al volver.
+function flowEstado() {
+  const v = (id) => $(id)?.value ?? "";
+  return { name: v("#guName"), client: v("#guClient"), lang: v("#guLang"), script: v("#guScript"), sec: v("#flowSec"), secManual: $("#flowSec")?.dataset.manual === "1", clip: v("#flowClip"), bible: v("#flowBible"),
+    scenes: $$("#flowScenes [data-scene]").map((c) => ({ text: $(".c", c).textContent, sec: c.dataset.sec ?? "", meta: $(".flow-meta", c).textContent, head: $("b", c).textContent, img: $(".flow-imgp", c).value, ani: $(".flow-anip", c).value })),
+    opts: { clips: v("#faClips"), cuentas: v("#faCuentas"), soloImagen: !!$("#faImg")?.checked, paso: !!$("#faPaso")?.checked, una: !!$("#faUna")?.checked, motor: v("#faMotor") } };
+}
+let flowGuardarT = null;
+function flowGuardarSoon() { clearTimeout(flowGuardarT); flowGuardarT = setTimeout(flowGuardar, 700); }
+async function flowGuardar() {
+  const d = flowEstado(); if (!d.script.trim() && !d.scenes.some((s) => s.img || s.ani)) return;
+  try { localStorage.setItem("factory.flow.borrador", JSON.stringify(d)); } catch {}
+  try { await api("/api/flow/draft", { data: d }); const st = $("#flowDraftSt"); if (st) st.textContent = "💾 borrador guardado " + new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }); } catch {}
+}
+async function flowRestaurar() {
+  if (!$("#guScript") || $("#guScript").value.trim()) return;
+  let d = null;
+  try { d = (await api("/api/flow/draft")).draft; } catch {}
+  if (!d) try { d = JSON.parse(localStorage.getItem("factory.flow.borrador") || "null"); } catch {}
+  if (!d?.script) return;
+  const set = (id, val) => { const e = $(id); if (e && val != null) e.value = val; };
+  set("#guName", d.name); set("#guScript", d.script); set("#guLang", d.lang); set("#flowSec", d.sec); set("#flowClip", d.clip); set("#flowBible", d.bible);
+  if ($("#flowSec")) $("#flowSec").dataset.manual = d.secManual ? "1" : "";
+  if (d.client && $("#guClient") && [...$("#guClient").options].some((o) => o.value === d.client)) $("#guClient").value = d.client;
+  if (d.scenes?.length && d.scenes.length !== flowSplitEscenas(d.script).escenas.length) { flowBuildScenes(); toast("El borrador tenía escenas que no coinciden con el guion; las reconstruí a partir del guion."); }
+  else if (d.scenes?.length) {
+    flowBuildScenes(d.scenes.map((s) => s.text));
+    $$("#flowScenes [data-scene]").forEach((c, i) => { const s = d.scenes[i]; if (!s) return; c.dataset.sec = s.sec; $(".flow-imgp", c).value = s.img; $(".flow-anip", c).value = s.ani; $(".flow-meta", c).textContent = s.meta; if (s.head) $("b", c).textContent = s.head; });
+    if (d.bible) $("#flowBibleBox").hidden = false;
+  }
+  const o = d.opts ?? {}; set("#faClips", o.clips); set("#faCuentas", o.cuentas); set("#faMotor", o.motor);
+  for (const [id, k] of [["#faImg", "soloImagen"], ["#faPaso", "paso"], ["#faUna", "una"]]) if ($(id) && k in o) $(id).checked = !!o[k];
+  $("#faUna")?.onchange?.();
+  const hace = d.savedAt ? Math.round((Date.now() - d.savedAt) / 60000) : null;
+  const st = $("#flowDraftSt"); if (st) st.textContent = `💾 borrador recuperado${hace != null ? ` (de hace ${hace < 90 ? hace + " min" : Math.round(hace / 60) + " h"})` : ""}`;
+  toast("Recuperé tu guion y tus prompts.");
+}
+document.addEventListener("input", (e) => { if (e.target.closest?.("#guFlow, #guScript, #guName")) flowGuardarSoon(); });
+document.addEventListener("change", (e) => { if (e.target.closest?.("#guFlow, #guScript, #guName")) flowGuardarSoon(); });
+async function flowPlan() {
+  const script = $("#guScript").value.trim();
+  if (script.length < 20) return toast("Pega el guion arriba primero.", true);
+  flowAutoDuracion();
+  const btn = $("#flowPlan"), st = $("#flowPlanStatus"); btn.disabled = true; st.textContent = "La IA está preparando los prompts… (1–2 min)";
+  try {
+    const out = await api("/api/flow/plan", { script, seconds: Number($("#flowSec").value) || 60, clipSeconds: Number($("#flowClip").value) || 8, language: $("#guLang").value || "es" });
+    flowBuildScenes(out.scenes.map((s) => s.narration || s.title));
+    const cards = $$("#flowScenes [data-scene]");
+    out.scenes.forEach((s, i) => { const c = cards[i]; if (!c) return; c.dataset.sec = String(s.seconds); $(".flow-imgp", c).value = s.imagePrompt; $(".flow-anip", c).value = s.animationPrompt; $(".flow-meta", c).textContent = `${s.range} · clip de ${s.seconds} s · ${s.title}`; $("b", c).textContent = `Escena ${String(s.number).padStart(2, "0")} · ${s.range}`; });
+    $("#flowBible").value = out.bible; $("#flowBibleBox").hidden = false;
+    st.textContent = `Listo: ${out.scenes.length} escenas. Revisa y edita los prompts antes de usarlos en Flow.`;
+    flowGuardar();
+  } catch (e) { st.textContent = e.message; toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+async function saveFlowMaterials() {
+  const client = $("#guClient").value, name = $("#guName").value.trim() || "historia-flow";
+  const cards = $$("#flowScenes [data-scene]");
+  if (!client) return toast("Elegí un cliente para guardar los materiales.", true);
+  if (!$("#guScript").value.trim()) return toast("Pegá el guion y separá las escenas con líneas o párrafos.", true);
+  const folder = `flow-${slug(name).slice(0, 36) || "proyecto"}`, uploaded = [];
+  const uploadFile = async (file, slot) => {
+    const q = new URLSearchParams({ project: client, slot, file: file.name });
+    const res = await fetch(`/api/media/upload?${q}`, { method: "POST", body: file });
+    const out = await res.json(); if (!res.ok) throw new Error(out.error || `No se pudo subir ${file.name}`);
+    uploaded.push({ file: file.name, slot, url: `/api/media/file?project=${enc(client)}&slot=${enc(slot)}&file=${enc(file.name)}` });
+  };
+  const btn = $("#flowSave"), status = $("#flowStatus"); btn.disabled = true; status.textContent = "Subiendo archivos…";
+  try {
+    for (const file of $("#flowRefs").files) await uploadFile(file, `${folder}-referencias`);
+    for (const [i, card] of cards.entries()) {
+      const slot = `${folder}-escena-${String(i + 1).padStart(2, "0")}`;
+      for (const input of [$(".flow-image", card), $(".flow-video", card)]) if (input.files[0]) await uploadFile(input.files[0], slot);
+    }
+    const scenes = cards.map((card, i) => ({ number: i + 1, script: $(".c", card).textContent, imagePrompt: $(".flow-imgp", card).value.trim(), animationPrompt: $(".flow-anip", card).value.trim(), seconds: Number(card.dataset.sec) || null, slot: `${folder}-escena-${String(i + 1).padStart(2, "0")}` }));
+    const key = `factory.flow.${slug(client)}.${slug(name)}`;
+    localSet(key, JSON.stringify({ client, name, script: $("#guScript").value, bible: $("#flowBible").value, scenes, uploaded, savedAt: new Date().toISOString() }));
+    const handoff = [
+      `Uní estos materiales en un video vertical 9:16 para “${name}”.`,
+      "Respetá el orden de escenas y el guion; no inventes planos ni cambies la identidad visual.",
+      "Usá los videos de cada carpeta de escena; si solo hay imagen, animala con movimiento de cámara sutil. Agregá narración, música y subtítulos legibles, sin texto generado dentro de las imágenes.",
+      `Cliente: ${client}. Materiales guardados en media/${client}/`,
+      ...scenes.map((s) => `Escena ${s.number}${s.seconds ? ` (${s.seconds} s)` : ""}: ${s.script}\nPrompt de imagen: ${s.imagePrompt || "(sin anotar)"}\nPrompt de animación: ${s.animationPrompt || "(sin anotar)"}\nCarpeta: media/${client}/${s.slot}`),
+      ...uploaded.filter((x) => x.slot.endsWith("referencias")).map((x) => `Referencia: media/${client}/${x.slot}/${x.file}`),
+      "Exportá MP4 H.264, 1080x1920, con audio normalizado y cortes/transiciones suaves. Revisá continuidad, sincronía y que no haya cuadros negros."
+    ].join("\n\n");
+    $("#flowHandoff").value = handoff;
+    try { await navigator.clipboard.writeText(handoff); status.textContent = `${uploaded.length} archivo(s) guardados. Instrucciones copiadas.`; }
+    catch { status.textContent = `${uploaded.length} archivo(s) guardados. Copiá las instrucciones del cuadro.`; }
+  } catch (e) { status.textContent = e.message; toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+function poseBuildScenes() {
+  const box = $("#poseScenes"); if (!box) return;
+  const count = Math.max(1, Math.min(30, Number($("#poseCount").value) || 10));
+  const seconds = Math.max(1, Math.min(60, Number($("#poseSeconds").value) || 6));
+  $("#poseCount").value = count; $("#poseSeconds").value = seconds;
+  $("#poseTotal").textContent = `Duración total: ${count * seconds} s`;
+  const previous = $$("#poseScenes [data-scene]").map((card) => ({ image: $(".pose-image", card).files[0] }));
+  box.innerHTML = "";
+  for (let i = 0; i < count; i++) {
+    const start = i * seconds, end = start + seconds, card = document.createElement("section");
+    card.className = "gu-idea"; card.dataset.scene = String(i + 1);
+    card.innerHTML = `<b>Escena ${String(i + 1).padStart(2, "0")} · ${mmss(start)}–${mmss(end)}</b><label class="field">Lámina de esta escena · 6 poses en orden<input class="pose-image" type="file" accept="image/*" /></label><span class="hint pose-filename">Adjuntá la imagen con las seis viñetas de la escena ${i + 1}.</span>`;
+    if (previous[i]?.image) { const dt = new DataTransfer(); dt.items.add(previous[i].image); $(".pose-image", card).files = dt.files; $(".pose-filename", card).textContent = previous[i].image.name; }
+    $(".pose-image", card).onchange = () => { $(".pose-filename", card).textContent = $(".pose-image", card).files[0]?.name || "Adjuntá una imagen que contenga las seis viñetas ordenadas."; };
+    box.append(card);
+  }
+}
+async function savePoseManifest() {
+  const client = $("#guClient").value, name = $("#guName").value.trim() || "historia-pixel-art";
+  const cards = $$("#poseScenes [data-scene]"), sceneSeconds = Math.max(1, Number($("#poseSeconds").value) || 6);
+  if (!client) return toast("Elegí un cliente para guardar las láminas.", true);
+  if (!$("#guScript").value.trim()) return toast("Pegá el guion completo con narración, tiempos y acciones.", true);
+  if (!cards.length) return toast("Primero crea las escenas.", true);
+  for (const [i, card] of cards.entries()) {
+    if (!$(".pose-image", card).files[0]) return toast(`Adjunta la lámina de seis poses de la escena ${i + 1}.`, true);
+  }
+  const btn = $("#poseExport"), status = $("#poseStatus"), folder = `poses-${slug(name).slice(0, 36) || "proyecto"}`; btn.disabled = true; status.textContent = "Guardando láminas…";
+  try {
+    const scenes = [];
+    for (const [i, card] of cards.entries()) {
+      const number = i + 1, slot = `${folder}-escena-${String(number).padStart(2, "0")}`, file = $(".pose-image", card).files[0];
+      const q = new URLSearchParams({ project: client, slot, file: file.name });
+      const res = await fetch(`/api/media/upload?${q}`, { method: "POST", body: file });
+      const out = await res.json(); if (!res.ok) throw new Error(out.error || `No se pudo subir ${file.name}`);
+      scenes.push({
+        scene: number, start_seconds: i * sceneSeconds, end_seconds: (i + 1) * sceneSeconds,
+        image: { file: file.name, path: `media/${client}/${slot}/${file.name}` },
+      });
+    }
+    const manifest = {
+      schema: "factory.keypose-story.v1", title: name, client, format: "9:16", fps: 24,
+      visual_style: $("#poseStyle").value.trim(), character_continuity: $("#poseContinuity").value.trim(),
+      script: $("#guScript").value.trim(),
+      scene_count: scenes.length, scene_duration_seconds: sceneSeconds, total_duration_seconds: scenes.length * sceneSeconds,
+      animation: { source: "six_key_poses_per_scene", interpolation: "infer key poses and in-betweens from the supplied script and reference sheet", voice: { voice_id: $("#guVoz").value || null, instruction: "derive narration from the supplied script and synchronize it to the stated scene timings" } },
+      scenes,
+    };
+    const json = JSON.stringify(manifest, null, 2), key = `factory.poses.${slug(client)}.${slug(name)}`;
+    localSet(key, json); $("#poseManifest").value = json;
+    $("#poseDownload").disabled = $("#poseCopy").disabled = false;
+    status.textContent = `${scenes.length} láminas guardadas. Manifiesto listo para descargar o copiar.`;
+  } catch (e) { status.textContent = e.message; toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+function downloadPoseManifest() {
+  const file = new Blob([$("#poseManifest").value], { type: "application/json" }), url = URL.createObjectURL(file), a = document.createElement("a");
+  a.href = url; a.download = `${slug($("#guName").value || "historia")}-poses.json`; a.click(); URL.revokeObjectURL(url);
 }
 // Storyboard: un fotograma clave por escena, dibujado con el código de la película. Se aprueba o se piden cambios por panel.
 function reviewBoard(r) {
@@ -3836,6 +4190,43 @@ function bindFetch() {
 }
 
 // ===================== Ajustes =====================
+
+// ===================== Estado de la app =====================
+async function renderEstado() {
+  const v = $("#v-estado");
+  v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Diagnóstico</span><h1>Estado</h1></div><button class="btn" id="stTests" type="button">▶ Correr pruebas</button></div><p class="hint">Cargando…</p>`;
+  let d; try { d = await api("/api/estado"); } catch (e) { v.innerHTML += `<p class="hint">${esc(e.message)}</p>`; return; }
+  const ago = (t) => { if (!t) return "—"; const m = Math.round((Date.now() - t) / 60000); return m < 90 ? `hace ${m} min` : m < 2880 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
+  const dot = (ok) => `<i class="${ok ? "dot-ok" : "dot-bad"}"></i>`;
+  const tools = Object.entries(d.herramientas ?? {}).map(([k, t]) => `<div class="tool-line">${dot(t.ok)}<b>${esc(k)}</b><span class="hint">${t.ok ? esc(t.version ?? "instalado") : esc(t.fix ?? "falta")}</span></div>`).join("");
+  const svc = [
+    ["InsForge (base de datos)", d.sync?.active, d.sync?.project?.name ?? (d.sync?.linked ? "apagado" : "sin vincular")],
+    ["TikTok", d.tiktok?.linked ?? d.tiktok?.connected, d.tiktok?.user?.name ?? ""],
+  ].map(([n, ok, x]) => `<div class="tool-line">${dot(ok)}<b>${n}</b><span class="hint">${esc(x ?? "")}</span></div>`).join("");
+  const ia = Object.entries(d.ia.porProveedor).map(([k, o]) => `<div class="tool-line"><b>${esc(k)}</b><span class="hint">${o.llamadas} llamadas · ${o.fallos} fallos${o.usd ? ` · ≈$${o.usd.toFixed(2)}` : ""}</span></div>`).join("");
+  const est = { usada: "dot-ok", "sin medir": "dot-ok", "sin usar": "dot-bad", falla: "dot-bad", falta: "dot-bad" };
+  const grupo = (rol, titulo) => `<section class="card2"><div class="wz-card-h"><h3>${titulo}</h3></div>${d.funciones.filter((f) => f.rol === rol).map((f) =>
+    `<div class="tool-line"><i class="${est[f.estado] ?? "dot-bad"}"></i><b>${esc(f.nombre)}</b><span class="hint">${esc(f.estado)}${f.usos ? ` · ${f.usos} salidas` : ""}${f.fallos ? ` · ${f.fallos} fallos` : ""}${f.ultimo ? ` · ${ago(f.ultimo)}` : ""}${f.nota ? ` · ${esc(f.nota)}` : ""}</span></div>`).join("")}</section>`;
+  const r = d.resumen;
+  v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Diagnóstico</span><h1>Estado</h1></div><button class="btn" id="stTests" type="button">▶ Correr pruebas</button></div>
+    <p class="hint">${d.videos.total} videos en output · ${d.videos.peliculas} en films · ${d.tests.archivos} archivos de pruebas · ${r.sinUsar} funciones sin usar · ${r.fallan} con fallos · IA hoy: ${d.ia.hoy} llamadas</p>
+    <div id="stTestOut"></div>
+    <div class="set-grid">
+      ${grupo("clave", "Funcionalidades clave")}${grupo("util", "Útiles")}${grupo("curiosidad", "Casi inútiles / curiosidades")}
+      <section class="card2"><div class="wz-card-h"><h3>Herramientas y servicios</h3></div>${tools}${svc}</section>
+      <section class="card2"><div class="wz-card-h"><h3>Uso de IA (${d.ia.total} llamadas)</h3></div>${ia || '<p class="hint">Sin datos.</p>'}</section>
+      <section class="card2"><div class="wz-card-h"><h3>Trabajos por tipo</h3></div>${Object.entries(d.runs).map(([k, o]) => `<div class="tool-line"><b>${esc(k)}</b><span class="hint">${o.listo} listos · ${o.fallo} fallidos · ${o.pendiente} pendientes · ${ago(o.last)}</span></div>`).join("")}</section>
+    </div>`;
+  $("#stTests").onclick = async (e) => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = "Corriendo…";
+    try {
+      const t = await api("/api/estado/tests", {});
+      $("#stTestOut").innerHTML = `<div class="card2"><b>${t.ok ? "✅" : "⚠️"} ${t.pasan} pasan · ${t.fallan} fallan · ${t.saltadas} saltadas</b>${t.fallos.map((x) => `<div class="hint">✗ ${esc(x)}</div>`).join("")}</div>`;
+    } catch (err) { toast(err.message, true); }
+    b.disabled = false; b.textContent = "▶ Correr pruebas";
+  };
+}
+
 async function renderAjustes() {
   const v = $("#v-ajustes");
   const t = state.tools ?? {};
