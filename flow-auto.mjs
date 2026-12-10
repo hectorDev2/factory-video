@@ -567,4 +567,4 @@ async function main() {
   await ctx.close();
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main().catch((e) => { console.error("✗", e.message); process.exit(1); });
+if (process.argv[1] === fileURLToPath(import.meta.url)) main().then(() => process.exit(0), (e) => { console.error("✗", e.message); process.exit(1); });   // la conexión con Brave mantendría vivo el proceso: se cierra al terminar

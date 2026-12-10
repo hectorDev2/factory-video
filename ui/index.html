@@ -1845,8 +1845,8 @@ function drawRunsInto(box) {
         mk("Descartar", async () => { try { await api("/api/runs/dismiss", { id: r.id }); pollRuns(); } catch (e) { toast(e.message, true); } });
       } else {
       if (r.canResume) mk("▶ Continuar la película", async () => { try { await api("/api/film/continue", { id: r.id }); toast("Retomando la película…"); pollRuns(); } catch (e) { toast(e.message, true); } }, true);
-      if (r.kind !== "lyrics" && r.kind !== "film" && bad) mk("Continuar con Claude", async () => { try { await api("/api/generate/continue", { id: r.id, model: localGet("factory.model") ?? "sonnet" }); toast("Claude continúa…"); pollRuns(); } catch (e) { toast(e.message, true); } }, true);
-      if (r.kind !== "lyrics" && r.kind !== "film" && bad) mk("Renderizar como está", () => renderAsIs(r, false));
+      if (r.kind !== "lyrics" && r.kind !== "film" && r.kind !== "flow" && bad) mk("Continuar con Claude", async () => { try { await api("/api/generate/continue", { id: r.id, model: localGet("factory.model") ?? "sonnet" }); toast("Claude continúa…"); pollRuns(); } catch (e) { toast(e.message, true); } }, true);
+      if (r.kind !== "lyrics" && r.kind !== "film" && r.kind !== "flow" && bad) mk("Renderizar como está", () => renderAsIs(r, false));
       mk("Descartar", async () => { try { await api("/api/runs/dismiss", { id: r.id }); pollRuns(); } catch (e) { toast(e.message, true); } });
       }
     }

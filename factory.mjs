@@ -57,6 +57,26 @@ function flowRegistro(fin = false) {
   clearTimeout(flowRegT);
   flowRegT = setTimeout(() => { try { fs.writeFileSync(path.join(ROOT, FLOWAUTO.out, "registro.json"), JSON.stringify({ log: FLOWAUTO.log, vistas: FLOWAUTO.vistas ?? {}, out: FLOWAUTO.out, plan: FLOWAUTO.plan, code: FLOWAUTO.code, fin, t: Date.now() })); } catch {} }, fin ? 0 : 1500);
 }
+// El piloto de Flow como un proceso más del «Centro de procesos» (campana): progreso, paso actual, cancelar.
+function flowRun() {
+  if (!FLOWAUTO.started || !FLOWAUTO.out) return null;
+  const vivo = !!FLOWAUTO.proc, log = FLOWAUTO.log ?? [], lg = log.join("\n");
+  const fin = !vivo && FLOWAUTO.code != null ? (FLOWAUTO.finishedAt ??= Date.now()) : null;
+  if (fin && (Date.now() - fin > 30 * 60000 || FLOWAUTO.descartado === FLOWAUTO.started)) return null;
+  const pend = (lg.match(/por generar \(([\d, ]+)\)/g) ?? []).pop()?.match(/\d+/g)?.length ?? 0;
+  const hechas = new Set([...lg.matchAll(/✓ Escena (\d+) lista/g)].map((m) => m[1])).size;
+  let pct = pend ? Math.round((hechas / pend) * 82) : 0;
+  if (/Uniendo/.test(lg)) pct = Math.max(pct, 84); if (/Posproducci/.test(lg)) pct = Math.max(pct, 90); if (FLOWAUTO.final) pct = 100;
+  const ultima = [...log].reverse().find((l) => l.trim() && !l.startsWith("⏸")) ?? "";
+  const espera = FLOWAUTO.waiting ? (log.filter((l) => l.startsWith("⏸")).pop() ?? "").replace(/^⏸\s*/, "") : "";
+  const ok = fin && FLOWAUTO.code === 0;
+  const status = vivo ? "trabajando" : ok ? "listo" : "falló";
+  const cur = [...lg.matchAll(/▶ Clip (\d+)/g)].pop()?.[1];
+  return { id: "flow-auto", kind: "flow", status, phase: espera ? "Necesita tu ayuda" : cur && vivo ? `Escena ${cur} de ${pend || "?"}` : "Piloto de Flow", pct,
+    error: !vivo && !ok ? (log.filter((l) => /⛔|✗|Error/.test(l)).pop() ?? "El piloto se detuvo (mira el registro en Flow).") : null,
+    createdAt: FLOWAUTO.started, startedAt: FLOWAUTO.started, updatedAt: Date.now(), finishedAt: fin, pid: FLOWAUTO.proc?.pid ?? null, alive: vivo,
+    last: (espera ? "⏸ " + espera : ultima).replace(/^\s*·\s*/, "").slice(0, 120), name: path.basename(FLOWAUTO.out), client: "Flow", outputs: [], project: null, stage: null, stalled: false, retryAt: null, hidden: false };
+}
 (() => {
   try {
     const base = path.join(OUTPUT, "flow");
@@ -561,7 +581,7 @@ function ui() {
     },
     // Últimas generaciones, para volver a ellas (ver, continuar o renderizar lo que haya).
     "GET /api/runs": (req, res) => {
-      if (!fs.existsSync(RUNS)) return json(res, { runs: [] });
+      if (!fs.existsSync(RUNS)) { const fr = flowRun(); return json(res, { runs: fr ? [fr] : [] }); }
       const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
       const all = fs.readdirSync(RUNS).filter((f) => f.endsWith(".json")).map((f) => { try { return JSON.parse(fs.readFileSync(path.join(RUNS, f), "utf8")); } catch { return null; } })
         .filter((g) => g && g.req?.client && g.kind !== "rerender");
@@ -581,12 +601,14 @@ function ui() {
                  client: g.req.client, format: g.req.format, outputs: g.outputs ?? [], project: g.project, stage: g.stage ?? null, experimental: g.experimental, stalled, retryAt: g.retryAt ?? null,
                  hidden: !!g.dismissed || (status === "falló" && (made || newer)) };
       }).filter((g) => !g.hidden).slice(0, 12);
+      const fr = flowRun(); if (fr) runs.unshift(fr);
       json(res, { runs });
     },
     // Cancelar un proceso en marcha o en cola (reel, video con IA, película…): se detiene su grupo de procesos completo
     // (la IA, ffmpeg, el navegador…), se libera el turno y lo ya hecho queda guardado en su carpeta.
     "POST /api/runs/cancel": async (req, res) => {
       const { id } = await body(req);
+      if (id === "flow-auto") { if (FLOWAUTO.proc) FLOWAUTO.proc.kill("SIGTERM"); return json(res, { ok: true }); }
       const file = path.join(RUNS, `${safeName(id)}.json`);
       if (!fs.existsSync(file)) notFound();
       const g = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -650,6 +672,7 @@ function ui() {
     },
     "POST /api/runs/dismiss": async (req, res) => {
       const { id } = await body(req);
+      if (id === "flow-auto") { FLOWAUTO.descartado = FLOWAUTO.started; return json(res, { ok: true }); }
       const file = path.join(RUNS, `${safeName(id)}.json`);
       if (!fs.existsSync(file)) notFound();
       const g = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -1150,7 +1173,7 @@ function ui() {
       if (b.conservar) args.push("--conservar");
       if (b.directo) args.push("--directo");
       if (b.motor === "brave" || b.motor === "pw") args.push("--motor", b.motor);
-      Object.assign(FLOWAUTO, { log: [], vistas: {}, final: null, waiting: false, started: Date.now(), plan: path.relative(ROOT, plan), out: `output/flow/${name}`, code: null });
+      Object.assign(FLOWAUTO, { finishedAt: null, descartado: null, log: [], vistas: {}, final: null, waiting: false, started: Date.now(), plan: path.relative(ROOT, plan), out: `output/flow/${name}`, code: null });
       const proc = spawn(process.execPath, args, { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"] });
       FLOWAUTO.proc = proc;
       const feed = (d) => { for (const l of String(d).split("\n")) { if (!l.trim()) continue;
