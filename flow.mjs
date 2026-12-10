@@ -55,9 +55,10 @@ export async function planFlow({ script, seconds = 60, clipSeconds = CLIP_SECOND
     ranges.length ? "" : null,
     ranges.length ? "REPARTO OBLIGATORIO (calculado con los tiempos del guion; cada clip cuenta la escena que se indica):" : null,
     ...(ranges.length ? plan.seconds.map((s, i) => `- Clip ${i + 1} (${mmss(plan.starts[i])}–${mmss(plan.starts[i] + s)}) → escena ${mapping[i].n}: ${mapping[i].text}`) : []),
-    "", "GUION:", script.slice(0, 7000), "",
+    "", "GUION:", script.slice(0, 12000), "",
     "DEVUELVE:",
-    "- bible: bloque de continuidad en inglés (3–6 líneas): cada personaje con su aspecto exacto (edad, rasgos, ropa con colores, accesorios), el estilo gráfico, la paleta y la luz. Se pegará TAL CUAL al principio de cada prompt de imagen.",
+    "- bible: bloque de continuidad en inglés (3–7 líneas, máx. ~1300 caracteres): el ESTILO DE ANIMACIÓN del guion (técnica, trazo, paleta, luz, rostros) y cada personaje con su aspecto y VESTIMENTA exactos (edad, rasgos, ropa con colores, accesorios), tal como los fija el guion. Se pegará TAL CUAL al principio de cada prompt.",
+    "- Si el guion trae por escena «Lugar y luz», «Personajes y vestimenta», «Plano», «Cámara y animación» y «Termina en», respétalos en imagePrompt y animationPrompt; la vestimenta de la escena solo modifica la fija (mojado, sucio…).",
     "- scenes[]: title (corto), narration (lo que dice la voz en esa escena, en " + (language === "en" ? "inglés" : "español") + ", o \"\" si no hay), imagePrompt, animationPrompt.",
     "",
     "REGLAS DEL imagePrompt (en inglés, 2–4 frases, SIN repetir la bible):",
@@ -79,7 +80,7 @@ export async function planFlow({ script, seconds = 60, clipSeconds = CLIP_SECOND
   const r = await askJson(prompt, schema, BRAIN);
   const raw = Array.isArray(r.scenes) ? r.scenes : [];
   if (raw.length < 1) throw new Error("La IA no devolvió escenas");
-  const bible = String(r.bible ?? "").trim().slice(0, 1200);
+  const bible = String(r.bible ?? "").trim().slice(0, 1500);
   const scenes = plan.seconds.map((s, i) => {
     const x = raw[Math.min(i, raw.length - 1)] ?? {};
     const start = plan.starts[i];

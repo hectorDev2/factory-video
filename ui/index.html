@@ -3617,20 +3617,20 @@ function flowSplitEscenas(script) {
       const fin = k + 1 < usar.length ? usar[k + 1].i : (heads[cut]?.i ?? lines.length);
       const cuerpo = [];
       for (const l of lines.slice(h.i, fin)) { if (cuerpo.length && cola.test(l)) break; if (l.trim()) cuerpo.push(l.trim().replace(/^#{1,6}\s*/, "").replace(/\*\*/g, "")); }
-      return cuerpo.join(" ").slice(0, 600);
+      return cuerpo.join(" ").slice(0, 1600);
     });
     return { escenas: out, aviso };
   }
   const util = []; for (const l of lines) { if (util.length && cola.test(l)) break; util.push(l); }
   const parrafos = util.join("\n").split(/\n\s*\n/).map((p) => p.split("\n").map((x) => x.trim()).filter(Boolean).join(" ")).filter(Boolean);
-  if (parrafos.length >= 2) return { escenas: parrafos.map((p) => p.slice(0, 600)), aviso };
+  if (parrafos.length >= 2) return { escenas: parrafos.map((p) => p.slice(0, 1600)), aviso };
   return { escenas: util.map((x) => x.trim()).filter(Boolean), aviso };
 }
 /** Junta trozos consecutivos del guion en `n` escenas de tamaño parecido (por cantidad de texto). */
 /** Lo que dice el narrador en una escena: el texto tras «Narración:» (hasta «Imagen:»/«Movimiento:»…); si no hay etiquetas, el texto sin el encabezado «Escena N (tiempo)». */
 function flowNarracion(txt) {
   const t = String(txt ?? "").replace(/\s+/g, " ").trim();
-  const m = /narraci[oó]n\s*:\s*(.+?)(?=\s(?:imagen|movimiento|animaci[oó]n|prompt|c[aá]mara|sonido|m[uú]sica)\s*:|$)/i.exec(t);
+  const m = /narraci[oó]n\s*:\s*(.+?)(?=\s(?:imagen|movimiento|animaci[oó]n|prompt|c[aá]mara(?: y animaci[oó]n)?|sonido|m[uú]sica|lugar(?: y luz)?|luz|personajes(?: y vestimenta)?|vestimenta|vestuario|plano|estilo|termina en|transici[oó]n)\s*:|$)/i.exec(t);
   return (m ? m[1] : t.replace(/^(?:escena|scene|clip)\s*\d+\s*(?:\([^)]*\))?\s*[:.\-–—]*\s*/i, "")).trim();
 }
 function flowAgrupar(trozos, n) {
