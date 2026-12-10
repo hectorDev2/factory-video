@@ -26,6 +26,8 @@ import { captureSite, normalizeUrl } from "./site.mjs";
 import { createMotion } from "./motion.mjs";
 import { filmStyles, filmStatus } from "./film.mjs";
 import { songScript } from "./song.mjs";
+import { preproduce, filmFlags } from "./preproduction.mjs";
+import { normReading } from "./reading.mjs";
 import { findOfficial } from "./lyricsource.mjs";
 import { createTikTok } from "./tiktok.mjs";
 import { resumen as budgetSummary, DEFAULT_LIMITS } from "./presupuesto.mjs";
@@ -1060,12 +1062,32 @@ function ui() {
         json(res, { ...(await songScript({ file: track, start: b.start, duration: b.duration, projectDir: dir, language: b.language === "en" ? "en" : "es", brand: String(b.brand ?? "").slice(0, 80), topic: String(b.topic ?? "").slice(0, 300), model: "codex:" })), name });
       } catch (e) { json(res, { error: e.message }, 500); }
     },
+    // Preproducción: analista → estilo (top 3) → ficha. Un solo endpoint; `step` re-ejecuta un paso con la caché.
+    "POST /api/film/preproduce": async (req, res) => {
+      const b = await body(req);
+      const mode = ["text", "ideas", "song"].includes(b.mode) ? b.mode : "text";
+      if (b.step != null && !["analysis", "styles", "brief"].includes(b.step)) return json(res, { error: "paso inválido" }, 400);
+      const r = { client: safeName(b.client ?? ""), mode, language: b.language === "en" ? "en" : "es", model: specToString(parseSpec(b.model)), step: b.step ?? undefined,
+                  style: b.style ? String(b.style).slice(0, 80) : undefined, declamation: typeof b.declamation === "boolean" ? b.declamation : null, duration: Number(b.seconds ?? b.duration) || undefined, reading: normReading(b.reading, null) };
+      if (mode === "song") {
+        const track = findTrack(String(b.track ?? ""));
+        if (!track) return json(res, { error: "elige una canción de tu biblioteca" }, 400);
+        Object.assign(r, { track, start: Number(b.start) || 0, duration: Number(b.duration) || 45, name: slug(b.name || path.basename(track, path.extname(track))).slice(0, 50) || "cancion" });
+      } else {
+        const text = String((mode === "ideas" ? b.idea ?? b.script : b.script) ?? "").trim().slice(0, 9000);
+        if (text.length < 30) return json(res, { error: "escribe el guion (al menos un par de frases) antes de preproducir" }, 400);
+        Object.assign(r, mode === "ideas" ? { idea: text } : { script: text }, { name: slug(b.name || text.split(/\s+/).slice(0, 5).join(" ")).slice(0, 50) || "pelicula" });
+      }
+      try { json(res, { ...(await preproduce({ root: ROOT, req: r })), name: r.name }); }
+      catch (e) { json(res, { error: e.message }, /inválido/.test(e.message) ? 400 : 500); }
+    },
     // Historias propuestas por la IA con la fórmula que funcionó en TikTok, y su guion completo.
     "POST /api/film/ideas": async (req, res) => {
       const b = await body(req);
       try {
         const { proposeStories } = await import("./stories.mjs");
-        const styles = filmStyles(ROOT).filter((x) => !x.needsImages).map((x) => ({ slug: x.slug, name: x.name }));
+        // con category/uses para que excludeStyles quite diagramas/datos (las historias tienen personajes)
+        const styles = filmStyles(ROOT).filter((x) => !x.needsImages).map((x) => ({ slug: x.slug, name: x.name, category: x.category, uses: x.uses }));
         json(res, await proposeStories({ root: ROOT, topic: String(b.topic ?? "").slice(0, 300), language: b.language === "en" ? "en" : "es", styles }));
       } catch (e) { json(res, { error: e.message }, 500); }
     },
@@ -1093,7 +1115,7 @@ function ui() {
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "film", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, style: style.slug, styleName: style.name, script, language: b.language === "en" ? "en" : "es", vertical: b.vertical !== false,
-               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, noSubs: !!b.noSubs, voice: b.song || b.mute ? false : b.voice !== false, approve: !b.song && b.approve !== false, storyboard: !b.song && b.approve !== false && b.storyboard !== false, voz: /^(pockettts|supertonic|elevenlabs):[A-Za-z0-9_-]{1,40}$/.test(b.voz ?? "") ? b.voz : undefined, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
+               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, noSubs: !!b.noSubs, voice: b.song || b.mute ? false : b.voice !== false, ...filmFlags(b), brief: String(b.brief ?? "").slice(0, 7000), reading: normReading(b.reading), metaphor: String(b.metaphor ?? "").slice(0, 300), voz: /^(pockettts|supertonic|elevenlabs):[A-Za-z0-9_-]{1,40}$/.test(b.voz ?? "") ? b.voz : undefined, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
       };
       startRun(g);
       json(res, { id: g.id });

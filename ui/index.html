@@ -728,6 +728,11 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
 .gu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 14px; max-height: 560px; overflow: auto; padding: 2px; }
 .gu-card { text-align: left; padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); cursor: pointer; font: inherit; display: grid; gap: 4px; align-content: start; }
 .gu-card:hover, .gu-card.on { border-color: var(--accent); }
+.gu-card .gu-sug { justify-self: start; font-size: 10px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--bg); }
+.gu-top { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+.gu-top > div { padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.gu-top > div.on { border-color: var(--accent); }
+.gu-top ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--dim); }
 .result .pv { display:inline-flex; align-items:center; justify-content:center; min-width:34px; height:34px; margin-right:8px; border-radius:50%; border:1px solid var(--line, #3a3f4b); background:rgba(255,255,255,.06); cursor:pointer; font-size:13px; flex:none }
 .result .pv:hover { background:var(--accent, #8b5cf6); color:#fff }
 .lm-sel { display: flex; gap: 12px; align-items: center; background: var(--bg); border: 1px solid var(--accent); border-radius: 12px; padding: 8px; box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -3349,6 +3354,18 @@ async function renderGuion(arg) {
         <button class="btn" type="button" id="guVozPlay">▶ Escuchar</button><audio id="guVozAudio" hidden></audio></div>
       <p class="hint" id="guVozHint" style="margin:6px 0 0">Solo voces de uso comercial. Escúchalas con una frase de tu historia antes de generar.</p>
     </section>
+    <section class="card2" id="guPre" style="margin-top:14px"><div class="wz-card-h"><h3>Preproducción <small class="hint">(opcional)</small></h3><span class="hint" id="guPreSt"></span></div>
+      <p class="hint" style="margin:0 0 10px" id="guPreMsg">La IA lee tu material, sugiere los 3 estilos que mejor le van (con razones) y escribe una ficha (historia, reparto, mirada, escenas, prohibidos) que manda sobre la dirección. El estilo sugerido queda preseleccionado: puedes cambiarlo.</p>
+      <div class="row"><button class="btn primary" id="guPreGo" type="button">🔎 Preproducir</button>
+        <button class="btn" id="guPreStyles" type="button" hidden>↻ Re-rankear estilos</button><button class="btn" id="guPreBrief" type="button" hidden>↻ Reescribir ficha con el estilo elegido</button>
+        <label class="check" id="guReciteRow" hidden style="align-self:center" title="Voz hablada (poema, discurso) en vez de cantada: activa la revisión de la historia, el storyboard y los cortes en las pausas de voz"><input type="checkbox" id="guRecite" /> Es declamación (voz hablada)</label></div>
+      <div class="gu-top" id="guTop"></div>
+      <div id="guReadRow" hidden style="margin-top:10px"><b>Modo de lectura</b> <span class="hint" id="guReadMsg">elegí el modo de lectura para escribir la ficha</span>
+        <div class="row" id="guReadModes" style="flex-wrap:wrap;gap:6px 14px;margin-top:6px"></div>
+        <p class="hint" id="guReadWhy" style="margin:6px 0 0"></p>
+        <label class="field" id="guMetaphorRow" hidden style="margin-top:6px">Metáfora <small>(una sola: guía todas las escenas; va al revisor)</small><input id="guMetaphor" maxlength="300" /></label>
+        <p class="hint" id="guReadIssues" hidden style="margin:6px 0 0;color:var(--warn,#c80)"></p></div>
+      <label class="field" id="guBriefRow" hidden style="margin-top:10px">Ficha <small>(edítala: va tal cual a la dirección y manda sobre ella)</small><textarea id="guBrief" rows="12"></textarea></label></section>
     <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>2 · Elige el estilo</h3><span class="hint" id="guPick">Ninguno elegido</span></div>
       <div class="chips" id="guCats"></div><div class="gu-grid" id="guGrid"></div></section>
     <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>3 · Hacer la película</h3></div>
@@ -3370,9 +3387,83 @@ async function renderGuion(arg) {
     $("#guSong").hidden = gu.mode !== "song"; $("#guIdeas").hidden = gu.mode !== "ideas"; $("#guH1").textContent = gu.mode === "song" || gu.mode === "ideas" ? "B · El guion (revísalo y corrígelo)" : "1 · Tu guion";
     for (const id of ["guSec", "guVoice"]) { const l = $("#" + id).closest("label"); if (l) l.hidden = gu.mode === "song"; }
     $("#guMuteLbl").textContent = gu.mode === "song" ? "Sin audio (sincronizado a la canción, para ponerla desde TikTok)" : "Sin audio (video mudo)";
+    showRecite();
   }));
+  // Preproducción: en canción, la casilla de declamación (auto-detectada, siempre corregible) decide si hay revisión y storyboard.
+  const showRecite = () => {
+    const song = gu.mode === "song", on = !song || $("#guRecite").checked;
+    $("#guReciteRow").hidden = !song || !gu.pre;
+    for (const id of ["guApprove", "guBoard"]) $("#" + id).closest("label").hidden = !on;
+  };
+  $("#guRecite").onchange = showRecite;
+  const preproduce = async (step) => {
+    const song = gu.mode === "song", script = $("#guScript").value.trim();
+    if (!$("#guClient").value) return toast("Primero crea un cliente.", true);
+    if (song && !$("#guTrack").value) return toast("Elige una canción de tu biblioteca.", true);
+    if (!song && script.length < 30) { $("#guScript").focus(); return toast("Escribe el guion (al menos un par de frases) antes de preproducir.", true); }
+    const btns = ["guPreGo", "guPreStyles", "guPreBrief"].map((id) => $("#" + id)); btns.forEach((b) => (b.disabled = true));
+    $("#guPreSt").textContent = step === "styles" ? "Re-rankeando estilos…" : step === "brief" ? "Reescribiendo la ficha…" : song ? "Escuchando y analizando… (1–3 min)" : "Analizando… (≈1 min)";
+    try {
+      const r = await api("/api/film/preproduce", { client: $("#guClient").value, mode: gu.mode, script, idea: script, name: song ? gu.songName || $("#guName").value.trim() : $("#guName").value.trim(),
+        track: $("#guTrack").value, start: Number($("#guStart").value) || 0, duration: Number($("#guSDur").value) || 40, seconds: Number($("#guSec").value) || 45,
+        language: $("#guLang").value, model: $("#guModel").value, step, style: step === "brief" ? gu.style : undefined, reading: step === "brief" ? gu.reading || undefined : undefined, declamation: song && gu.pre ? $("#guRecite").checked : null });
+      gu.pre = r; gu.suggest = r.styles.map((x) => x.slug);
+      // Preselecciona el sugerido solo al rankear y si la persona no eligió a mano (nunca pisa su elección) y nunca lanza nada.
+      if (step !== "brief" && !gu.manualStyle && r.styles[0] && gu.data.styles.some((y) => y.slug === r.styles[0].slug)) { gu.style = r.styles[0].slug; $("#guPick").textContent = (gu.data.styles.find((y) => y.slug === gu.style)?.name ?? gu.style) + " · sugerido"; }
+      drawGuionStyles(); drawPreTop();
+      gu.reading = r.reading?.chosen ?? (r.needsReading ? null : gu.reading);
+      if (r.brief?.lectura?.metafora) $("#guMetaphor").value = r.brief.lectura.metafora;
+      drawReading();
+      $("#guBrief").value = r.briefMd || ""; $("#guBriefRow").hidden = !r.briefMd;
+      $("#guPreStyles").hidden = $("#guPreBrief").hidden = false;
+      if (song) $("#guRecite").checked = !!r.declamation.final;
+      showRecite();
+      $("#guPreSt").textContent = (r.cachedSteps.length ? "Reutilizado: " + r.cachedSteps.join(", ") + ". " : "") + (song ? `Declamación detectada: ${r.declamation.auto ? "sí" : "no"} (${Math.round(r.declamation.score * 100)} %)` : "Listo");
+    } catch (e) { $("#guPreSt").textContent = e.message; toast(e.message, true); }
+    btns.forEach((b) => (b.disabled = false));
+    if (gu.pre) $("#guPreBrief").disabled = !gu.reading;
+  };
+  const drawPreTop = () => {
+    const box = $("#guTop"); box.innerHTML = "";
+    for (const [i, x] of (gu.pre?.styles ?? []).entries()) {
+      const c = document.createElement("div"); c.className = gu.style === x.slug ? "on" : "";
+      c.innerHTML = "<b></b> <small class='hint'></small><ul></ul><button class='linkbtn' type='button'>Usar este estilo</button>";
+      $("b", c).textContent = `${i + 1}. ${gu.data.styles.find((y) => y.slug === x.slug)?.name ?? x.name ?? x.slug}`; $("small", c).textContent = x.slug;
+      for (const why of x.reasons ?? []) { const li = document.createElement("li"); li.textContent = why; $("ul", c).append(li); }
+      $("button", c).onclick = () => { gu.style = x.slug; gu.manualStyle = true; $("#guPick").textContent = $("b", c).textContent.replace(/^\d+\. /, ""); drawGuionStyles(); drawPreTop(); };
+      box.append(c);
+    }
+  };
+  // Modo de lectura: el sugerido se marca con su razón pero NUNCA se elige solo; sin elección no hay ficha ni película.
+  const READING = { literal: "Literal: se ve lo que el guion cuenta, tal cual", subjetivo: "Subjetivo: la emoción del personaje deforma color, escala y luz", metaforico: "Metafórico: una sola metáfora guía cada escena", ideal: "Ideal: versión embellecida u onírica, mismos hechos" };
+  const drawReading = () => {
+    const p = gu.pre, box = $("#guReadModes"); box.innerHTML = "";
+    $("#guReadRow").hidden = !p;
+    if (!p) return;
+    for (const [m, label] of Object.entries(READING)) {
+      const l = document.createElement("label"); l.className = "check";
+      l.innerHTML = "<input type='radio' name='guReading' /> <span></span>";
+      const i = $("input", l); i.value = m; i.checked = gu.reading === m;
+      $("span", l).textContent = label + (p.reading?.suggested === m ? " · sugerido" : "");
+      i.onchange = () => { gu.reading = m; drawReading(); };
+      box.append(l);
+    }
+    $("#guReadWhy").textContent = p.reading?.suggested ? `Sugerido: ${p.reading.suggested}. ${p.reading.reason ?? ""}` : "";
+    $("#guReadMsg").hidden = !!gu.reading;
+    $("#guMetaphorRow").hidden = gu.reading !== "metaforico";
+    $("#guPreBrief").hidden = false; $("#guPreBrief").disabled = !gu.reading;
+    $("#guPreBrief").textContent = p.brief ? "↻ Reescribir ficha con el estilo y la lectura elegidos" : "✍ Escribir ficha";
+    const iss = p.readingIssues ?? []; $("#guReadIssues").hidden = !iss.length; $("#guReadIssues").textContent = iss.length ? "⚠ " + iss.join(" · ") : "";
+  };
+  gu.pre = null; gu.suggest = []; gu.reading = null; gu.drawPreTop = drawPreTop;
+  $("#guPreGo").onclick = () => preproduce();
+  $("#guPreStyles").onclick = () => preproduce("styles");
+  $("#guPreBrief").onclick = () => { if (!gu.style) return toast("Elige un estilo.", true); if (!gu.reading) return toast("Elegí el modo de lectura para escribir la ficha.", true); preproduce("brief"); };
   // Mudo y narración se excluyen: sin audio no hay voz.
   $("#guMute").onchange = () => { const m = $("#guMute").checked; $("#guVoice").disabled = m; if (m) $("#guVoice").checked = false; };
+  // «Sin subtítulos» se recuerda: el formulario se vuelve a dibujar en cada visita y antes volvía siempre desmarcado.
+  $("#guNoSubs").checked = localGet("factory.noSubs") === "1";
+  $("#guNoSubs").onchange = () => localSet("factory.noSubs", $("#guNoSubs").checked ? "1" : "0");
   const hear = new Audio();
   $("#guHear").onclick = () => {
     if (!hear.paused) { hear.pause(); $("#guHear").textContent = "▶ Escuchar el fragmento"; return; }
@@ -3473,7 +3564,7 @@ async function fillRecreate(p) {
     const set = (id, val) => { const el = $("#" + id); if (el && val != null) el[el.type === "checkbox" ? "checked" : "value"] = val; };
     if (r.client && [...$("#guClient").options].some((o) => o.value === r.client)) set("guClient", r.client);
     set("guScript", r.script); $("#guScript").oninput?.(); set("guName", r.name); set("guLang", r.language);
-    set("guFmt", r.vertical ? "v" : "h"); set("guSec", r.seconds); set("guVoice", r.voice); set("guMute", r.mute); set("guNoSubs", r.noSubs);
+    set("guFmt", r.vertical ? "v" : "h"); set("guSec", r.seconds); set("guVoice", r.voice); set("guMute", r.mute); set("guNoSubs", !!r.noSubs);
     if (r.model && [...$("#guModel").options].some((o) => o.value === r.model)) set("guModel", r.model);
     set("guEffort", r.effort);
     if (r.voz && [...$("#guVoz").options].some((o) => o.value === r.voz)) set("guVoz", r.voz);
@@ -3493,8 +3584,9 @@ function drawGuionStyles() {
     c.innerHTML = `<div class="gu-img"></div><b></b><small></small>`;
     if (x.hasPoster) { const im = document.createElement("img"); im.loading = "lazy"; im.alt = ""; im.src = `/api/film/poster?slug=${enc(x.slug)}`; $(".gu-img", c).append(im); }
     $("b", c).textContent = x.name + (x.needsImages ? " ✦" : ""); $("small", c).textContent = x.line;
+    if (gu.suggest?.includes(x.slug)) { const t = document.createElement("span"); t.className = "gu-sug"; t.textContent = gu.suggest[0] === x.slug ? "sugerido" : `sugerido #${gu.suggest.indexOf(x.slug) + 1}`; c.prepend(t); }
     c.title = x.needsImages ? "Este estilo necesita un generador de imágenes propio (Codex u otro)" : x.uses.join(" · ");
-    c.onclick = () => { gu.style = x.slug; $("#guPick").textContent = x.name; drawGuionStyles(); };
+    c.onclick = () => { gu.style = x.slug; gu.manualStyle = true; $("#guPick").textContent = x.name; drawGuionStyles(); gu.drawPreTop?.(); };
     grid.append(c);
   }
 }
@@ -3550,12 +3642,15 @@ async function startFilm() {
   // La pantalla se lee del disco, pero el servidor no: uno sin reiniciar ignoraría la casilla.
   if ($("#guNoSubs").checked && !gu.data.noSubs) return toast("Para hacerla sin subtítulos, reinicia la fábrica y recarga esta página.", true);
   if (!$("#guClient").value) return toast("Primero crea un cliente.", true);
+  // Si hubo preproducción, el modo de lectura es obligatorio; sin preproducción va literal.
+  if (gu.pre && !gu.reading) { $("#guReadRow")?.scrollIntoView({ block: "center" }); return toast("Elegí el modo de lectura para escribir la ficha.", true); }
+  if (gu.pre?.readingIssues?.length) toast("Aviso de lectura: " + gu.pre.readingIssues.join(" · "));
   const x = gu.data.styles.find((y) => y.slug === gu.style);
   if (x.needsImages && !confirm(`«${x.name}» dibuja con un generador de imágenes que tienes que aportar (por ejemplo Codex). ¿Seguir de todos modos?`)) return;
   $("#guGo").disabled = true; $("#guMsg").textContent = "";
   try {
     if (gu.mode === "song" && !gu.songName) { $("#guHear")?.scrollIntoView({ block: "center" }); $("#guGo").disabled = false; return toast("Primero arma el guion con la IA a partir del fragmento.", true); }
-    const { id } = await api("/api/film", { client: $("#guClient").value, name: gu.mode === "song" ? gu.songName : (name || x.film), song: gu.mode === "song", style: gu.style, script, language: $("#guLang").value, vertical: $("#guFmt").value === "v", seconds: gu.mode === "song" ? gu.songSec : (Number($("#guSec").value) || 45), voice: $("#guVoice").checked, mute: $("#guMute").checked, noSubs: $("#guNoSubs").checked, voz: $("#guVoz")?.value || undefined, approve: $("#guApprove").checked, storyboard: $("#guApprove").checked && $("#guBoard").checked, model: $("#guModel").value, effort: $("#guEffort").value });
+    const { id } = await api("/api/film", { client: $("#guClient").value, name: gu.mode === "song" ? gu.songName : (name || x.film), song: gu.mode === "song", style: gu.style, script, language: $("#guLang").value, vertical: $("#guFmt").value === "v", seconds: gu.mode === "song" ? gu.songSec : (Number($("#guSec").value) || 45), voice: $("#guVoice").checked, mute: $("#guMute").checked, noSubs: $("#guNoSubs").checked, voz: $("#guVoz")?.value || undefined, approve: $("#guApprove").checked, storyboard: $("#guApprove").checked && $("#guBoard").checked, brief: $("#guBriefRow").hidden ? "" : $("#guBrief").value.trim(), declamation: gu.mode === "song" && $("#guRecite").checked, reading: gu.pre ? gu.reading : "literal", metaphor: gu.reading === "metaforico" ? $("#guMetaphor").value.trim() : "", model: $("#guModel").value, effort: $("#guEffort").value });
     const box = $("#guRun"); box.hidden = false; $("#guRes").innerHTML = ""; $("#guBar").style.width = "0"; box.scrollIntoView({ behavior: "smooth", block: "nearest" });
     let r = await pollRun(id, { bar: $("#guBar"), status: $("#guSt"), time: $("#guTm"), act: $("#guAct") });
     while (r.status === "por aprobar") {

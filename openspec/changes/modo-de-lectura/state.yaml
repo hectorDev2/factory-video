@@ -1,0 +1,12 @@
+change: modo-de-lectura
+artifact_store: openspec
+strict_tdd: true
+phases:
+  explore: done
+  proposal: done
+  spec: done
+  design: done
+  tasks: done
+  apply: done
+  verify: pending
+  archive: pending

@@ -3,8 +3,9 @@
 // (Don Dimas de la Tijereta: 8,5 % de me gusta y el único con comentarios), contadas con gancho → planteamiento → tensión → giro → remate.
 import fs from "node:fs";
 import path from "node:path";
-import { askJson } from "./ai.mjs";
+import { askJson, loadConfig } from "./ai.mjs";
 import { ARCS } from "./orchestra.mjs";
+import { excludeStyles } from "./preproduction.mjs";
 
 const BRAIN = "claude:sonnet";
 
@@ -25,6 +26,8 @@ function madeFilms(root) {
 
 /** Propone `count` historias. → { ideas: [{ title, source, conflict, twist, hook, why, style }] } */
 export async function proposeStories({ root, topic = "", language = "es", count = 3, styles = [] }) {
+  // historias con personajes: fuera diagramas/datos y los ✦ sin generador de imágenes
+  styles = excludeStyles(styles, { hasCharacters: true, imageGen: !!loadConfig().imageGen });
   const made = madeFilms(root);
   const prompt = [
     `Propón ${count} historias DISTINTAS para películas cortas animadas de TikTok (1:30–2:00) en ${language === "en" ? "inglés" : "español"}, para un público peruano y latino.`,

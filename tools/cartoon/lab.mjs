@@ -14,11 +14,13 @@
 // no intencionados ni anatomía desconectada; la identidad (proporciones y colores) es la misma en todas las tomas.
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const C = await import(path.join(HERE, "cartoon.js"));
-const A = await import(path.join(HERE, "..", "anatomy.js"));
+// import() necesita una URL: en Windows una ruta «D:\…» se lee como el protocolo «d:» y falla.
+const load = (...p) => import(pathToFileURL(path.join(HERE, ...p)).href);
+const C = await load("cartoon.js");
+const A = await load("..", "anatomy.js");
 
 export async function runLab(spec, outDir) {
   fs.mkdirSync(outDir, { recursive: true });
@@ -206,7 +208,7 @@ export async function runLab(spec, outDir) {
 
   // 8 · Pruebas de estrés de animación: cada fotograma se valida; la hoja se monta con el recuadro REAL de lo dibujado
   //     (filas a la medida: el pelo de una fila no invade la de arriba) y se comprueba que cada celda quede en la suya.
-  { const F = await import(path.join(HERE, "figure.js"));
+  { const F = await load("figure.js");
     const seatH = C.propScaleFor(ch, "silla", 1) * 190, Bt = A.bodyInView(ch.body, "tres");
     const strips = [
       ["caminar", (u) => ch.pose(A.POSES.caminar({ phase: u }))],

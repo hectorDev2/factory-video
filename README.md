@@ -438,6 +438,32 @@ Menú **Guion**. Usa [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) (
 3. Elige la IA directora (**Claude Sonnet**, recomendada con plan Pro, u Opus) y el esfuerzo (medio o alto).
 4. La IA sigue las guías de la biblioteca dentro de `films/<cliente>/<nombre>/` y deja `final.mp4` y sus subtítulos `.srt`, que se copian a `output/film/<cliente>/`.
 
+**🔎 Preproducción automática (opcional, antes de dirigir):** el botón «🔎 Preproducir» prepara el material en tres pasos con la IA directora elegida (la misma de «IA directora», no un modelo fijo), igual para texto, ideas y canción (`preproduction.mjs`):
+
+1. **Analista:** clasifica el material (cuento, poema, discurso, canción, explicativo, anuncio), si tiene personajes, si es un texto conocido, el tono, el arco y la emoción final.
+2. **Estilo sugerido:** propone los 3 mejores estilos, cada uno con sus razones. Las exclusiones son reglas fijas en código y se aplican ANTES de que la IA vea el catálogo: con personajes, nada de estilos de diagrama o datos; sin generador de imágenes (`imageGen` en la configuración, apagado por defecto), nada de ✦. El primero queda **preseleccionado** y marcado «sugerido» en la galería; tú lo confirmas o eliges otro, nunca se lanza solo.
+3. **Ficha:** técnico, estilo, audio, historia (logline, arco, gancho, emoción final), reparto, mirada (paleta, luz, textura), escenas (tiempos, texto literal, «debe verse», acción, plano, movimiento y enlace) y prohibidos. Sale en un cuadro **editable**: lo que dejes ahí va a la dirección marcado como «FICHA (manda sobre la dirección)» antes del guion, y se guarda como `FICHA.md` en la carpeta de la película. El guion sigue siendo la fuente de los hechos.
+
+Para repetir un paso suelto sin volver a analizar: «↻ Re-rankear estilos» o «↻ Reescribir ficha con el estilo elegido» (usa el que tengas marcado). Todo pasa por `POST /api/film/preproduce` (`step`: `analysis` | `styles` | `brief`) y se guarda en `films/<cliente>/<nombre>/preproduccion.json`; si cambia el guion, la canción o el fragmento, la caché se descarta sola.
+
+**🎭 Modo de lectura (obligatorio tras preproducir):** decide CÓMO se lee el material y cambia las reglas de coherencia del obrero, el director y el revisor (`reading.mjs`, única fuente de verdad):
+
+| Modo | Qué permite | Qué sigue prohibido |
+|---|---|---|
+| `literal` | Lo que el guion cuenta, tal cual (las reglas de siempre, byte a byte) | Sueños, símbolos o lugares que el guion no trae |
+| `subjetivo` | Color, escala y luz deformados por la emoción del personaje | Eventos, lugares o símbolos fuera del guion |
+| `metaforico` | UNA metáfora declarada; cada escena muestra su equivalente (va a la ficha y al revisor) | Metáforas sueltas o una segunda metáfora |
+| `ideal` | Versión embellecida u onírica, sueños y luz irreal | Cambiar los hechos o su orden |
+
+En los tres modos no literales se mantiene: orden del guion, cada escena se entiende sin subtítulos y nada de hechos ni frases inventadas.
+
+- **Sugerencia, no elección:** el analista sugiere un modo con su razón; la UI lo marca «sugerido» pero NO lo selecciona. Tras analizar y rankear estilos la preproducción se detiene (`needsReading: true`, sin ficha) con el mensaje «elegí el modo de lectura para escribir la ficha».
+- **Bloqueo:** «✍ Escribir ficha» y «Hacer película» quedan bloqueados hasta elegir. La ficha se escribe con `step: "brief"` y `reading`; el modo elegido se fuerza en `ficha.lectura.modo` y se guarda en la caché (`reading.chosen`), que sobrevive a re-análisis pero se borra si cambia el material.
+- **Avisos:** en metafórico, si falta la metáfora o el equivalente de alguna escena, `readingIssues` lo muestra como aviso (no bloquea: la ficha es editable).
+- **Sin preproducción** la película va en `literal`, como siempre. `POST /api/film` acepta `reading` y `metaphor` (inválido ⇒ literal).
+
+**Modo declamación (canción):** si el audio es voz hablada (poema, discurso) y no canto, se detecta por las pausas entre palabras y `silencedetect`, y la casilla «Es declamación» se marca sola (puedes corregirla; tu elección siempre manda). Con ella, las escenas se cortan en las pausas de la voz y no en los beats, y vuelven la revisión de la historia, el storyboard y las comprobaciones de ritmo, escala, anatomía y contrato (no la de narración fiel: no hay voz sintética). Sin declamación, una canción se hace exactamente como antes.
+
 **Cuesta mucho:** 30–60 min y bastante plan (unos 10 M de tokens de Codex por película). Repetir el mismo nombre retoma el trabajo que ya haya en la carpeta.
 
 **Del guion a la película:**
@@ -637,6 +663,7 @@ Cada video terminado sube su **ficha** (nombre, tipo, cliente, canción y artist
 | `film.mjs` | Película por guion y escenarios de Lemo-Opuscar |
 | `orchestra.mjs` | Reparto de roles: Claude escribe la dirección y revisa; Codex construye. Arcos, ganchos, planos y anti-monotonía; pie para TikTok |
 | `stories.mjs` | Propone historias y escribe el guion con la fórmula de gancho, giro y remate |
+| `preproduction.mjs` | Preproducción: analista, top 3 de estilos con exclusiones fijas, ficha que manda sobre la dirección, cortes en pausas y detector de declamación |
 | `tools/rig.js` | Esqueleto de personajes en código: marcha, poses, escala (`makeCast`, `auditShot`), caras de perfil, respiración, parpadeo y sombra |
 | `hfcheck.mjs` | `hyperframes check` con reparación automática de fuentes y una ronda de arreglo de la IA |
 | `deliver.mjs` | Máster de entrega: H.264 yuv420p, rango TV, BT.709, ≤ 60 fps y faststart (solo toca lo que falta); zonas seguras por red |
@@ -777,7 +804,7 @@ Bajar música de Spotify por terminal (experimental): `node factory.mjs fetch "D
 | Clonar voz | `GET /api/voces` · `/voces/audio` · `POST /api/voces/cuenta` · `/clonar` · `/texto` · `/locutar` · `/asignar` · `/eliminar` |
 | IA | `POST /api/ai/config` · `POST /api/ai/test` |
 | Motion graphics | `GET /api/motion/catalog` · `POST /api/motion/preview` · `POST /api/motion/render` · `GET /api/motion/status` · `GET /api/motion/sheet` |
-| Película por guion | `GET /api/film/styles` · `GET /api/film/poster` · `POST /api/film` |
+| Película por guion | `GET /api/film/styles` · `GET /api/film/poster` · `POST /api/film/preproduce` · `POST /api/film` |
 | Google Drive | `GET /api/drive/status` · `POST /api/drive/upload` |
 | TikTok | `GET /api/tiktok/status` · `POST /api/tiktok/app` · `/auth` · `/unlink` · `/schedule` · `/remove` · `/retry` · `GET /api/tiktok/queue` |
 | Videos | `GET /api/videos` · `/output` · `/poster` · `POST /api/studio` · `/reveal` |

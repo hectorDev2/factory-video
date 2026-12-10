@@ -1,0 +1,37 @@
+schema: spec-driven
+
+context: |
+  Tech stack: Node >=22 ESM (.mjs), sin framework; servidor HTTP propio en factory.mjs (rutas "METHOD /api/..."),
+    UI en un único ui/index.html (vanilla JS). Dependencia: playwright. Herramientas externas: ffmpeg, npx hyperframes,
+    parakeet/whisper (transcripción), Python auxiliar (hotspots.py, fwords.py, tools/*_tts.py). Backend InsForge (ver AGENTS.md).
+  Architecture: módulos planos por dominio (film.mjs, song.mjs, orchestra.mjs, stories.mjs, ai.mjs, lyrics.mjs...).
+    IA vía ai.mjs (askJson/askJsonFull con schema JSON + repair, specs "claude:..."/"codex:...").
+    Dirección por Claude (orchestra.writeDirection), obrero Codex construye con HyperFrames; revisión con reviewVideo + checks medidos.
+  Testing: node:test nativo (`node --test "tests/*.test.mjs"`), assert/strict. Solo unit tests (anatomy, cartoon). Sin coverage, sin E2E, sin linter/formatter/typechecker.
+  Style: código y comentarios en español, líneas largas, funciones exportadas puras cuando se puede testear.
+
+rules:
+  proposal:
+    - Include rollback plan for risky changes
+  specs:
+    - Use Given/When/Then for scenarios
+    - Use RFC 2119 keywords (MUST, SHALL, SHOULD, MAY)
+  design:
+    - Document architecture decisions with rationale
+    - Separar lógica pura (testeable) de llamadas a IA/ffmpeg
+  tasks:
+    - Group by phase, use hierarchical numbering
+    - Keep tasks completable in one session
+  apply:
+    - Follow existing code patterns
+    - Never build after changes (regla del usuario)
+    tdd: true
+    test_command: "npm test"
+  verify:
+    test_command: "npm test"
+    build_command: ""
+    coverage_threshold: 0
+  archive:
+    - Warn before merging destructive deltas
+
+strict_tdd: true

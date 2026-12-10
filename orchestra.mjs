@@ -12,6 +12,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { askJson, parseSpec, specToString, loadConfig, aiStatus } from "./ai.mjs";
 import { SAFE_VERTICAL as SAFE_V } from "./deliver.mjs";
+import { readingRules } from "./reading.mjs";
 
 const BRAIN_DEFAULT = "claude:sonnet";
 
@@ -58,9 +59,9 @@ export const ARCS = [
 ];
 // Emociones de ALTA activación: las que más se comparten (Berger y Milkman, 2012). La tristeza y la calma se comparten menos.
 export const PEAKS = ["asombro", "inquietud", "miedo", "indignacion", "sorpresa", "diversion"];
-const HOOKS = ["pregunta_directa", "dato_sorprendente", "adelanto_del_final", "conflicto_en_marcha", "error_comun", "secreto_revelado", "advertencia", "ruptura_de_patron"];
-const SIZES = ["EST_WIDE", "WIDE", "MEDIUM", "CLOSE", "DETAIL"];
-const MOVES = ["static", "push_in", "pull_out", "pan", "tilt", "parallax", "element", "follow"];
+export const HOOKS = ["pregunta_directa", "dato_sorprendente", "adelanto_del_final", "conflicto_en_marcha", "error_comun", "secreto_revelado", "advertencia", "ruptura_de_patron"];
+export const SIZES = ["EST_WIDE", "WIDE", "MEDIUM", "CLOSE", "DETAIL"];
+export const MOVES = ["static", "push_in", "pull_out", "pan", "tilt", "parallax", "element", "follow"];
 // Contrato visual de cada escena (lo que Codex no puede interpretar a su manera): ángulo y cuánto se ve de cada sujeto.
 export const MIN_SCORE = 85; // nota semántica mínima (0–100) para dar una película por buena
 export const ANGLES = ["a_la_altura", "ligeramente_alto", "alto", "ligeramente_bajo", "bajo", "cenital"];
@@ -148,10 +149,9 @@ function fitScenes(scenes, duration) {
  * Claude escribe la dirección como un plan de rodaje: idea, mirada, gancho, escena por escena con tiempos, cámara y transición,
  * ritmo, cierre y prohibiciones. Guarda DIRECCION.md (para el obrero) y direccion.json (para revisar después). Devuelve el objeto o null.
  */
-export async function writeDirection({ brain, project, kind, material, update, duration = 0, format = "", safe = null, noSubs = false }) {
-  if (!brain) return null;
-  update?.({ activity: ["🧠 Claude escribe la dirección"] });
-  const prompt = [
+/** Prompt del director (puro: se prueba sin IA). */
+export function directionPrompt({ kind, material, duration = 0, format = "", safe = null, noSubs = false, reading = "literal", metaphor = "" }) {
+  return [
     `Eres el director de ${kind}. Otra IA (el obrero) lo construirá en código con HyperFrames y solo ve lo que escribas: tu dirección es un PLAN DE RODAJE, no una lista de gustos.`,
     duration ? `Duración total: ${Math.round(duration)} s${format ? `; formato ${format}` : ""}${safe ? `; zonas que tapa la app (px): ${JSON.stringify(safe)}` : ""}.` : "",
     "Entrega, en español y con decisiones concretas y verificables (cosas que se puedan ver en un fotograma):",
@@ -174,13 +174,20 @@ export async function writeDirection({ brain, project, kind, material, update, d
     "- keys: los 3 fotogramas clave del plano, en orden: entrada (cómo empieza), accion (el momento principal) y salida (cómo termina y conecta con el siguiente), cada uno con qué cambia (pose, mirada, posición).",
     "- must (por escena): 1 a 3 cosas que TIENEN que verse en el fotograma para que la escena se entienda (personaje + acción + objeto clave). Se comprueba al final. Escenas CONSTRUIBLES: como mucho 2–3 personajes y UNA acción clara por escena; si el guion pide algo muy complejo (multitudes, caídas, transformaciones), elige el plano que lo cuenta de forma simple (detalle, sombra, reacción) en vez de pedir algo que se dibujará mal.",
     `- Ningún color fuera de la paleta en ropa, cielo o fondos (los tonos de piel solo si el estilo lleva caras con color). El cierre es una IMAGEN de la historia${noSubs ? ", sin título ni texto" : " con el título encima"}, nunca una tarjeta sobre negro.`,
-    "- COHERENCIA (lo que más estropea un video): cada escena cuenta un momento del material o su consecuencia directa, en orden, y quien mira entiende qué pasa sin leer el guion. Prohibidos los planos sueltos o decorativos: símbolos, sueños, objetos, lugares o personajes que el material no trae o que no se explican en la escena anterior o siguiente. Los mismos personajes, lugares y objetos se ven igual de una escena a otra.",
+    readingRules(reading, { metaphor }).direction,
     "- rhythm: cómo sube y baja la energía y dónde caen los cortes fuertes. ending: cómo se siente el último plano.",
     "- never: lo que NO hay que hacer en este video (concreto, no genérico) y los errores fáciles de cometer.",
     "", DIRECTOR_PRINCIPLES, "",
     "No repitas el material: tómalo como dado. Nada de preámbulos ni preguntas.",
+    "Si el MATERIAL trae una FICHA, sus decisiones (arc, hookType, peakEmotion, reparto, paleta, escenas y prohibidos) mandan sobre las tuyas.",
     "", "MATERIAL:", clip(material, 7000),
   ].filter(Boolean).join("\n");
+}
+
+export async function writeDirection({ brain, project, kind, material, update, duration = 0, format = "", safe = null, noSubs = false, reading = "literal", metaphor = "" }) {
+  if (!brain) return null;
+  update?.({ activity: ["🧠 Claude escribe la dirección"] });
+  const prompt = directionPrompt({ kind, material, duration, format, safe, noSubs, reading, metaphor });
   try {
     const d = await askJson(prompt, DIRECTION_SCHEMA, brain);
     d.scenes = varyShots(fitScenes(d.scenes, duration));
@@ -208,7 +215,10 @@ export async function writeDirection({ brain, project, kind, material, update, d
  * Evalúa gancho, que cada escena sea lo que se pidió, legibilidad, continuidad, ritmo y cierre.
  * → { ok, score, issues[] } o null si no pudo revisar.
  */
-export async function reviewVideo({ runClaude, brain, file, project, context, update, noText = false, direction = null, motion = false, script = "" }) {
+/** Criterios de nota del revisor; el (7) COHERENCIA sale del modo de lectura. */
+export const reviewCriteria = ({ reading = "literal", metaphor = "" } = {}) => "Evalúa y da una nota de 0 a 10 (score) por: (1) el primer fotograma engancha, (2) cada escena muestra lo que su etiqueta pide, (3) texto legible y dentro de la zona segura, (4) continuidad de paleta y estilo, (5) variedad de planos y ritmo, (6) el cierre se siente, " + readingRules(reading, { metaphor }).review;
+
+export async function reviewVideo({ runClaude, brain, file, project, context, update, noText = false, direction = null, motion = false, script = "", reading = "literal", metaphor = "" }) {
   if (!brain || !fs.existsSync(file)) return null;
   const dir = path.join(project, "_review"); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   const dur = Number(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" }).stdout) || 0;
@@ -270,9 +280,9 @@ export async function reviewVideo({ runClaude, brain, file, project, context, up
     context ? `Contexto: ${clip(context, 600)}` : "",
     direction ? `Dirección acordada: ${clip(direction.logline, 200)} · Mirada: ${clip((direction.look?.palette ?? []).join("; "), 200)}. Cierre pedido: ${clip(direction.ending, 160)}. Prohibido: ${clip((direction.never ?? []).join("; "), 300)}.` : "",
     script ? `Historia que debe contar (guion de la persona): ${clip(script, 2500)}` : "",
-    "Evalúa y da una nota de 0 a 10 (score) por: (1) el primer fotograma engancha, (2) cada escena muestra lo que su etiqueta pide, (3) texto legible y dentro de la zona segura, (4) continuidad de paleta y estilo, (5) variedad de planos y ritmo, (6) el cierre se siente, (7) COHERENCIA: viendo los fotogramas en orden se entiende la historia; cada escena pertenece a su momento del guion; los personajes, lugares y objetos se ven igual de una escena a otra.",
+    reviewCriteria({ reading, metaphor }),
     "También es GRAVE (va a issues): personajes adultos con tamaños incoherentes entre sí en el mismo plano (uno gigante junto a otro diminuto a la misma distancia) o que cambian de tamaño sin que cambie el plano; un personaje en primer plano mezclado con otros de cuerpo entero; cuerpos montados o encimados unos sobre otros; planos recargados donde no se sabe en 1 s quién es el protagonista ni qué hace; y caras de perfil (nariz hacia un lado) con dos ojos. Indica la escena y el personaje.",
-    "Una escena FUERA DE CONTEXTO es GRAVE (va a issues): no se entiende por qué está ahí, no corresponde a su momento del guion, mete objetos, lugares, símbolos o personajes que la historia no trae, o un personaje cambia de aspecto. El arreglo es rehacerla para que muestre su momento del guion con los mismos personajes y lugar.",
+    readingRules(reading, { metaphor }).offContext,
     "También es GRAVE una criatura que no se reconoce como lo que es (una vampira sin colmillos ni sangre que parece un fantasma, un diablo sin cuernos…): di la escena y qué rasgo falta.",
     "También es GRAVE: un final que se apaga (el último tramo es calma, tristeza o una tarjeta, y lo más intenso pasó antes) en vez de terminar en el giro o el momento más fuerte; y un primer fotograma sin rostro ni acción cuando la historia tiene personajes.",
     "Revisa solo lo que HAY en pantalla: nunca pidas añadir contenido nuevo (texto, letra, subtítulos, elementos) que no existe.",

@@ -32,7 +32,7 @@ export function probeDuration(file) {
 }
 
 // Agrupa las palabras en frases: corta en pausas largas o cuando la frase ya es larga.
-function phrases(words) {
+export function phrases(words) {
   const out = []; let cur = [];
   for (const w of words) {
     const prev = cur.at(-1);
@@ -56,6 +56,26 @@ async function transcribe(tmp, language) {
   return whisperWords({ project: tmp, model: "small", language: ["es", "en"].includes(language) ? language : "auto" }) ?? [];
 }
 
+// Recorta el fragmento [start, start+duration] a music/fragment.mp3 dentro de la película.
+export function cutFragment(file, start, duration, projectDir) {
+  fs.mkdirSync(path.join(projectDir, "music"), { recursive: true });
+  const fragment = path.join(projectDir, "music", "fragment.mp3");
+  const cut = spawnSync("ffmpeg", ["-y", "-v", "error", "-ss", String(start), "-t", String(duration), "-i", file, "-vn", "-af", `afade=t=in:d=0.15,afade=t=out:st=${Math.max(0, duration - 0.5)}:d=0.5`, "-c:a", "libmp3lame", "-q:a", "2", fragment]);
+  if (cut.status !== 0) throw new Error("no pude recortar el fragmento");
+  return fragment;
+}
+
+// Recorta y transcribe el fragmento: → { fragment, words } (palabras con tiempos relativos al fragmento).
+export async function transcribeFragment(file, start, duration, projectDir, language) {
+  const fragment = cutFragment(file, start, duration, projectDir);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "factory-song-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "assets"));
+    spawnSync("ffmpeg", ["-y", "-v", "error", "-i", fragment, "-c:a", "aac", path.join(tmp, "assets", "audio.m4a")]);
+    return { fragment, words: await transcribe(tmp, language) };
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
 /**
  * @param {object} o
  * @param {string} o.file       canción completa
@@ -68,18 +88,7 @@ export async function songScript({ file, start, duration, projectDir, language, 
   if (!total) throw new Error("no pude leer esa canción");
   start = Math.max(0, Math.min(Number(start) || 0, Math.max(0, total - 5)));
   duration = Math.max(8, Math.min(Number(duration) || 45, 120, total - start));
-  fs.mkdirSync(path.join(projectDir, "music"), { recursive: true });
-  const fragment = path.join(projectDir, "music", "fragment.mp3");
-  const cut = spawnSync("ffmpeg", ["-y", "-v", "error", "-ss", String(start), "-t", String(duration), "-i", file, "-vn", "-af", `afade=t=in:d=0.15,afade=t=out:st=${Math.max(0, duration - 0.5)}:d=0.5`, "-c:a", "libmp3lame", "-q:a", "2", fragment]);
-  if (cut.status !== 0) throw new Error("no pude recortar el fragmento");
-
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "factory-song-"));
-  let words;
-  try {
-    fs.mkdirSync(path.join(tmp, "assets"));
-    spawnSync("ffmpeg", ["-y", "-v", "error", "-i", fragment, "-c:a", "aac", path.join(tmp, "assets", "audio.m4a")]);
-    words = await transcribe(tmp, language);
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  const { fragment, words } = await transcribeFragment(file, start, duration, projectDir, language);
 
   const lines = phrases(words);
   const sung = lines.length ? lines.map((l) => `[${mmss(l.start)}–${mmss(l.end)}] ${l.text}`).join("\n") : "(no se entendió letra: es un fragmento instrumental o con voz poco clara)";
