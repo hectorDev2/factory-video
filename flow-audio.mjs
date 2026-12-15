@@ -9,6 +9,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { asegurarFrase, deletrear, esCorta } from "./voz-calidad.mjs";
+import { fasterWords } from "./lyrics.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const CACHE = path.join(ROOT, ".cache", "flow-audio");
@@ -31,6 +33,40 @@ export function narrar(hoja, log = console.log) {
   }
   return filas.map((n) => { const file = path.join(dir, `${n.clave}.wav`), d = dur(file); return { id: n.id, file, at: n.at, dur: d, fin: n.fin, cabe: n.at + d <= n.fin + 0.05 }; });
 }
+
+/** Lo mismo con las voces Kokoro de VoiceStudio (app local, http://127.0.0.1:3900): voz.proveedor = "voicestudio". */
+export async function narrarVoiceStudio(hoja, log = console.log) {
+  const B = "http://127.0.0.1:3900", dir = path.join(CACHE, "voz"); fs.mkdirSync(dir, { recursive: true });
+  const post = async (ruta, cuerpo) => {
+    let r;
+    try { r = await fetch(B + ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(600000) }); }
+    catch { throw new Error("VoiceStudio no responde: abre la app y vuelve a montar (o elige una voz M o F)."); }
+    if (!r.ok) throw new Error(`VoiceStudio: ${(await r.text()).slice(0, 200)}`);
+    return Buffer.from(await r.arrayBuffer());
+  };
+  const voz = hoja.voz.id, idioma = hoja.idioma ?? "es", out = [];
+  let elegido = false;
+  const frases = hoja.narracion;
+  for (const [i, n] of frases.entries()) {
+    const file = path.join(dir, `vs-${hash([n.text, voz, idioma, n.fin - n.at, "v2"])}.wav`);
+    const habla = (t) => deletrear(t);   // las siglas se dicen letra por letra
+    if (!fs.existsSync(file)) {
+      if (!elegido) { await post("/engines/select", { family: "tts", backend_id: "mlx-audio", model_id: "mlx-community/Kokoro-82M-bf16" }); elegido = true; }
+      const decir = async (texto, speed, destino) => fs.writeFileSync(destino, await post("/v1/audio/speech", { model: "tts-1", input: habla(texto), voice: voz, language: idioma, response_format: "wav", speed }));
+      await decir(n.text, 1, file);
+      const sobra = dur(file) / Math.max(0.5, n.fin - n.at);   // si no cabe, la dice algo más rápido (sin pasarse: más de ×1,12 se come letras)
+      if (sobra > 1) await decir(n.text, Number(Math.min(1.12, sobra).toFixed(2)), file);
+      if (esCorta(n.text)) await asegurarFrase({ texto: habla(n.text), antes: frases[i - 1] && habla(frases[i - 1].text), despues: frases[i + 1] && habla(frases[i + 1].text), file, decir, tmp: file.replace(/\.wav$/, ".try"), log, oir: (f) => fasterWords({ file: f, language: idioma, model: "small" }) });
+    }
+    const d = dur(file);
+    log(`${n.id}: ${d.toFixed(2)} s (hueco ${(n.fin - n.at).toFixed(2)})`);
+    out.push({ id: n.id, file, at: n.at, dur: d, fin: n.fin, cabe: n.at + d <= n.fin + 0.05 });
+  }
+  return out;
+}
+
+/** La voz que pida la hoja. */
+export const locutar = async (hoja, log) => (hoja.voz?.proveedor === "voicestudio" ? narrarVoiceStudio(hoja, log) : narrar(hoja, log));
 
 /** Un efecto de Earshot (se guarda en la caché: la misma petición no se vuelve a generar). */
 function efecto(ear) {
@@ -82,14 +118,26 @@ for i, t in enumerate(d["trozos"]):
   log(`  subtítulos: ${trozos.length} líneas grabadas`);
 }
 
+/** Copia del video con un solo formato de color. Si las escenas mezclan formatos, ffmpeg reinicia el filtro a mitad y se pierden los subtítulos. */
+function uniforme(video) {
+  const f = path.join(CACHE, `base-${hash(video + fs.statSync(video).mtimeMs)}.mp4`);
+  if (!fs.existsSync(f)) {
+    fs.mkdirSync(CACHE, { recursive: true });
+    run("ffmpeg", ["-v", "error", "-y", "-i", video, "-vf", "scale=out_range=tv,format=yuv420p", "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-c:a", "copy", `${f}.tmp.mp4`]);
+    fs.renameSync(`${f}.tmp.mp4`, f);
+  }
+  return f;
+}
+
 export async function mezclar(rutaHoja, { soloVoz = false, log = console.log } = {}) {
   const hoja = JSON.parse(fs.readFileSync(rutaHoja, "utf8"));
-  const video = path.resolve(ROOT, hoja.video), salida = path.resolve(ROOT, hoja.salida), total = dur(video);
-  const voces = narrar(hoja, log), niv = { voz: 1, musica: 0.26, efectos: 0.34, ...(hoja.mezcla ?? {}) }; // la voz manda; música y efectos van de fondo
+  const original = path.resolve(ROOT, hoja.video), video = hoja.subtitulos || hoja.parpadeos?.length ? uniforme(original) : original, salida = path.resolve(ROOT, hoja.salida), total = dur(video);
+  const voces = await locutar(hoja, log), niv = { voz: 1, musica: 0.26, efectos: 0.34, ...(hoja.mezcla ?? {}) }; // la voz manda; música y efectos van de fondo
   for (const v of voces) if (!v.cabe) log(`  ⚠ ${v.id}: dura ${v.dur.toFixed(2)} s y debía acabar en ${v.fin} s (termina en ${(v.at + v.dur).toFixed(2)} s)`);
 
   let musica = null;
-  if (!soloVoz && hoja.musica) {
+  if (!soloVoz && hoja.musicaArchivo) musica = path.resolve(ROOT, hoja.musicaArchivo);   // tu propia pista (se repite hasta cubrir el video)
+  else if (!soloVoz && hoja.musica) {
     const { componer } = await import("./tools/musica-epica.mjs");
     musica = path.join(CACHE, `musica-${hash(JSON.stringify(hoja.musica))}.wav`);
     if (!fs.existsSync(musica)) { fs.mkdirSync(CACHE, { recursive: true }); componer(hoja.musica, musica); }
@@ -103,17 +151,20 @@ export async function mezclar(rutaHoja, { soloVoz = false, log = console.log } =
 
   const args = ["-v", "error", "-y", "-i", video], g = [];
   let k = 1;
-  const entrada = (file, { at, vol, d, etiqueta }) => {
-    args.push("-i", file);
+  const entrada = (file, { at, vol, d, etiqueta, bucle, cadena = "" }) => {
+    args.push(...(bucle ? ["-stream_loop", "-1"] : []), "-i", file);
     const ms = Math.round(at * 1000);
-    g.push(`[${k}:a]aresample=48000,aformat=channel_layouts=stereo${d ? `,atrim=0:${d},afade=t=out:st=${Math.max(0, d - 0.3)}:d=0.3` : ""},volume=${vol.toFixed(3)},adelay=${ms}|${ms}[${etiqueta}]`);
+    g.push(`[${k}:a]aresample=48000,aformat=channel_layouts=stereo${cadena}${d ? `,atrim=0:${d},afade=t=out:st=${Math.max(0, d - 0.3)}:d=0.3` : ""},volume=${vol.toFixed(3)},adelay=${ms}|${ms}[${etiqueta}]`);
     k++;
   };
-  voces.forEach((v, i) => entrada(v.file, { at: v.at, vol: niv.voz, etiqueta: `v${i}` }));
-  g.push(voces.length ? `${voces.map((_, i) => `[v${i}]`).join("")}amix=inputs=${voces.length}:normalize=0:duration=longest[vo]` : `anullsrc=r=48000:cl=stereo,atrim=0:${total.toFixed(3)}[vo]`, musica ? `[vo]asplit=2[vo1][vo2]` : `[vo]anull[vo1]`);
+  const hablan = hoja.vozArchivo ? [{ file: path.resolve(ROOT, hoja.vozArchivo), at: 0 }] : voces;   // narrador grabado por ti, o la voz local
+  // Voz más limpia: sin graves de ruido, compresión suave para que las palabras flojas se oigan, un poco de presencia y entradas/salidas sin clic.
+  const limpia = ",highpass=f=70,acompressor=threshold=0.14:ratio=2.5:attack=8:release=120:makeup=1.6,equalizer=f=3200:t=q:w=1:g=1.5,afade=t=in:d=0.01";
+  hablan.forEach((v, i) => entrada(v.file, { at: v.at, vol: niv.voz, etiqueta: `v${i}`, cadena: limpia }));
+  g.push(hablan.length ? `${hablan.map((_, i) => `[v${i}]`).join("")}amix=inputs=${hablan.length}:normalize=0:duration=longest[vo]` : `anullsrc=r=48000:cl=stereo,atrim=0:${total.toFixed(3)}[vo]`, musica ? `[vo]asplit=2[vo1][vo2]` : `[vo]anull[vo1]`);
   const mezcla = ["[vo1]"];
   if (musica) {
-    entrada(musica, { at: 0, vol: niv.musica, etiqueta: "mu" });
+    entrada(musica, { at: 0, vol: niv.musica, etiqueta: "mu", bucle: !!hoja.musicaArchivo });
     g.push(`[mu][vo2]sidechaincompress=threshold=0.01:ratio=9:attack=10:release=500:makeup=1[mud]`);
     mezcla.push("[mud]");
   }
@@ -122,6 +173,7 @@ export async function mezclar(rutaHoja, { soloVoz = false, log = console.log } =
     g.push(`${fx.map((_, i) => `[f${i}]`).join("")}amix=inputs=${fx.length}:normalize=0:duration=longest,volume=${niv.efectos}[fx]`);
     mezcla.push("[fx]");
   }
+  if (!soloVoz && niv.original > 0) { g.push(`[0:a]aresample=48000,aformat=channel_layouts=stereo,volume=${Number(niv.original).toFixed(3)}[orig]`); mezcla.push("[orig]"); }   // conservar el sonido del video
   g.push(`${mezcla.join("")}amix=inputs=${mezcla.length}:normalize=0:duration=longest,atrim=0:${total.toFixed(3)},loudnorm=I=-15:TP=-1.5:LRA=9,atrim=0:${total.toFixed(3)},afade=t=out:st=${(total - 0.35).toFixed(2)}:d=0.35[out]`);
   args.push("-filter_complex", g.join(";"), "-map", "0:v", "-map", "[out]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", total.toFixed(3), "-movflags", "+faststart", salida);
   fs.mkdirSync(path.dirname(salida), { recursive: true });
