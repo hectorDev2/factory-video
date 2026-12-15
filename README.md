@@ -504,6 +504,34 @@ Si una cuenta se queda sin créditos (se restablecen cada día a las 12:02 a. m.
 
 Guía completa (modos, cuentas y créditos, posproducción, qué hacer si se detiene): [`docs/flow/piloto-flow.md`](docs/flow/piloto-flow.md).
 
+## 🔎 Estudio de canales de éxito
+
+```bash
+node estudio.mjs https://www.youtube.com/@CANAL --formato shorts --muestra 40 --top 5
+```
+
+Toma los últimos videos del canal, calcula cuánto rinde cada uno frente a la mediana y compara **los mejores con los peores**: cortes por minuto, primer corte, palabras por minuto, color, gancho y cierre. Claude lo resume en patrones con su nivel de confianza y recomendaciones. Queda en `estudios/<canal>/` (fuera de git): `informe.md`, `datos.json` y, por video, `gancho.jpg` (los 8 primeros segundos) y `hoja.jpg`.
+
+Si las recomendaciones te convencen, repite con `--aplicar`: pasan a `estudios/lecciones.json` y el generador de historias y guiones las usa. No gasta créditos de vidIQ; usa una llamada corta a Claude por canal. Solo está probado con YouTube (TikTok no deja listar perfiles con el `yt-dlp` instalado). Si las descargas fallan con error 403, `yt-dlp` está desactualizado: `pip install -U yt-dlp`.
+
+### Análisis a fondo de un video
+
+```bash
+node estudio.mjs --fondo https://www.youtube.com/shorts/ID     # o la ruta de un archivo
+```
+
+Usa [rea-video](https://github.com/JuneYaooo/rea-video) (Apache-2.0): plano por plano, cómo está hecho, textos en pantalla, voz, música, efectos y cómo rehacerlo. Claude mira los planos con tu sesión (gasta tu plan y no cuenta en el presupuesto de la fábrica); con `--sin-ia` no lo usa y el desglose es mucho más débil. Deja `resumen.md` en español y `report.html` (en inglés) en `estudios/a-fondo/`.
+
+Instalación, una vez (queda en `vendor/`, fuera de git):
+
+```bash
+git clone https://github.com/JuneYaooo/rea-video vendor/rea-video && cd vendor/rea-video && git checkout 79840bd
+python3.12 -m venv .venv && .venv/bin/pip install -e ".[ocr,asr]"
+.venv/bin/pip uninstall -y opencv-python && .venv/bin/pip install --force-reinstall --no-deps "opencv-python-headless>=4.8,<5"
+```
+
+**Desde la interfaz:** Biblioteca → **Reverse**. Pega un enlace o sube un archivo y verás las medidas, la explicación en español por capas (con cómo rehacer cada una), el audio separado y el desglose plano por plano. El código está en `reverse.mjs`.
+
 ## ☁ Google Drive
 
 En **Videos**, pulsa **☑ Seleccionar**, marca los reels y **☁ Enviar a Drive**. Se suben con `rclone` a una sola carpeta, `reels-lyrics`, con nombre `<cliente>-<reel>.mp4`. Los enviados llevan la insignia **☁ Drive** y tienen su propia categoría en el filtro. El registro vive en `drive-sent.json` (fuera de git). La contraseña de Google nunca pasa por la fábrica: autorizas tú en el navegador.
@@ -834,3 +862,7 @@ Una canción comercial dentro de un MP4 que subes **no** está cubierta por la b
 - Las canciones descargadas se marcan como **experimentales** y cualquier lote que las use deja un aviso.
 - Usa música propia, **generada por la factory**, con licencia (Epidemic Sound, Artlist, Musicbed…) o libre de derechos.
 - Lo mismo vale para los **videos descargados** de otras personas: descarga solo lo que sea tuyo, del cliente o tenga permiso, y revisa siempre la letra y la traducción antes de publicar.
+
+## Posproducción desde la interfaz
+
+Biblioteca → **Posproducción**: elige un video y cambia la voz del narrador (con prueba antes de montar), el texto y el segundo de cada frase, la música (compuesta, tuya o ninguna), los volúmenes, los subtítulos y los parpadeos. También puedes subir tu propia narración grabada. Cada montaje crea un video y una hoja `.audio.json` nuevos; los anteriores no se tocan. El código está en `posprod.mjs` y la mezcla la hace `flow-audio.mjs`.

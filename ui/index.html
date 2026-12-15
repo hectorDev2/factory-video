@@ -749,7 +749,7 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
 .mk-lbl { display: block; margin: 12px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); } .mk-lbl code { text-transform: none; letter-spacing: 0; color: var(--ink); }
 .mk-vids { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x proximity; }
 .mk-vid { flex: 0 0 104px; scroll-snap-align: start; background: var(--bg); border: 2px solid var(--line); border-radius: 12px; padding: 0; overflow: hidden; cursor: pointer; color: var(--ink); text-align: left; transition: border-color .15s, transform .15s; }
-.mk-vid:hover { transform: translateY(-2px); } .mk-vid.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.mk-vid.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .mk-vid img { display: block; width: 100%; aspect-ratio: 9/16; object-fit: cover; background: #0b0b0e; } .mk-vid span { display: block; padding: 6px 8px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mk-opts #mkGen { width: auto; flex: 0 0 auto; } .mk-opts { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; margin-top: 6px; } .mk-opts > div .mk-lbl { margin-top: 0; }
 .mk-seg { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; flex-wrap: wrap; }
@@ -758,10 +758,7 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
 .mk-opt { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 14px; } .mk-opt-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
 .mk-opt textarea { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); padding: 10px 12px; font: inherit; font-size: 15px; line-height: 1.45; resize: vertical; }
 .mk-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 96px; overflow: auto; } .mk-tags button { border: 1px solid var(--line); background: none; color: var(--dim); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; } .mk-tags button.on { color: var(--ink); border-color: var(--accent); background: var(--accent-soft); }
-.mk-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.mk-day { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 4px; text-align: center; display: grid; gap: 3px; align-content: start; min-height: 86px; } .mk-day.today { border-color: #4a4a55; }
-.mk-day b { font-size: 12px; color: var(--dim); } .mk-day small { color: var(--dim); font-size: 11px; } .mk-day em { color: #3b3b46; font-style: normal; }
-.mk-day span { font-size: 11px; border-radius: 6px; padding: 2px 0; background: var(--panel); font-variant-numeric: tabular-nums; } .mk-day span.nx { background: var(--accent); color: #fff; font-weight: 600; }
+.mk-next { margin: 0 0 4px; } .mk-next span { color: var(--dim); }
 .mk-chips { display: flex; flex-wrap: wrap; gap: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 6px; min-height: 42px; align-items: center; } .mk-chips:focus-within { border-color: var(--accent); }
 .mk-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 13px; } .mk-chip button { border: 0; background: none; color: var(--dim); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; border-radius: 50%; } .mk-chip button:hover { color: var(--accent); }
 .mk-add { flex: 1; min-width: 110px; background: none; border: 0; outline: 0; color: var(--ink); font: inherit; font-size: 13px; padding: 4px 6px; }
@@ -770,7 +767,6 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
 .mk-list { margin: 10px 0 0; padding-left: 18px; color: var(--dim); font-size: 13px; line-height: 1.55; } .mk-list b { color: var(--ink); }
 .mk-pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 .mk-pillars div { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 4px; } .mk-pillars b { font-size: 22px; color: var(--accent); } .mk-pillars span { color: var(--dim); font-size: 12px; }
-@media (max-width: 640px) { .mk-week { gap: 3px; } .mk-day { min-height: 72px; } }
 
 .cl-lines { margin: 0; padding: 0; list-style: none; max-height: 240px; overflow: auto; display: grid; gap: 4px; }
 .cl-lines li { display: flex; gap: 10px; font-size: 14px; } .cl-lines small { color: var(--dim); min-width: 38px; font-variant-numeric: tabular-nums; }
@@ -779,6 +775,134 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
 .cl-ticks{position:relative;height:16px;margin-top:4px;font-size:11px;opacity:.6;font-variant-numeric:tabular-nums}.cl-ticks span{position:absolute;transform:translateX(-30%)}
 .vd-caption{margin:12px 0}.vd-caption h4{margin:0 0 6px;font-size:13px;opacity:.8}.vd-cap-opt{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px}.vd-cap-opt p{flex:1;margin:0;white-space:pre-wrap;font-size:13px;line-height:1.4}
 .gu-ideas{display:grid;gap:10px;margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}.gu-idea{border:1px solid var(--line,#333);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:4px}.gu-idea p{margin:0;font-size:13px;line-height:1.4}.gu-idea button{margin-top:8px;align-self:flex-start}
+/* Selector de imagen o video: el input real queda encima (transparente), así el clic y el arrastre son los del navegador. */
+.filepick{position:relative;display:flex;align-items:center;gap:12px;min-height:64px;min-width:240px;padding:8px 12px;border:2px dashed #34343e;border-radius:12px;color:var(--dim);font-size:13px;transition:.15s}
+.filepick:hover,.filepick.over,.filepick:focus-within{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+.filepick input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0}
+.filepick .fp-thumb{width:48px;height:48px;flex:none;border-radius:8px;background:#0b0b0e;display:grid;place-items:center;overflow:hidden;font-size:20px}
+.filepick .fp-thumb>*{width:100%;height:100%;object-fit:cover}
+.filepick .fp-t{min-width:0;flex:1;display:flex;flex-direction:column}
+.filepick .fp-t small{margin:0;padding:0}
+.filepick .fp-t b{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.filepick .fp-x{position:relative;z-index:1;flex:none}
+</style>
+<style id="ux-pro">
+/* ===== Pulido de UX (ui-ux-pro-max): accesibilidad, objetivos táctiles, movimiento, móvil, iconos ===== */
+:root { --faint: #8493a8; --ring: #ffffff; --t-fast: 120ms; --t-base: 200ms; --tap: 44px; }
+html { -webkit-text-size-adjust: 100%; }
+::selection { background: rgba(138, 63, 252, .45); color: #fff; }
+
+/* 1 · Foco visible para teclado en todo lo interactivo */
+:where(button, a, summary, [tabindex], [role="button"], input[type="checkbox"], input[type="radio"], input[type="range"]):focus-visible {
+  outline: 2px solid var(--ring); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(138, 63, 252, .55);
+}
+.vcard:focus-visible .vthumb { outline: 2px solid var(--ring); outline-offset: 2px; }
+.skip { position: fixed; left: 12px; top: -60px; z-index: 100; background: var(--accent); color: #fff; padding: 10px 16px; border-radius: var(--r-md); font-weight: 600; text-decoration: none; transition: top var(--t-base); }
+.skip:focus { top: 12px; }
+
+/* 2 · Respuesta al toque y transiciones con tiempos coherentes */
+button, .btn, .pillbtn, .nav2 button, .chip-btn, .client-switch { transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast); }
+.btn:active:not(:disabled), .pillbtn:active, .mk-seg button:active, .nav2 button:active { transform: scale(.97); }
+button:not(:disabled), [role="button"], summary, select, label.filepick { cursor: pointer; }
+button:disabled, .btn:disabled { cursor: not-allowed; }
+.btn.primary:disabled { background: var(--panel-2); border-color: var(--line); color: var(--dim); box-shadow: none; }
+
+/* 3 · Objetivos táctiles y texto legible */
+.pillbtn { min-height: 32px; display: inline-flex; align-items: center; }
+.mk-seg button { min-height: 34px; }
+.mk-chip button { min-width: 24px; min-height: 24px; border-radius: 50%; }
+.eyebrow, .gres .gh, .chip, .ver { font-size: 11px; }
+.hint, small { color: var(--dim); }
+#toast { z-index: 200; background: #232a35; border-color: #3e4656; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); bottom: calc(22px + env(safe-area-inset-bottom)); }
+#toast.err { border-color: #ef4444; color: #fecaca; }
+@media (pointer: coarse) {
+  .btn, .pillbtn, .mk-seg button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) { min-height: var(--tap); }
+  .mk-chip button { min-width: 36px; min-height: 36px; }
+}
+
+/* 4 · Movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* 5 · Iconos vectoriales en lugar de emojis (el glifo queda oculto pero el texto se conserva) */
+.ic { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.2em; margin-right: .4em; overflow: hidden; text-indent: 3em; white-space: nowrap; background-color: currentColor; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; flex: none; }
+
+/* 6 · Móvil: la barra lateral pasa a barra inferior y nada se sale de la pantalla */
+@media (max-width: 760px) {
+  .shell { grid-template-columns: minmax(0, 1fr); height: 100dvh; }
+  .side { position: fixed; inset: auto 0 0 0; z-index: 60; flex-direction: row; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); gap: 0; border-right: 0; border-top: 1px solid var(--line); overflow: visible; background: rgba(21, 24, 30, .97); backdrop-filter: blur(14px); }
+  .side .brand2, .side .client-switch, .side-foot { display: none; }
+  .nav2 { flex-direction: row; width: 100%; gap: 0; justify-content: space-between; }
+  .nav2 button { flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; min-height: 52px; font-size: 10.5px !important; letter-spacing: 0; border-radius: var(--r-md); box-shadow: none !important; }
+  .nav2 button.on { color: var(--ink); background: var(--accent-soft); }
+  .nav2 button.on svg { stroke: var(--accent); }
+  .nav2 svg { width: 22px; height: 22px; }
+  .col { min-width: 0; }
+  .top { padding: 8px 12px; gap: 8px; }
+  #topClient .cs-t, #topClient .chev { display: none; }
+  #topClient, #bell { padding: 6px 8px; min-height: 40px; }
+  #bellTxt { display: none; }
+  #main { padding: 14px 14px calc(88px + env(safe-area-inset-bottom)); }
+  .view h1 { font-size: 24px; }
+  .page-h { align-items: stretch; }
+  #clientMenu { position: fixed !important; left: 12px; right: 12px; top: 60px; bottom: auto; z-index: 80; }
+  #toast { bottom: calc(76px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  table { display: block; overflow-x: auto; }
+  img, video, canvas { max-width: 100%; }
+}
+/* ===== Ronda 2: alineación, formularios, carga, atajos ===== */
+:is(.two, .wz-grid, .mus-grid, .ly-body, .form-grid, .set-grid) > * { margin-top: 0 !important; }
+.two { align-items: start; }
+.set-grid { display: block; column-count: 2; column-gap: 16px; }
+.set-grid > * { break-inside: avoid; margin: 0 0 16px !important; }
+@media (max-width: 900px) { .set-grid { column-count: 1; } }
+button.stat { text-align: left; color: inherit; font: inherit; cursor: pointer; transition: border-color var(--t-fast), transform var(--t-fast), background var(--t-fast); }
+button.stat:hover { border-color: #3e4656; background: var(--panel-2); transform: translateY(-2px); }
+.strip2 { align-items: flex-start; scroll-snap-type: x proximity; padding-bottom: 12px; }
+.strip2 .vcard { flex: 0 0 160px; scroll-snap-align: start; }
+.strip2 .vcard, .strip2 .vcard.wide { flex: 0 0 160px; width: 160px; }
+.strip2 .vthumb { aspect-ratio: 9 / 16 !important; }
+.btn, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) { min-height: 38px; }
+.row label:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 38px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); cursor: pointer; transition: border-color var(--t-fast), background var(--t-fast); }
+.row label:has(> input[type="checkbox"]:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.row label:has(> input[type="checkbox"]:disabled) { opacity: .5; cursor: not-allowed; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width: 16px; height: 16px; }
+.view:not([hidden]):empty::before, .view:not([hidden]):empty::after { content: ""; display: block; background: linear-gradient(90deg, var(--panel) 25%, var(--panel-2) 50%, var(--panel) 75%); background-size: 200% 100%; animation: ux-sk 1.4s linear infinite; border-radius: var(--r-lg); }
+.view:not([hidden]):empty::before { height: 36px; width: min(320px, 60%); margin-bottom: 18px; }
+.view:not([hidden]):empty::after { height: 260px; }
+@keyframes ux-sk { to { background-position: -200% 0; } }
+.gsearch kbd { position: absolute; right: 12px; font: 600 11px/1 var(--font-body); color: var(--dim); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; pointer-events: none; }
+.gsearch:focus-within kbd { display: none; }
+@media (max-width: 760px) { .gsearch kbd { display: none; } .strip2 .vcard { flex-basis: 132px; } }
+
+.pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; max-height: 300px; overflow-y: auto; padding: 2px; }
+.pp-card { display: grid; gap: 4px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); padding: 6px; color: inherit; }
+.pp-card:hover { border-color: #3e4656; }
+.pp-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); background: var(--accent-soft); }
+.pp-card img { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 6px; background: #000; }
+.pp-card .pp-n { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-card small { font-size: 11px; line-height: 1.3; }
+.stepn { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; margin-right: 8px; }
+.st-hide { display: none !important; }
+.st-wrap { margin: 0 0 16px; overflow-x: auto; padding: 4px 2px; }
+.st-wrap .stepper { min-width: 0; }
+.stepper li:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 999px; }
+.stepper li.done span { text-decoration: none; }
+.st-nav { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+.st-nav .grow { flex: 1; }
+@media (max-width: 760px) { .stepper li:not(.on) span { display: none; } .stepper { gap: 6px; } }
+#ux-bar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 300; overflow: hidden; background: rgba(138, 63, 252, .2); }
+#ux-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 35%; background: linear-gradient(90deg, var(--violet), var(--accent)); animation: ux-bar 1.1s ease-in-out infinite; }
+@keyframes ux-bar { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.is-loading { position: relative; pointer-events: none; opacity: .8; }
+.is-loading::after { content: ""; display: inline-block; width: 12px; height: 12px; margin-left: 8px; vertical-align: -2px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ux-spin .7s linear infinite; }
+@keyframes ux-spin { to { transform: rotate(360deg); } }
+.view .hint:is(:only-child)::after { content: none; }
+.pp-bar { position: sticky; bottom: 0; z-index: 20; margin: 14px 0 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); display: flex; justify-content: flex-end; background: linear-gradient(to top, var(--bg) 70%, transparent); }
+.pp-bar .btn { box-shadow: 0 6px 24px rgba(0, 0, 0, .5); padding-inline: 22px; }
+@media (max-width: 760px) { .pp-bar { bottom: calc(60px + env(safe-area-inset-bottom)); padding-bottom: 8px; } .pp-bar .btn { width: 100%; } }
 </style>
 </head>
 <body>
@@ -976,6 +1100,8 @@ p.warn { color: var(--warn); margin: 0 0 10px; }
       <section class="view" id="v-voz" hidden></section>
       <section class="view" id="v-drive" hidden></section>
       <section class="view" id="v-descargas" hidden></section>
+      <section class="view" id="v-reverse" hidden></section>
+      <section class="view" id="v-post" hidden></section>
       <section class="view" id="v-hacer" hidden></section>
       <section class="view" id="v-tiktok" hidden></section>
       <section class="view" id="v-marketing" hidden></section>
@@ -1529,6 +1655,56 @@ addEventListener("keydown", (e) => {
 });
 
 // ----- detalle de un video: reproductor + música sincronizada + datos + textos -----
+// ----- descripción y hashtags: elegir una propuesta, retocarla y guardarla -----
+const pieDe = (c) => (c ? `${c.caption}\n\n${(c.hashtags ?? []).join(" ")}`.trim() : "");
+async function copiarPie(texto) { try { await navigator.clipboard.writeText(texto); toast("Copiado"); } catch { toast("No se pudo copiar", true); } }
+
+function captionPanel(box, v) {
+  const c = v.caption ?? {}, ops = c.options ?? [], sel = c.selected;
+  box.innerHTML = `<h4>Descripción y hashtags</h4><div class="cp-ops"></div>
+    <textarea class="cp-tx" rows="3" placeholder="Elige una propuesta o escribe la tuya"></textarea>
+    <div class="cp-tags" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"></div>
+    <div class="row" style="gap:8px"><input class="cp-new" placeholder="+ añadir hashtag" style="width:170px" /><span class="grow"></span>
+      <button class="btn" type="button" data-k="ia">✨ ${ops.length ? "Más propuestas" : "Proponer con IA"}</button><button class="btn" type="button" data-k="copiar">Copiar</button><button class="btn primary" type="button" data-k="guardar">Guardar</button></div>`;
+  const tx = $(".cp-tx", box), usados = new Set(sel?.hashtags ?? []), todos = [...new Set([...usados, ...ops.flatMap((o) => o.hashtags ?? [])])];
+  tx.value = sel?.caption ?? "";
+  const actual = () => ({ caption: tx.value.trim(), hashtags: todos.filter((t) => usados.has(t)) });
+  const guardar = async () => { const r = await api("/api/videos/caption", { path: v.path, selected: actual() }); v.caption = r.caption; };
+  const chips = () => {
+    const cont = $(".cp-tags", box); cont.innerHTML = "";
+    for (const t of todos) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "pillbtn" + (usados.has(t) ? " on" : ""); b.textContent = t; b.setAttribute("aria-pressed", usados.has(t));
+      b.onclick = () => { usados.has(t) ? usados.delete(t) : usados.add(t); chips(); };
+      cont.append(b);
+    }
+  };
+  for (const o of ops) {
+    const row = document.createElement("label"); row.className = "vd-cap-opt";
+    const r = document.createElement("input"); r.type = "radio"; r.name = "cp"; r.checked = !!sel && sel.caption === o.caption;
+    const p = document.createElement("p"); p.textContent = pieDe(o);
+    r.onchange = async () => {
+      tx.value = o.caption; usados.clear(); (o.hashtags ?? []).forEach((t) => { usados.add(t); if (!todos.includes(t)) todos.push(t); }); chips();
+      try { await guardar(); toast("Descripción elegida"); } catch (e) { toast(e.message, true); }
+    };
+    row.append(r, p); $(".cp-ops", box).append(row);
+  }
+  chips();
+  $(".cp-new", box).onkeydown = (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const t = "#" + e.target.value.replace(/[^\p{L}\p{N}_]/gu, ""); if (t.length < 2) return;
+    if (!todos.includes(t)) todos.push(t); usados.add(t); e.target.value = ""; chips();
+  };
+  $('[data-k="copiar"]', box).onclick = () => (tx.value.trim() || usados.size ? copiarPie(pieDe(actual())) : toast("Elige o escribe una descripción", true));
+  $('[data-k="guardar"]', box).onclick = async () => { try { await guardar(); toast("Guardado"); } catch (e) { toast(e.message, true); } };
+  const ia = $('[data-k="ia"]', box);
+  ia.onclick = async () => {
+    ia.disabled = true; ia.textContent = "Pensando…";
+    try { const r = await api("/api/videos/caption/suggest", { path: v.path }); v.caption = r.caption; if (box.isConnected) captionPanel(box, v); }
+    catch (e) { toast(e.message, true); ia.disabled = false; ia.textContent = "✨ Proponer con IA"; }
+  };
+}
+
 function renderVideoDetail(box, v, opts = {}) {
   box.innerHTML = `<div class="vd">
     <div class="vd-player">
@@ -1540,7 +1716,7 @@ function renderVideoDetail(box, v, opts = {}) {
       <div class="warn vd-warn" hidden>Música experimental sin licencia: sirve para probar, no para publicar.</div>
       <dl class="vd-meta"></dl>
       <div class="vd-actions"></div>
-      <div class="vd-caption" hidden><h4>Pie para TikTok</h4></div>
+      <div class="vd-caption"></div>
       <details class="vd-texts" hidden><summary>Editar los textos del video</summary><div class="vd-texts-body"><p class="hint">Cargando…</p></div></details>
     </div></div>`;
   const video = $("video", box);
@@ -1560,18 +1736,7 @@ function renderVideoDetail(box, v, opts = {}) {
   const dl = $(".vd-meta", box);
   for (const [k, val] of meta) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = val; dl.append(dt, dd); }
 
-  // Pie para TikTok que escribió la fábrica: cada opción con su botón de copiar.
-  if (v.caption?.options?.length) {
-    const cap = $(".vd-caption", box); cap.hidden = false;
-    for (const o of v.caption.options) {
-      const text = `${o.caption}\n\n${(o.hashtags ?? []).join(" ")}`.trim();
-      const row = document.createElement("div"); row.className = "vd-cap-opt";
-      const p = document.createElement("p"); p.textContent = text;
-      const b = document.createElement("button"); b.className = "btn"; b.textContent = "Copiar";
-      b.onclick = async () => { try { await navigator.clipboard.writeText(text); toast("Pie copiado"); } catch { toast("No se pudo copiar", true); } };
-      row.append(p, b); cap.append(row);
-    }
-  }
+  captionPanel($(".vd-caption", box), v);
 
   const acts = $(".vd-actions", box);
   const a = document.createElement("a"); a.className = "btn primary"; a.href = videoUrl(v); a.download = `${v.name}.mp4`; a.textContent = "Descargar MP4"; acts.append(a);
@@ -1591,14 +1756,14 @@ function renderVideoDetail(box, v, opts = {}) {
     sb.title = v.strip === "ia" ? "La IA quita el texto de la película y la vuelve a renderizar; se guarda como una copia" : "Guarda una copia del video sin la letra encima, en segundos";
   }
   mk("✂ Recortar", () => trimPanel(box, v, video)).title = "Quita segundos del inicio o del final; se guarda como una copia";
-  mk("🎵 Poner canción", () => songDialog(v)).title = "Une una canción descargada a este video y lo guarda como un video nuevo (el original no se toca)";
   if (v.type === "pelicula" && v.project) mk("🛠 Pedir correcciones", async () => {
     const notes = prompt("¿Qué hay que corregir? Di la escena o el segundo y qué cambiar (el resto se mantiene igual).");
     if (!notes?.trim()) return;
     try { const { id } = await api("/api/film/fix", { path: v.path, notes }); closeModal(); pollRuns(); bgRun(id, "Corregir película"); toast("Codex corrige la película…"); } catch (e) { toast(e.message, true); }
   }).title = "Codex retoma la película, hace solo esos cambios y la vuelve a renderizar (gasta poco: esfuerzo bajo)";
   if (v.type === "pelicula") mk("🔁 Rehacer", () => { closeModal(); go("guion", { recreate: v.path }); }).title = "Abre «Película por guion» con el mismo guion, estilo y ajustes, listo para cambiar lo que quieras y volver a hacerla";
-  mk("🎙 Poner voz", () => { closeModal(); go("voz", v.path); }).title = "Añade una voz clonada que diga tu texto; se guarda como un video nuevo";
+  mk("🎛 Cambiar narrador, música o subtítulos", () => { closeModal(); go("post", v.path); }).title = "Cambia el narrador, la música o los subtítulos, o quita el audio; se guarda como un video nuevo";
+  mk("🎙 Poner voz clonada", () => { closeModal(); go("voz", v.path); }).title = "Añade una voz clonada que diga tu texto; se guarda como un video nuevo";
   { const db = mk(v.drive ? "✓ En Drive" : "☁ Subir a Drive", () => uploadDrive(v.path, db)); db.title = v.drive ? "Ya está en tu Drive; pulsa para subirlo otra vez (lo reemplaza)" : "Lo sube a tu Google Drive"; }
   mk("📤 Enviar a TikTok", () => tiktokDialog(v)).title = "Lo sube como borrador a la bandeja de tu app de TikTok, ahora o a la hora que elijas";
   mk("🗑 Eliminar", () => confirmDelete([v], afterDelete)).classList.add("danger");
@@ -2208,13 +2373,13 @@ async function upload(items, slotId) {
 // ===================== Navegación y estructura (diseño de Stitch) =====================
 const enc = encodeURIComponent;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const VIEWS = ["inicio", "hacer", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "clip", "voz", "drive", "descargas", "tiktok", "marketing", "musica", "ajustes", "estado"];
+const VIEWS = ["inicio", "hacer", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "clip", "voz", "drive", "descargas", "reverse", "post", "tiktok", "marketing", "musica", "ajustes", "estado"];
 // Cada pantalla pertenece a una de las 6 entradas del menú; las demás se alcanzan por sus pestañas internas.
-const NAVMAP = { inicio: "inicio", hacer: "hacer", reel: "hacer", crear: "hacer", motion: "hacer", guion: "hacer", clip: "hacer", voz: "hacer", videos: "biblioteca", drive: "biblioteca", descargas: "biblioteca", musica: "biblioteca", marketing: "publicar", tiktok: "publicar", clientes: "clientes", cliente: "clientes", ajustes: "ajustes", estado: "estado" };
+const NAVMAP = { inicio: "inicio", hacer: "hacer", reel: "hacer", crear: "hacer", motion: "hacer", guion: "hacer", clip: "hacer", voz: "hacer", videos: "biblioteca", drive: "biblioteca", descargas: "biblioteca", reverse: "biblioteca", post: "biblioteca", musica: "biblioteca", marketing: "publicar", tiktok: "publicar", clientes: "clientes", cliente: "clientes", ajustes: "ajustes", estado: "estado" };
 const ALIAS = { biblioteca: "videos", publicar: "marketing" };   // lo que abre cada entrada del menú que no es una pantalla
 const SUBTABS = {
   hacer: [["reel", "Subtitular un reel"], ["crear", "Video con música e imágenes"], ["motion", "Motion graphics"], ["guion", "Película por guion"], ["clip", "Videoclip con letra"], ["voz", "Clonar voz"]],
-  biblioteca: [["videos", "Videos"], ["drive", "Drive"], ["descargas", "Descargas"], ["musica", "Música"]],
+  biblioteca: [["videos", "Videos"], ["drive", "Drive"], ["descargas", "Descargas"], ["musica", "Música"], ["reverse", "Reverse"], ["post", "Posproducción"]],
   publicar: [["marketing", "Marketing"], ["tiktok", "TikTok"]],
 };
 const initials = (s) => String(s ?? "?").split(/[\s-_]+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
@@ -2235,7 +2400,7 @@ function go(view, arg) {
   if (location.hash !== hash) history.replaceState(null, "", hash);
   $("#main").scrollTop = 0;
   watchSubTabs(view);
-  ({ estado: renderEstado, inicio: renderHome, hacer: renderHacer, tiktok: renderTikTokView, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, clip: renderClip, voz: renderVoz, drive: renderDrive, descargas: renderDescargas, marketing: renderMarketing, musica: renderMusica, ajustes: renderAjustes })[view](arg);
+  ({ estado: renderEstado, inicio: renderHome, hacer: renderHacer, tiktok: renderTikTokView, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, clip: renderClip, voz: renderVoz, drive: renderDrive, descargas: renderDescargas, reverse: renderReverse, post: renderPost, marketing: renderMarketing, musica: renderMusica, ajustes: renderAjustes })[view](arg);
 }
 $$(".nav2 button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go); });
@@ -2354,7 +2519,7 @@ $("#gSearch").onsubmit = (e) => { e.preventDefault(); const f = $("#gRes button"
 async function renderHome() {
   const v = $("#v-inicio");
   v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Estudio</span><h1>¿Qué creamos hoy?</h1></div><span class="grow"></span><button class="btn" id="hCreate2">Video con música e imágenes</button><button class="cta-big" id="hCreate">🎬 Crear reel con subtítulos</button></div>
-    <div class="stats"><div class="stat"><b id="sC">0</b><span>Clientes</span></div><div class="stat"><b id="sV">0</b><span>Videos listos</span></div><div class="stat"><b id="sM">0</b><span>Canciones</span></div><div class="stat"><b id="sP">0</b><span>En proceso</span></div></div>
+    <div class="stats"><button class="stat" type="button" data-go="clientes"><b id="sC">0</b><span>Clientes</span></button><button class="stat" type="button" data-go="videos"><b id="sV">0</b><span>Videos listos</span></button><button class="stat" type="button" data-go="musica"><b id="sM">0</b><span>Canciones</span></button><div class="stat"><b id="sP">0</b><span>En proceso</span></div></div>
     <div class="two"><div><div class="page-h" style="margin-bottom:12px"><h2 class="sec-t">Clientes</h2><span class="grow"></span><button class="linkbtn" data-go="clientes">Ver todos →</button></div><div class="grid-cards" id="hClients"></div></div>
     <div><div class="page-h" style="margin-bottom:12px"><h2 class="sec-t">En proceso</h2></div><div class="runs runs-box"></div></div></div>
     <div class="page-h" style="margin:26px 0 12px"><h2 class="sec-t">Últimos videos</h2><span class="grow"></span><button class="linkbtn" data-go="videos">Ver todos →</button></div><div class="strip2" id="hVids"></div>`;
@@ -2978,11 +3143,11 @@ async function renderMarketing() {
       <div id="mkOut"></div></section>
     <div class="mk-grid">
       <section class="card2"><div class="wz-card-h"><h3><span class="mk-n">2</span> Cuándo subir</h3></div>
-        <div class="mk-week" id="mkWeek"></div>
-        <span class="mk-lbl" style="margin-top:14px">Tus franjas · escribe <code>21:00</code> o <code>sáb 12:00</code> y pulsa Enter</span><div class="mk-chips" id="mkSlots"></div>
+        <p class="mk-next" id="mkWeek"></p>
+        <span class="mk-lbl">Tus horarios · escribe <code>21:00</code> o <code>sáb 12:00</code> y pulsa Enter</span><div class="mk-chips" id="mkSlots"></div>
         <div class="mk-presets"><span class="hint">Probar:</span><button type="button" data-p="08:00">Mañana 08:00</button><button type="button" data-p="13:00">Mediodía 13:00</button><button type="button" data-p="21:00">Noche 21:00</button><button type="button" data-p="sáb 12:00">Sáb 12:00</button></div>
         <label class="field" style="margin-top:12px">Zona horaria de tu audiencia<input id="mkTz" placeholder="Ej.: Lima (UTC−5)" /></label>
-        <p class="hint" style="margin:10px 0 0">Los estudios se contradicen (Buffer: sáb, lun, dom · Sprout: mar–jue por la tarde). Prueba 2–3 franjas 3 semanas y quédate con las 2 que más retención den.</p></section>
+        </section>
       <section class="card2"><div class="wz-card-h"><h3><span class="mk-n">3</span> Banco de hashtags</h3></div>
         <p class="hint" style="margin:0 0 6px">Usa <b>3 a 5</b> por video, mezclados. Evita #fyp y #viral.</p>
         ${MK_CATS.map(([k, label]) => `<span class="mk-lbl">${label}</span><div class="mk-chips" id="mkH-${k}"></div>`).join("")}</section>
@@ -3002,7 +3167,9 @@ async function renderMarketing() {
   const drawWeek = () => {
     const { days, next } = mkWeek(D().slots);
     $("#mkNext").innerHTML = next ? `Próximo hueco: <b>${next.i === 0 ? "hoy" : next.i === 1 ? "mañana" : MK_DAYN[next.at.getDay()]} ${mkFmt({ h: next.h, m: next.m })}</b>` : "";
-    $("#mkWeek").innerHTML = days.map(({ d, times }, i) => `<div class="mk-day${i === 0 ? " today" : ""}"><b>${["D", "L", "M", "X", "J", "V", "S"][d.getDay()]}</b><small>${d.getDate()}</small>${times.length ? times.map((t) => `<span class="${next && t.at.getTime() === next.at.getTime() ? "nx" : ""}">${String(t.h).padStart(2, "0")}:${String(t.m).padStart(2, "0")}</span>`).join("") : "<em>—</em>"}</div>`).join("");
+    const cuando = (d, i) => (i === 0 ? "hoy" : i === 1 ? "mañana" : MK_DAYN[d.getDay()]);
+    const prox = days.flatMap(({ d, times }, i) => times.filter((t) => t.at > new Date()).map((t) => `${cuando(d, i)} ${mkFmt({ h: t.h, m: t.m })}`)).slice(0, 6);
+    $("#mkWeek").innerHTML = prox.length ? `<span>Próximos huecos:</span> ${prox.join(" · ")}` : "Añade al menos una franja para ver tus próximos huecos.";
   };
   const normSlot = (x) => { const s = mkParseSlot(x); if (!s) { toast(`«${x}» no es una franja válida. Usa 21:00 o sáb 12:00.`, true); return ""; } return mkFmt(s); };
   const normTag = (x) => x.replace(/^#+/, "").replace(/[^\p{L}\p{N}_]/gu, "");
@@ -4256,6 +4423,199 @@ function bindFetch() {
 // ===================== Ajustes =====================
 
 // ===================== Estado de la app =====================
+// ===================== Reverse: de qué está compuesto un video =====================
+const rv = { id: null, timer: null };
+const rvUrl = (id, f) => `/api/reverse/file?id=${enc(id)}&f=${enc(f)}`;
+const rvT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+async function renderReverse() {
+  const v = $("#v-reverse");
+  v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Biblioteca</span><h1>Reverse de video</h1><p class="hint" style="margin:6px 0 0;max-width:660px">Pega un enlace o sube un archivo y mira de qué está hecho: planos, imagen, cámara, voz, música, efectos y texto, y cómo rehacerlo aquí. Tarda varios minutos. La explicación usa tu sesión de Claude.</p></div></div>
+    <section class="card2"><form id="rvForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input id="rvUrl" placeholder="https://youtube.com/shorts/…" style="flex:1;min-width:260px" />
+      <input id="rvFile" type="file" accept=".mp4,.mov,.webm,video/*" />
+      <label class="hint"><input type="checkbox" id="rvIA" checked /> Explicar con IA</label>
+      <button class="btn" type="submit">Analizar</button></form>
+      <div id="rvJob"></div></section>
+    <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>Videos analizados</h3></div><div id="rvList" style="display:flex;gap:8px;flex-wrap:wrap"></div></section>
+    <div id="rvFicha"></div>`;
+  $("#rvForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const file = $("#rvFile").files[0], verIA = $("#rvIA").checked;
+    try {
+      let origen = $("#rvUrl").value.trim();
+      if (file) {
+        const r = await (await fetch(`/api/reverse/upload?file=${enc(file.name)}`, { method: "POST", body: file })).json();
+        if (r.error) throw new Error(r.error);
+        origen = r.origen;
+      }
+      if (!origen) throw new Error("Pega un enlace o elige un archivo");
+      await api("/api/reverse/start", { origen, verIA });
+      rvPoll();
+    } catch (err) { toast(err.message, true); }
+  };
+  await rvList(); rvPoll();
+  if (rv.id) rvOpen(rv.id);
+}
+
+async function rvList() {
+  const { items } = await api("/api/reverse/list");
+  const box = $("#rvList");
+  box.innerHTML = items.length ? items.map((x) => `<button type="button" class="btn" data-rv="${esc(x.id)}">${esc(x.titulo)}</button>`).join("") : `<p class="hint">Todavía no hay ninguno.</p>`;
+  box.querySelectorAll("[data-rv]").forEach((b) => (b.onclick = () => rvOpen(b.dataset.rv)));
+}
+
+async function rvPoll() {
+  clearTimeout(rv.timer);
+  const { job } = await api("/api/reverse/status").catch(() => ({}));
+  const box = $("#rvJob"); if (!box || !job) return;
+  const antes = box.dataset.estado;
+  box.dataset.estado = job.estado;
+  box.innerHTML = job.estado === "en curso" ? `<p class="hint">Analizando… ${esc(job.paso ?? "")}</p>`
+    : job.estado === "error" ? `<pre class="log">${esc(job.error)}</pre>` : "";
+  if (job.estado === "en curso") rv.timer = setTimeout(() => state.tab === "reverse" && rvPoll(), 3000);
+  else if (antes === "en curso") { await rvList(); if (job.id) rvOpen(job.id); }
+}
+
+async function rvOpen(id) {
+  let d; try { d = await api(`/api/reverse/ficha?id=${enc(id)}`); } catch (e) { return toast(e.message, true); }
+  rv.id = id;
+  const m = d.medidas, capas = d.ia?.capas ?? [], que = Object.fromEntries((d.ia?.planos ?? []).map((p) => [p.n, p.que_se_ve]));
+  $("#rvFicha").innerHTML = `<section class="card2" style="margin-top:14px">
+    <h2 style="margin:0 0 6px">${esc(d.titulo)}</h2><p>${esc(d.ia?.en_una_frase ?? "Sin explicación de la IA todavía.")}</p>
+    ${d.ia ? "" : `<button class="btn" type="button" id="rvExplicar">Explicar con IA</button>`}
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px">
+      ${d.video ? `<video controls preload="metadata" src="${rvUrl(id, "video")}" style="width:220px;border-radius:10px;background:#000"></video>` : ""}
+      <table style="border-collapse:collapse;font-size:13px;align-self:flex-start">${m.map(([k, val]) => `<tr><td class="hint" style="padding:3px 14px 3px 0">${esc(k)}</td><td>${esc(val)}</td></tr>`).join("")}</table>
+    </div></section>
+    ${capas.length ? `<div class="gu-ideas">${capas.map((c) => `<div class="gu-idea"><b>${esc(c.capa)}</b><p>${esc(c.contenido)}</p><p class="hint">Cómo rehacerlo: ${esc(c.como_hacerlo)}</p><small class="hint">Confianza ${esc(c.confianza)}</small></div>`).join("")}</div>` : ""}
+    ${d.pistas.length ? `<section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>Audio separado</h3></div>${d.pistas.map((p) => `<div style="display:flex;gap:10px;align-items:center;margin-bottom:6px"><span style="width:90px">${esc(p.nombre)}</span><audio controls preload="none" src="${rvUrl(id, p.archivo)}"></audio></div>`).join("")}</section>` : ""}
+    <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>Plano por plano</h3></div><div class="gu-ideas">
+      ${d.planos.map((p) => `<div class="gu-idea">${p.foto ? `<img loading="lazy" src="${rvUrl(id, p.foto)}" style="width:100%;height:200px;object-fit:contain;background:#000;border-radius:6px" />` : ""}<b>${p.n} · ${rvT(p.desde)}–${rvT(p.hasta)} (${p.dura.toFixed(1)} s)</b><p>${esc(que[p.n] ?? "")}</p><small class="hint">${esc([p.tipo, p.entra].filter(Boolean).join(" · "))}</small></div>`).join("")}
+    </div></section>
+    <p style="margin-top:12px">${d.informe ? `<a href="${rvUrl(id, "report.html")}" target="_blank">Abrir el informe completo (en inglés)</a>` : ""}</p>`;
+  const b = $("#rvExplicar");
+  if (b) b.onclick = async () => { b.disabled = true; b.textContent = "Explicando… (1–2 min)"; try { await api("/api/reverse/explicar", { id }); rvOpen(id); } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = "Explicar con IA"; } };
+}
+
+// ===================== Posproducción: audio y ajustes de un video ya hecho =====================
+const pp = { d: null, timer: null };
+const ppSrc = (r) => `/api/post/file?f=${enc(r)}&t=${Date.now()}`;
+const ppCorto = (r) => r.replace(/^output[\/\\]/, "").replace(/\.audio\.json$/, "");
+
+async function renderPost(arg) {
+  const v = $("#v-post");
+  v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Biblioteca</span><h1>Posproducción</h1><p class="hint" style="margin:6px 0 0;max-width:660px">Elige cualquier video de tu biblioteca y cambia su narrador, añade subtítulos, cambia la música o quítale el audio. Cada vez se crea un video nuevo; el original no se toca.</p></div></div>
+    <section class="card2"><div class="wz-card-h"><h3><span class="stepn">1</span> Elige el video</h3><span class="grow"></span><input id="ppQ" type="search" placeholder="Buscar por nombre…" aria-label="Buscar video" style="max-width:240px" /></div>
+      <div class="pp-grid" id="ppGrid" role="listbox" aria-label="Videos de la biblioteca"></div></section>
+    <div id="ppForm"></div><div id="ppJob"></div>`;
+  const [l, lib] = await Promise.all([api("/api/post/list").catch(() => null), state.videos?.length ? { videos: state.videos } : api("/api/videos").catch(() => ({ videos: [] }))]);
+  if (!l) $("#ppGrid").insertAdjacentHTML("beforebegin", '<p class="log" style="color:var(--warn)">La fábrica que está corriendo es anterior a esta pantalla y todavía no sabe editar videos. Reinicia <code>npm run ui</code> (cuando no haya películas generándose) y recarga.</p>');
+  pp.lista = l ?? { hojas: [], videos: [], voces: [], audios: [], canciones: [] }; const todos = (lib.videos ?? []).filter((x) => x.path.endsWith(".mp4"));
+  const conHoja = new Set(l.hojas.map((h) => h.ruta.replace(/\.audio\.json$/, "")));
+  const pintar = () => {
+    const q = $("#ppQ").value.trim().toLowerCase(), g = $("#ppGrid");
+    const vs = todos.filter((x) => !q || `${x.name} ${x.client ?? ""}`.toLowerCase().includes(q));
+    g.innerHTML = "";
+    vs.slice(0, 120).forEach((x) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "pp-card"; b.setAttribute("role", "option"); b.dataset.p = x.path;
+      b.classList.toggle("on", pp.sel === x.path); b.setAttribute("aria-selected", pp.sel === x.path);
+      b.innerHTML = `<img loading="lazy" alt=""><span class="pp-n"></span><small>${conHoja.has("output/" + x.path.replace(/\.mp4$/, "")) ? "con su narración guardada" : x.audio ? "con sonido" : "sin sonido"} · ${Math.round(x.duration || 0)} s</small>`;
+      $("img", b).src = posterUrl(x); $(".pp-n", b).textContent = x.name;
+      b.onclick = () => { pp.sel = x.path; $$(".pp-card", g).forEach((c) => { c.classList.toggle("on", c === b); c.setAttribute("aria-selected", c === b); }); ppAbrir({ video: "output/" + x.path }).then(() => $("#ppForm").scrollIntoView({ behavior: "smooth", block: "start" })); };
+      g.append(b);
+    });
+    if (!vs.length) g.innerHTML = '<p class="hint">No hay videos con ese nombre.</p>';
+  };
+  $("#ppQ").oninput = pintar; pintar();
+  if (typeof arg === "string" && arg) { pp.sel = arg; pintar(); ppAbrir({ video: "output/" + arg }); }
+  ppPoll();
+}
+
+async function ppAbrir(q) {
+  let d; try { d = await api(`/api/post/open?${new URLSearchParams(q)}`); } catch (e) { return toast(e.message, true); }
+  pp.d = d;
+  const audios = (sel, vacio) => `<option value="">${vacio}</option>` + pp.lista.audios.map((a) => `<option value="${esc(a)}"${a === sel ? " selected" : ""}>${esc(ppCorto(a).replace("_audios/", ""))}</option>`).join("");
+  const rango = (id, etiqueta, val, max) => `<label class="slider-row" style="display:flex;align-items:center;gap:10px;margin-top:8px;max-width:520px"><span style="width:170px">${etiqueta}</span><input type="range" id="${id}" min="0" max="${max}" step="0.01" value="${val}" /><output>${val}</output></label>`;
+  $("#ppForm").innerHTML = `<section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3><span class="stepn">2</span> ¿Qué quieres cambiar?</h3></div>
+      <div class="row" style="margin:0"><button class="btn" type="button" data-pa="voz">Cambiar el narrador</button><button class="btn" type="button" data-pa="subs">Añadir subtítulos</button><button class="btn" type="button" data-pa="musica">Cambiar la música</button><label><input type="checkbox" id="ppMudo" /> Quitar todo el audio</label></div>
+      <p class="hint" id="ppAviso" style="margin:10px 0 0">Elige un atajo o ajusta lo que quieras abajo. Solo se cambia lo que toques.</p></section>
+    <section class="card2" style="margin-top:14px;display:flex;gap:16px;flex-wrap:wrap">
+      <video controls preload="metadata" src="${ppSrc(d.video)}" style="width:220px;border-radius:10px;background:#000"></video>
+      <p class="hint" style="max-width:420px">Imagen base: ${esc(ppCorto(d.video))}<br>${d.total.toFixed(1)} s · ${d.ancho}×${d.alto} · ${d.conAudio ? "con sonido" : "sin sonido"}</p></section>
+    <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>Narrador</h3></div>
+      <div class="row"><label class="field">Voz<select id="ppVoz">${pp.lista.voces.map((x) => `<option value="${x}"${x === d.voz ? " selected" : ""}>${x[1] === "m" || x[0] === "M" ? "Hombre" : "Mujer"} ${x[0] === "e" ? `Kokoro ${x.slice(3)} (VoiceStudio)` : x}</option>`).join("")}</select></label>
+        <button class="btn" type="button" id="ppOir">▶ Oír esta voz</button><audio id="ppMuestra" controls hidden></audio></div>
+      <div id="ppFrases" style="margin-top:10px"></div><button class="btn" type="button" id="ppMas">＋ Añadir frase</button>
+      <div class="row" style="margin-top:12px"><label class="field">O usar tu propia grabación (reemplaza la voz y el texto)<select id="ppVozFile">${audios(d.vozArchivo, "No, usar la voz de arriba")}</select></label><label class="field">Subir audio<input type="file" id="ppUp" accept="audio/*" /></label></div></section>
+    <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>Música y volúmenes</h3></div>
+      <div class="row"><label class="field">Música<select id="ppMus">${[["generada", "Compuesta por la fábrica"], ["cancion", "Una canción de mi biblioteca"], ["archivo", "Un archivo mío"], ["ninguna", "Sin música"]].map(([k, t]) => `<option value="${k}"${k === d.musica ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label class="field" id="ppCancionBox" hidden>Canción<select id="ppCancion">${(pp.lista.canciones ?? []).map((c) => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join("")}</select></label>
+        <label class="field" id="ppMusFileBox">Archivo de música<select id="ppMusFile">${audios(d.musicaArchivo, "Elige un audio subido")}</select></label></div>
+      ${rango("ppNvoz", "Volumen de la voz", d.niveles.voz, 3)}${rango("ppNmus", "Volumen de la música", d.niveles.musica, 1)}${d.conAudio ? rango("ppNorig", "Sonido original del video", d.niveles.original, 2) : ""}</section>
+    <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>Imagen</h3></div>
+      <label class="hint" style="display:block;margin-bottom:10px"><input type="checkbox" id="ppSubs"${d.subtitulos ? " checked" : ""}${d.ancho === 1080 && d.alto === 1920 ? "" : " disabled"} /> Grabar subtítulos (solo en 1080×1920)</label>
+      <label class="field">Parpadeos de ojos en estos segundos<input id="ppBlink" value="${esc(d.parpadeos)}" placeholder="Ej.: 8, 16, 24" /></label></section>
+    <p class="pp-bar"><button class="btn primary" type="button" id="ppGo">Montar video nuevo</button></p>`;
+  const secs = () => $$("#ppForm > section.card2").slice(2);
+  const sync = () => { const m = $("#ppMudo").checked; secs().forEach((x) => { x.style.opacity = m ? ".35" : ""; x.inert = m; }); $("#ppGo").textContent = m ? "Quitar el audio y guardar video nuevo" : "Montar video nuevo"; if (m) $("#ppAviso").textContent = "Se creará una copia sin sonido, sin recodificar la imagen."; };
+  $("#ppMudo").onchange = sync;
+  const musUi = () => { const k = $("#ppMus").value; $("#ppCancionBox").hidden = k !== "cancion"; $("#ppMusFileBox").hidden = k !== "archivo"; };
+  $("#ppMus").onchange = musUi; musUi();
+  $$("[data-pa]").forEach((bt) => (bt.onclick = () => {
+    $("#ppMudo").checked = false; sync();
+    const k = bt.dataset.pa;
+    if (k === "voz") { $("#ppVoz").scrollIntoView({ block: "center", behavior: "smooth" }); $("#ppVoz").focus(); $("#ppAviso").textContent = "Elige otra voz, pulsa «Oír esta voz» para probarla y monta."; }
+    if (k === "musica") { $("#ppMus").scrollIntoView({ block: "center", behavior: "smooth" }); $("#ppMus").focus(); $("#ppAviso").textContent = "Elige la música y sus volúmenes."; }
+    if (k === "subs") { const c = $("#ppSubs"); if (c.disabled) return toast("Los subtítulos solo se graban en videos de 1080×1920", true); c.checked = true; c.scrollIntoView({ block: "center", behavior: "smooth" }); $("#ppAviso").textContent = $$("#ppFrases .pp-tx").some((x) => x.value.trim()) ? "Los subtítulos salen del texto del narrador. Pulsa montar." : "Los subtítulos salen del texto del narrador: escribe qué dice en «Narrador» y monta."; }
+  }));
+
+  const fila = (f = { at: 0, text: "" }) => {
+    const r = document.createElement("div"); r.className = "row"; r.style.marginBottom = "6px";
+    r.innerHTML = `<input type="number" class="pp-at" step="0.1" min="0" value="${f.at}" title="Segundo en que empieza" style="width:90px" /><input class="pp-tx" value="${esc(f.text)}" placeholder="Lo que dice el narrador" style="flex:1;min-width:220px" /><button class="btn" type="button" aria-label="Quitar frase">✕</button>`;
+    $("button", r).onclick = () => r.remove();
+    $("#ppFrases").append(r);
+  };
+  d.frases.forEach(fila);
+  $("#ppMas").onclick = () => { const u = $$("#ppFrases .pp-at").at(-1); fila({ at: u ? Math.min(d.total - 1, +(Number(u.value) + 8).toFixed(1)) : 0.4, text: "" }); };
+  $$("#ppForm input[type=range]").forEach((i) => (i.oninput = () => (i.nextElementSibling.textContent = i.value)));
+  $("#ppOir").onclick = async (e) => {
+    const b = e.target; b.disabled = true; b.textContent = "Generando…";
+    try { const r = await api("/api/post/sample", { voz: $("#ppVoz").value, texto: $("#ppFrases .pp-tx")?.value }); const a = $("#ppMuestra"); a.src = ppSrc(r.ruta); a.hidden = false; a.play().catch(() => {}); }
+    catch (err) { toast(err.message, true); }
+    b.disabled = false; b.textContent = "▶ Oír esta voz";
+  };
+  $("#ppUp").onchange = async () => {
+    const f = $("#ppUp").files[0]; if (!f) return;
+    const r = await (await fetch(`/api/post/upload?file=${enc(f.name)}`, { method: "POST", body: f })).json();
+    if (r.error) return toast(r.error, true);
+    if (!pp.lista.audios.includes(r.ruta)) { pp.lista.audios.push(r.ruta); for (const id of ["#ppVozFile", "#ppMusFile"]) $(id).add(new Option(ppCorto(r.ruta).replace("_audios/", ""), r.ruta)); }
+    toast("Audio subido: elígelo como narración o como música");
+  };
+  $("#ppGo").onclick = async () => {
+    const form = {
+      hoja: d.hoja, video: d.video, voz: $("#ppVoz").value, vozArchivo: $("#ppVozFile").value,
+      frases: $$("#ppFrases .row").map((r) => ({ at: $(".pp-at", r).value, text: $(".pp-tx", r).value })),
+      musica: $("#ppMus").value, musicaArchivo: $("#ppMusFile").value, musicaId: $("#ppCancion")?.value,
+      niveles: { voz: $("#ppNvoz").value, musica: $("#ppNmus").value, original: $("#ppNorig")?.value ?? 0 },
+      subtitulos: $("#ppSubs").checked, parpadeos: $("#ppBlink").value, sinAudio: $("#ppMudo").checked,
+    };
+    if (form.musica === "archivo" && !form.musicaArchivo) return toast("Elige el archivo de música", true);
+    try { await api("/api/post/render", form); $("#ppJob").dataset.estado = "en curso"; ppPoll(); } catch (e) { toast(e.message, true); }
+  };
+}
+
+async function ppPoll() {
+  clearTimeout(pp.timer);
+  const { job } = await api("/api/post/status").catch(() => ({}));
+  const box = $("#ppJob"); if (!box || !job) return;
+  if (job.estado === "en curso") { box.innerHTML = `<section class="card2" style="margin-top:14px"><p class="hint">Montando… tarda menos de un par de minutos.</p></section>`; pp.timer = setTimeout(() => state.tab === "post" && ppPoll(), 2000); return; }
+  box.innerHTML = job.estado === "error" ? `<pre class="log">${esc(job.log)}</pre>`
+    : `<section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>Listo: ${esc(ppCorto(job.salida))}</h3></div><video controls src="${ppSrc(job.salida)}" style="width:260px;border-radius:10px;background:#000"></video>
+      ${/⚠/.test(job.log) ? `<pre class="log">${esc(job.log.split("\n").filter((x) => x.includes("⚠")).join("\n"))}</pre>` : ""}<p><button class="btn" type="button" id="ppSeguir">Seguir ajustando este</button></p></section>`;
+  const b = $("#ppSeguir"); if (b) b.onclick = () => { $("#ppJob").innerHTML = ""; ppAbrir(job.hoja ? { hoja: job.hoja } : { video: job.salida }); };
+}
+
 async function renderEstado() {
   const v = $("#v-estado");
   v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Diagnóstico</span><h1>Estado</h1></div><button class="btn" id="stTests" type="button">▶ Correr pruebas</button></div><p class="hint">Cargando…</p>`;
@@ -4626,7 +4986,7 @@ async function renderVoz(videoPath) {
       if (!r.ok) throw new Error(j.error || "no se pudo clonar");
       d.voces.push({ id: j.id, nombre: j.nombre, clonada: true, muestra: null });
       const o = new Option(j.nombre, j.id); $("#voVoz").prepend(o); $("#voVoz").value = j.id;
-      $("#voName").value = ""; $("#voFiles").value = ""; $("#voOk").checked = false;
+      $("#voName").value = ""; $("#voFiles").value = ""; $("#voFiles").dispatchEvent(new Event("change")); $("#voOk").checked = false;
       toast(j.verificar ? "Voz creada: ElevenLabs pide verificarla en su web antes de usarla" : "Voz clonada");
     });
   };
@@ -4921,6 +5281,12 @@ async function tiktokDialog(v) {
     </div>
     <div class="ly-head ly-foot"><button class="btn" id="tkNo">Cancelar</button><button class="btn primary" id="tkGo">Enviar</button></div>`;
   $(".ly-head .hint", dlg).textContent = `${v.name} → ${s.user?.name || "tu cuenta"}`;
+  if (v.caption?.selected) {
+    const cp = document.createElement("div"); cp.className = "vd-cap-opt";
+    cp.innerHTML = `<p></p><button class="btn" type="button">Copiar</button>`;
+    $("p", cp).textContent = pieDe(v.caption.selected); $("button", cp).onclick = () => copiarPie(pieDe(v.caption.selected));
+    $(".tk-when", dlg).append(cp);
+  }
   const at = $("#tkAt", dlg); at.value = local(def); at.min = local(new Date());
   at.onfocus = () => { $('input[value="later"]', dlg).checked = true; };
   const sync = () => { $("#tkGo", dlg).textContent = $('input[value="later"]', dlg).checked ? "Programar" : "Enviar ahora"; };
@@ -5170,7 +5536,189 @@ function route() {
   if (old.has("videos") || old.has("v")) return go("videos");
   go("inicio");
 }
+// ---------- selectores de imagen y video ----------
+const peso = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
+function filePick(inp) {
+  inp.dataset.pick = "1";
+  const acepta = inp.accept, que = /audio/.test(acepta) ? (/video/.test(acepta) ? "audios o videos" : inp.multiple ? "audios" : "audio") : /image/.test(acepta) ? (inp.multiple ? "imágenes" : "imagen") : inp.multiple ? "videos" : "video";
+  const box = document.createElement("span"); box.className = "filepick";
+  box.innerHTML = `<span class="fp-thumb"></span><span class="fp-t"><b></b><small></small></span><button type="button" class="btn fp-x" title="Quitar" aria-label="Quitar">✕</button>`;
+  inp.before(box); box.prepend(inp);
+  inp.setAttribute("aria-label", `Elegir ${que}`);
+  const thumb = $(".fp-thumb", box); let url = null;
+  const pintar = () => {
+    const files = [...inp.files], f = files[0];
+    if (url) URL.revokeObjectURL(url);
+    url = f && /^(image|video)\//.test(f.type) ? URL.createObjectURL(f) : null;
+    thumb.innerHTML = url ? (f.type.startsWith("image/") ? `<img alt="" src="${url}">` : `<video muted playsinline preload="auto" src="${url}#t=1"></video>`) : f ? "🎵" : "＋";
+    $("b", box).textContent = f ? files.map((x) => x.name).join(" · ") : `Elegir ${que}`;
+    $("small", box).textContent = f ? `${peso(files.reduce((n, x) => n + x.size, 0))} · clic para cambiar` : "o arrastra aquí";
+    $(".fp-x", box).hidden = !f;
+  };
+  inp.addEventListener("change", pintar);
+  inp.addEventListener("dragenter", () => box.classList.add("over"));
+  inp.addEventListener("dragleave", () => box.classList.remove("over"));
+  inp.addEventListener("drop", (e) => {   // al soltar, el navegador no mira «accept»: se revisa aquí
+    box.classList.remove("over"); e.stopPropagation();
+    const vale = (f) => acepta.split(",").some((a) => { a = a.trim().toLowerCase(); return a.startsWith(".") ? f.name.toLowerCase().endsWith(a) : a.endsWith("/*") ? f.type.startsWith(a.slice(0, -1)) : f.type === a; });
+    const files = [...e.dataTransfer.files];
+    if (!files.every(vale) || (!inp.multiple && files.length > 1)) { e.preventDefault(); toast(`Aquí solo va: ${que}`, true); }
+  });
+  $(".fp-x", box).onclick = (e) => { e.preventDefault(); inp.value = ""; inp.dispatchEvent(new Event("change")); };
+  pintar();
+}
+const filePicks = () => $$('input[type=file]:not([data-pick])').filter((i) => /image|video|audio/.test(i.accept)).forEach(filePick);
+new MutationObserver(filePicks).observe(document.body, { childList: true, subtree: true });
+filePicks();
+
 load().then(() => { route(); pollRuns(); });
+</script>
+<script id="ux-pro-js">
+// Pulido de UX: iconos SVG en vez de emojis, anuncios para lector de pantalla y página actual en el menú.
+(() => {
+  const S = (d) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const ICONS = {
+    clap: S('<path d="M4 9h16v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="m4 9 2.5-5 3 1L7 9M11 6l3 1-2.5 2M15.5 7.5 20 9"/>'),
+    film: S('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>'),
+    spark: S('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>'),
+    cloud: S('<path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9.5a4.2 4.2 0 0 1-.5 8.5z"/>'),
+    music: S('<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'),
+    mic: S('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+    up: S('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'),
+    repeat: S('<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>'),
+    ok: S('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>'),
+    image: S('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5-9 9"/>'),
+    pencil: S('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/>'),
+    help: S('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>'),
+    heart: S('<path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/>'),
+    zap: S('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
+    search: S('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+    bulb: S('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'),
+    cam: S('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>'),
+    warn: S('<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>'),
+    book: S('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/>'),
+    trash: S('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'),
+    save: S('<path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>'),
+    cut: S('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>'),
+    head: S('<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/>'),
+    tool: S('<path d="M14.7 6.3a4 4 0 0 0 5 5L21 12.6 12.6 21a2.1 2.1 0 0 1-3-3L18 9.6z"/><path d="m15 5 4 4"/>'),
+    sliders: S('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
+    eye: S('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    tag: S('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>'),
+    pen: S('<path d="M3 21l3-1 13-13a2.1 2.1 0 0 0-3-3L3 17z"/><path d="m14 6 4 4"/>'),
+  };
+  const MAP = { "🎬": "clap", "🎞": "film", "✨": "spark", "☁": "cloud", "🎵": "music", "🎙": "mic", "📤": "up", "🔁": "repeat", "✅": "ok", "🖼": "image", "✏": "pencil", "✎": "pencil", "📝": "pencil", "❓": "help", "💜": "heart", "⚡": "zap", "🔎": "search", "💡": "bulb", "🎥": "cam", "⚠": "warn", "✍": "pen", "📖": "book", "🗑": "trash", "💾": "save", "✂": "cut", "🎧": "head", "🎤": "mic", "🎶": "music", "🛠": "tool", "🎛": "sliders", "👁": "eye", "🏷": "tag" };
+  const st = document.createElement("style");
+  st.textContent = Object.entries(ICONS).map(([k, v]) => `.ic[data-i="${k}"]{--m:url("data:image/svg+xml,${encodeURIComponent(v)}")}`).join("\n");
+  document.head.append(st);
+  const RE = new RegExp(`(${Object.keys(MAP).join("|")})\\uFE0F?`, "gu");
+  const RT = new RegExp(RE.source, "u");
+  const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "OPTION", "TITLE", "INPUT", "SELECT", "NOSCRIPT"]);
+  function convert(root) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => { const p = n.parentElement; return !p || SKIP.has(p.tagName) || p.classList.contains("ic") || p.isContentEditable || !RT.test(n.data) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } });
+    RE.lastIndex = 0;
+    const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+    for (const n of nodes) {
+      RE.lastIndex = 0; const frag = document.createDocumentFragment(); let last = 0, m; const t = n.data;
+      while ((m = RE.exec(t))) {
+        if (m.index > last) frag.append(t.slice(last, m.index));
+        const s = document.createElement("span"); s.className = "ic"; s.dataset.i = MAP[m[1]]; s.setAttribute("aria-hidden", "true"); s.textContent = m[0]; frag.append(s);
+        last = m.index + m[0].length;
+      }
+      if (last < t.length) frag.append(t.slice(last));
+      n.replaceWith(frag);
+    }
+  }
+  let pend = new Set(), raf = 0;
+  const flush = () => { raf = 0; const items = [...pend]; pend = new Set(); for (const el of items) if (el.isConnected) convert(el); };
+  new MutationObserver((ms) => {
+    for (const m of ms) {
+      if (m.type === "characterData") { const p = m.target.parentElement; if (p && !p.classList.contains("ic")) pend.add(p); }
+      else for (const n of m.addedNodes) { if (n.nodeType === 1 && !n.classList?.contains("ic")) pend.add(n); else if (n.nodeType === 3 && n.parentElement && !n.parentElement.classList.contains("ic")) pend.add(n.parentElement); }
+    }
+    if (pend.size && !raf) raf = requestAnimationFrame(flush);
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  convert(document.body);
+
+  // Lectores de pantalla: avisos del toast y página actual del menú.
+  const t = document.getElementById("toast"); if (t) { t.setAttribute("role", "status"); t.setAttribute("aria-live", "polite"); }
+  const nav = document.querySelector(".nav2");
+  const mark = () => nav?.querySelectorAll("button").forEach((b) => (b.classList.contains("on") ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  if (nav) { new MutationObserver(mark).observe(nav, { attributes: true, subtree: true, attributeFilter: ["class"] }); mark(); }
+  // Enlace para saltar el menú con teclado.
+  const sk = document.createElement("a"); sk.className = "skip"; sk.href = "#main"; sk.textContent = "Saltar al contenido";
+  sk.onclick = (e) => { e.preventDefault(); const m = document.getElementById("main"); m.setAttribute("tabindex", "-1"); m.focus(); };
+  document.body.prepend(sk);
+  // Indicadores de carga: barra superior mientras hay peticiones y rueda en el botón que las lanzó.
+  const bar = document.createElement("div"); bar.id = "ux-bar"; bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-label", "Cargando"); bar.hidden = true; document.body.prepend(bar);
+  let busy = 0, lastBtn = null, barT = 0;
+  addEventListener("click", (e) => { lastBtn = e.target.closest("button.btn, button.primary, button.big"); }, true);
+  const f0 = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const url = String(input?.url ?? input), poll = /\/api\/(status|post\/status|runs|estado|reverse\/status|film\/runs)/.test(url);
+    const post = (init?.method ?? input?.method ?? "GET").toUpperCase() !== "GET", btn = post && !poll ? lastBtn : null;
+    if (!poll) { busy++; clearTimeout(barT); barT = setTimeout(() => { if (busy) bar.hidden = false; }, 250); }
+    if (btn && !btn.classList.contains("is-loading")) { btn.classList.add("is-loading"); btn.setAttribute("aria-busy", "true"); }
+    const fin = () => { if (!poll && --busy <= 0) { busy = 0; clearTimeout(barT); bar.hidden = true; } if (btn) { btn.classList.remove("is-loading"); btn.removeAttribute("aria-busy"); } };
+    return f0(input, init).finally(fin);
+  };
+  // Procesos por pasos: las pantallas con tarjetas numeradas («1 · …», «2 · …») muestran un paso a la vez.
+  const STEP_VIEWS = ["guion", "clip", "voz"], stepNow = {};
+  const stepify = (view) => {
+    const sec = document.getElementById("v-" + view); if (!sec || sec.hidden) return;
+    const num = /^\s*\d+\s*[·.]\s*/;
+    const cards = [...sec.children].filter((e) => e.matches("section.card2") && num.test(e.querySelector("h3")?.textContent ?? ""));
+    const old = sec.querySelector(":scope > .st-wrap"), key = cards.map((c) => c.querySelector("h3").textContent).join("|");
+    if (cards.length < 2) { old?.remove(); sec.querySelector(":scope > .st-nav")?.remove(); return; }
+    if (old && old.dataset.key === key && cards.every((c) => c.isConnected)) return;
+    old?.remove(); sec.querySelector(":scope > .st-nav")?.remove();
+    const names = cards.map((c) => c.querySelector("h3").textContent.replace(num, "").trim());
+    const wrap = document.createElement("div"); wrap.className = "st-wrap"; wrap.dataset.key = key;
+    wrap.innerHTML = `<ol class="stepper">${names.map((n, i) => `${i ? '<li class="sep"></li>' : ""}<li data-step="${i + 1}" tabindex="0" role="button"><i>${i + 1}</i><span></span></li>`).join("")}</ol>`;
+    wrap.querySelectorAll("li[data-step] span").forEach((s, i) => (s.textContent = names[i]));
+    const nav = document.createElement("div"); nav.className = "st-nav";
+    nav.innerHTML = '<button class="btn" type="button" data-a="prev">← Atrás</button><span class="grow"></span><button class="btn primary" type="button" data-a="next"></button>';
+    const anchor = sec.querySelector(":scope > .chips") ?? sec.querySelector(":scope > .page-h");
+    (anchor ?? cards[0]).after(wrap); cards.at(-1).after(nav);
+    const extras = [...sec.children].filter((e) => e.matches("section.card2") && !cards.includes(e));
+    const show = (n) => {
+      n = Math.max(1, Math.min(cards.length, n)); stepNow[view] = n;
+      cards.forEach((c, i) => c.classList.toggle("st-hide", i + 1 !== n));
+      extras.forEach((c) => c.classList.toggle("st-hide", n !== 1));
+      wrap.querySelectorAll("li[data-step]").forEach((li) => { const i = +li.dataset.step; li.classList.toggle("on", i === n); li.classList.toggle("done", i < n); li.setAttribute("aria-current", i === n ? "step" : "false"); });
+      nav.querySelector('[data-a="prev"]').hidden = n === 1;
+      const nx = nav.querySelector('[data-a="next"]'); nx.hidden = n === cards.length; nx.textContent = `Siguiente: ${names[n] ?? ""} →`;
+    };
+    wrap.onclick = (e) => { const li = e.target.closest("li[data-step]"); if (li) { show(+li.dataset.step); wrap.scrollIntoView({ block: "start", behavior: "smooth" }); } };
+    wrap.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("li[data-step]")) { e.preventDefault(); e.target.click(); } };
+    nav.onclick = (e) => { const a = e.target.closest("[data-a]")?.dataset.a; if (a) { show((stepNow[view] ?? 1) + (a === "next" ? 1 : -1)); wrap.scrollIntoView({ block: "start", behavior: "smooth" }); } };
+    show(stepNow[view] ?? 1);
+  };
+  for (const v of STEP_VIEWS) {
+    const sec = document.getElementById("v-" + v); if (!sec) continue;
+    let r = 0; new MutationObserver(() => { if (!r) r = requestAnimationFrame(() => { r = 0; stepify(v); }); }).observe(sec, { childList: true, attributes: true, attributeFilter: ["hidden"] });
+    stepify(v);
+  }
+  // Ronda 2: estado de botones/pestañas para lectores, título por pantalla y atajo de búsqueda.
+  const main = document.getElementById("main");
+  const sync = () => {
+    main?.querySelectorAll(".pillbtn, .mk-seg button").forEach((b) => b.setAttribute("aria-pressed", b.classList.contains("on")));
+    main?.querySelectorAll(".subtabs").forEach((t) => { t.setAttribute("role", "tablist"); t.querySelectorAll("button").forEach((b) => { b.setAttribute("role", "tab"); b.setAttribute("aria-selected", b.classList.contains("on")); }); });
+    const on = nav?.querySelector("button.on"); const h = main?.querySelector(".view:not([hidden]) h1")?.textContent?.trim();
+    document.title = [h || on?.textContent.trim(), "Video Factory"].filter(Boolean).join(" · ");
+  };
+  let sr = 0; const later = () => { if (!sr) sr = requestAnimationFrame(() => { sr = 0; sync(); }); };
+  if (main) { new MutationObserver(later).observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden"] }); sync(); }
+  const q = document.getElementById("gQ");
+  if (q) {
+    const k = document.createElement("kbd"); k.textContent = /Mac/.test(navigator.platform) ? "⌘K" : "Ctrl K"; q.parentElement.append(k);
+    addEventListener("keydown", (e) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing)) { e.preventDefault(); q.focus(); q.select(); }
+      else if (e.key === "Escape" && document.activeElement === q) q.blur();
+    });
+  }
+})();
 </script>
 </body>
 </html>

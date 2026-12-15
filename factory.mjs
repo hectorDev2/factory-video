@@ -10,6 +10,9 @@
 //   node factory.mjs fetch <url|búsqueda> [--hook N]  descarga con spotDL a music/ (solo experimental)
 //   node factory.mjs ui [--port 4600]             interfaz para elegir qué parte de cada canción usar
 
+import { rutasReverse } from "./reverse.mjs";
+import { rutasPosprod } from "./posprod.mjs";
+import { rutasDescripcion } from "./descripcion.mjs";
 import { sfxStatus } from "./sfx.mjs";
 import { aiStatus, loadConfig, saveConfig, parseSpec, specToString, testAi, askJson, FACTORY_CODEX_HOME } from "./ai.mjs";
 import { STYLES as SONG_STYLES } from "./synth.mjs";
@@ -195,6 +198,9 @@ function ui() {
       <script>try { window.opener && window.opener.postMessage("tiktok-linked", "*"); } catch {} ${ok ? "setTimeout(() => window.close(), 1500);" : ""}</script>`);
   };
   const routes = {
+    ...rutasReverse({ json, body, rawBody, streamFile, notFound }),
+    ...rutasPosprod({ json, body, rawBody, streamFile, canciones: { archivo: findTrack, listar: () => (fs.existsSync(MUSIC) ? fs.readdirSync(MUSIC).filter((f) => AUDIO_EXT.includes(path.extname(f).toLowerCase())).map((f) => path.basename(f, path.extname(f))) : []).map((id) => ({ id, nombre: musicLibrary()[id]?.title ?? id })) } }),
+    ...rutasDescripcion({ json, body, askJson, video: outputVideo, mediaDir: MEDIA }),
     "GET /api/tiktok/status": (req, res) => json(res, tiktok.status()),
     "POST /api/tiktok/app": async (req, res) => json(res, tiktok.configure(await body(req))),
     "POST /api/tiktok/auth": (req, res) => json(res, { url: tiktok.authUrl() }),
@@ -1419,11 +1425,11 @@ function ui() {
       const file = path.resolve(OUTPUT, rel);
       if (!file.startsWith(OUTPUT + path.sep) || !file.endsWith(".mp4") || !fs.existsSync(file)) notFound();
       const st = fs.statSync(file);
-      const jpg = path.join(OUTPUT, ".posters", `${createHash("sha1").update(`${rel}:${st.mtimeMs}:${st.size}`).digest("hex").slice(0, 16)}.jpg`);
+      const jpg = path.join(OUTPUT, ".posters", `${createHash("sha1").update(`p2:${rel}:${st.mtimeMs}:${st.size}`).digest("hex").slice(0, 16)}.jpg`);
       if (!fs.existsSync(jpg)) {
         fs.mkdirSync(path.dirname(jpg), { recursive: true });
         const dur = videoInfo(file).duration || 5;
-        const r = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-ss", String(Math.min(2.5, dur * 0.2)), "-i", file, "-frames:v", "1", "-vf", "scale=420:-2", "-q:v", "4", jpg]);
+        const r = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-ss", String(Math.min(1, dur * 0.1)), "-t", String(Math.min(10, dur)), "-i", file, "-frames:v", "1", "-vf", "thumbnail=45,scale=420:-2", "-q:v", "4", jpg]);
         if (r.status !== 0 || !fs.existsSync(jpg)) return json(res, { error: "no se pudo sacar la miniatura" }, 500);
       }
       res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "max-age=31536000, immutable" });
@@ -2130,7 +2136,7 @@ function purgeVideo(file) {
   }
   const inside = (p, base) => p.startsWith(base + path.sep);
   const targets = new Set([file, side, file.replace(/\.mp4$/, ".srt"), ...runs]);
-  try { const st = fs.statSync(file); const rel = path.relative(OUTPUT, file).split(path.sep).join("/"); targets.add(path.join(OUTPUT, ".posters", `${createHash("sha1").update(`${rel}:${st.mtimeMs}:${st.size}`).digest("hex").slice(0, 16)}.jpg`)); } catch {}
+  try { const st = fs.statSync(file); const rel = path.relative(OUTPUT, file).split(path.sep).join("/"); targets.add(path.join(OUTPUT, ".posters", `${createHash("sha1").update(`p2:${rel}:${st.mtimeMs}:${st.size}`).digest("hex").slice(0, 16)}.jpg`)); } catch {}
   let projects = 0;
   if (own && meta.project && !projectShared(meta.project, side)) {
     const dir = path.resolve(ROOT, meta.project);
