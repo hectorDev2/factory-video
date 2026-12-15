@@ -44,7 +44,8 @@ export function leerPlan(md) {
 /** Los prompts van en UNA sola línea: en el cuadro de Flow un salto de línea equivale a pulsar Enter, que envía el texto a medias. */
 export const unaLinea = (t) => String(t ?? "").replace(/\s*\n\s*/g, " ").replace(/\s{2,}/g, " ").trim();
 export const promptDirecto = (bible, c) => unaLinea([bible, "SCENE: " + c.imagen, "ACTION: " + c.animacion, "Vertical 9:16, no text, no subtitles, no watermark."].filter(Boolean).join(" "));
-export const promptImagen = (bible, c) => unaLinea([bible, c.imagen, "Vertical 9:16 composition, no text, no letters, no watermark."].filter(Boolean).join(" "));
+const conTexto = (c) => /exact text/i.test(c.imagen ?? "");   // la escena pide un cartel o globo con letras: no se prohíbe el texto
+export const promptImagen = (bible, c) => unaLinea([bible, c.imagen, conTexto(c) ? "Vertical 9:16 composition, only the requested lettering, spelled exactly, no other text, no watermark." : "Vertical 9:16 composition, no text, no letters, no watermark."].filter(Boolean).join(" "));
 
 /** Lo que el usuario ve en pantalla → qué hacer. */
 export function clasificar(texto) {

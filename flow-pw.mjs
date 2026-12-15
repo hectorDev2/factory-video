@@ -118,6 +118,8 @@ async function abrirFlow(p, c) {
     await p.getByRole("button", { name: /descartar banner/i }).first().click({ timeout: 2500 }).catch(() => {});
     await pausar(800);
     // «Proyecto nuevo» es un botón o, en cuentas sin proyectos, una tarjeta que se mueve sobre el carrusel: se busca por el texto y se pulsa sin esperar a que se quede quieta
+    // en la portada nueva de Flow el botón vive en la pestaña «Proyectos»
+    if (!(await p.getByText(/^\s*Proyecto nuevo\s*$/i).first().isVisible().catch(() => false))) { await p.getByText(/^\s*Proyectos\s*$/).first().click({ timeout: 4000 }).catch(() => {}); await pausar(1500); }
     const nuevo = p.getByText(/^\s*Proyecto nuevo\s*$/i).first();
     await nuevo.waitFor({ state: "visible", timeout: 15000 });
     // clic desde dentro de la página: el carrusel anima la tarjeta y los clics «reales» esperan a que se quede quieta (comprobado: este sí funciona)
@@ -201,7 +203,8 @@ async function parteImagen(p, c) {
   const antesImg = await p.locator(TARJETA).count();
   if (!reusar) await paso(p, "escribir el prompt de la imagen", async () => {
     const caja = p.getByRole("textbox", { name: /qu[eé] quieres crear/i }).first();
-    await caja.click(); await caja.fill(una(c.promptImagen));
+    await caja.click(); await caja.fill(una(c.promptImagen)); await pausar(1500);
+    if (!(await caja.innerText().catch(() => "")).trim()) { await caja.click(); await p.keyboard.insertText(una(c.promptImagen)); await pausar(1500); }   // el cuadro a veces ignora fill()
     await p.getByRole("button", { name: /iniciar generaci[oó]n/i }).first().click();   // UNA sola vez
   }, c.dirFallos);
   if (!reusar) await paso(p, "esperar la imagen", async () => {
