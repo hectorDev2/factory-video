@@ -3,10 +3,12 @@
 // (Don Dimas de la Tijereta: 8,5 % de me gusta y el único con comentarios), contadas con gancho → planteamiento → tensión → giro → remate.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { askJson } from "./ai.mjs";
 import { ARCS } from "./orchestra.mjs";
 
 const BRAIN = "claude:sonnet";
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
 const LESSONS = [
   "LO QUE FUNCIONA EN ESTA CUENTA (datos reales de TikTok):",
@@ -14,6 +16,13 @@ const LESSONS = [
   "- Lo que menos: historias atmosféricas o poéticas sin conflicto ni giro (poesía, leyendas contemplativas): bonitas, pero no generan comentarios.",
   "- La gente comenta cuando la historia le hace tomar partido («¿quién tenía razón?») o le recuerda algo propio (miedo, barrio, abuela).",
 ].join("\n");
+
+// Lecciones de canales de éxito que la persona aprobó (node estudio.mjs <canal> --aplicar).
+function studyLessons(root) {
+  try { const all = Object.values(JSON.parse(fs.readFileSync(path.join(root, "estudios", "lecciones.json"), "utf8"))).flat().slice(-12);
+    return all.length ? ["APRENDIDO DE CANALES DE ÉXITO (aplícalo sin copiar sus historias):", ...all.map((l) => `- ${l}`)].join("\n") : "";
+  } catch { return ""; }
+}
 
 // Películas ya hechas (para no repetir historias).
 function madeFilms(root) {
@@ -29,7 +38,7 @@ export async function proposeStories({ root, topic = "", language = "es", count 
   const prompt = [
     `Propón ${count} historias DISTINTAS para películas cortas animadas de TikTok (1:30–2:00) en ${language === "en" ? "inglés" : "español"}, para un público peruano y latino.`,
     topic ? `Tema o pedido de la persona: ${topic}` : "Sin tema fijo: elige tú, priorizando tradiciones de Ricardo Palma con trampa o giro, y leyendas o casos de miedo peruanos.",
-    "", LESSONS, "",
+    "", LESSONS, studyLessons(root), "",
     "Cada historia tiene que tener: un conflicto que se entienda en una frase, un GIRO o trampa ingeniosa al final, y un remate (humor negro, ironía o escalofrío).",
     "Solo historias REALES de obras o tradiciones existentes (di la fuente exacta) o de dominio público; no inventes leyendas ni atribuyas obras falsas. Si es de autor, que sea de dominio público en Perú (autor fallecido hace más de 70 años).",
     made.length ? `YA HECHAS (no las repitas): ${made.join(", ")}.` : "",
@@ -51,12 +60,12 @@ export async function proposeStories({ root, topic = "", language = "es", count 
 }
 
 /** Escribe el guion completo de una historia con la fórmula de la cuenta. → { script, name } */
-export async function writeStoryScript({ idea, seconds = 105, language = "es", styleName = "" }) {
+export async function writeStoryScript({ root = ROOT, idea, seconds = 105, language = "es", styleName = "" }) {
   const words = Math.round(seconds * 1.4);
   const prompt = [
     `Escribe el GUION de una película corta animada para TikTok (vertical 9:16) de ${seconds} s como máximo, en ${language === "en" ? "inglés" : "español"}${styleName ? `, estilo visual «${styleName}»` : ""}.`,
     `Historia: «${idea.title}» — ${idea.source}. Conflicto: ${idea.conflict} Giro: ${idea.twist}`,
-    "", LESSONS, "",
+    "", LESSONS, studyLessons(root), "",
     "ESTRUCTURA OBLIGATORIA:",
     `1. GANCHO (0–3 s): adelanto del momento más tenso. Primera frase del narrador: «${idea.hook}» (puedes pulirla). Sin títulos ni presentación.`,
     "2. PLANTEAMIENTO rápido: quién es el protagonista y qué quiere (sin paisajes lentos).",

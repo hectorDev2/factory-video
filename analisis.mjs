@@ -18,7 +18,7 @@ const r2 = (x) => (Number.isFinite(x) ? Math.round(x * 100) / 100 : null);
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
 
 // ---------- medidas del archivo ----------
-function cuts(file) {
+export function cuts(file) {
   // Cambios de plano: miniaturas cada 0,25 s y picos de diferencia (más de 4 veces la mediana). El detector «scene» de
   // ffmpeg no ve los cortes entre escenas que comparten fondo y paleta, ni las transiciones de medio segundo.
   const W = 18, H = 32, N = W * H * 3;
@@ -30,7 +30,7 @@ function cuts(file) {
   d.forEach((x, i) => { if (x > Math.max(6, 4 * med) && i - last > 3) { out.push((i + 1) / 4); last = i; } });
   return out;
 }
-function looks(file) {
+export function looks(file) {
   // brillo/saturación/contraste: medias de signalstats a 1 fps; contraste = desviación de YAVG entre muestras + YHIGH-YLOW medio
   const e = ff(["-i", file, "-an", "-vf", "fps=1,scale=270:-2,signalstats,metadata=print", "-f", "null", "-"]).stderr ?? "";
   const pick = (k) => [...e.matchAll(new RegExp(`lavfi\\.signalstats\\.${k}=([\\d.]+)`, "g"))].map((m) => +m[1]);
@@ -56,7 +56,7 @@ function srtStats(srt, total) {
   const words = cues.reduce((n, c) => n + c.text.split(/\s+/).filter(Boolean).length, 0);
   return { voz_cobertura_pct: r2(100 * covered / total), palabras_min: r2(words / (total / 60)), hook_text: cues[0].text.slice(0, 160) };
 }
-function gaps(file, total) {
+export function gaps(file, total) {
   const run = (vf, af) => ff(["-i", file, ...(vf ? ["-vf", vf, "-an"] : ["-af", af, "-vn"]), "-f", "null", "-"]).stderr ?? "";
   const n = (txt, a) => [...txt.matchAll(new RegExp(`${a}: ([\\d.]+)`, "g"))].filter((m) => +m[1] < total - 3).length;
   return n(run("scale=270:-2,freezedetect=n=0.002:d=1.8"), "freeze_start") + n(run(null, "silencedetect=n=-38dB:d=2.2"), "silence_start");
