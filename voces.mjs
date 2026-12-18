@@ -42,6 +42,14 @@ export async function catalogo() {
   const { pocketBin } = await import("./tools/pocket_tts.mjs");
   if (pocketBin(ROOT)) out.push({ proveedor: "pockettts", titulo: "PocketTTS (local, gratis)", voces: POCKET.map(({ id, nombre }) => ({ id, nombre })) });
   if (fs.existsSync(path.join(ROOT, "vendor", "supertonic", ".venv"))) out.push({ proveedor: "supertonic", titulo: "Supertonic 3 (local, gratis)", voces: SUPERTONIC });
+  try {   // VoiceStudio (OmniVoice): perfiles clonados o diseñados. Uso NO comercial.
+    const loc = await (await import("./clonar-voz.mjs")).listarLocales();
+    const c = await import("./clonar-voz.mjs");
+    const perfiles = loc.filter((x) => !c.esKokoro(x.id.slice(6)));
+    if (perfiles.length) out.push({ proveedor: "voicestudio", titulo: "VoiceStudio · OmniVoice (tus voces clonadas, NO comercial · ~40 s por frase)", aviso: "Solo para voces tuyas o con permiso. Uso no comercial.", voces: perfiles.map((x) => ({ id: x.id.slice(6), nombre: x.nombre })) });
+    const kok = await c.listarKokoro();
+    if (kok.length) out.push({ proveedor: "voicestudio", titulo: `VoiceStudio · Kokoro (${kok.length} voces, locales)`, voces: kok.map(({ id, nombre }) => ({ id, nombre })) });
+  } catch {}
   try {
     const clon = await import("./clonar-voz.mjs");
     if (clon.configurado()) {
@@ -62,6 +70,14 @@ export async function muestra({ proveedor, voz, texto }) {
   if (texto.length < 3) throw Object.assign(new Error("Escribe una frase para escucharla."), { status: 400 });
   if (!/^[A-Za-z0-9_-]{1,40}$/.test(voz)) throw Object.assign(new Error("Elige una voz."), { status: 400 });
   const ext = proveedor === "elevenlabs" ? "mp3" : "wav";
+  if (proveedor === "voicestudio") {
+    const file = path.join(CACHE, createHash("sha1").update(`${proveedor}|${voz}|${texto}`).digest("hex").slice(0, 20) + ".wav");
+    if (fs.existsSync(file) && dur(file) > 0) return file;
+    fs.mkdirSync(CACHE, { recursive: true });
+    const clon = await import("./clonar-voz.mjs");
+    fs.writeFileSync(file, await (clon.esKokoro(voz) ? clon.sintetizarKokoro : clon.sintetizarLocal)(voz, texto));
+    return file;
+  }
   const file = path.join(CACHE, createHash("sha1").update(`${proveedor}|${voz}|${texto}`).digest("hex").slice(0, 20) + "." + ext);
   if (fs.existsSync(file) && dur(file) > 0) return file;
   fs.mkdirSync(CACHE, { recursive: true });

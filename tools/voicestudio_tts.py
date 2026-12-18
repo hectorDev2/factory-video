@@ -16,10 +16,35 @@ VOICE = os.environ.get("VOICESTUDIO_VOICE", "default")
 LANG = os.environ.get("VOICESTUDIO_LANG", "es")
 KEY = os.environ.get("OMNIVOICE_API_KEY", "")
 MODEL = os.environ.get("VOICESTUDIO_MODEL", "omnivoice")
+PERFIL = os.environ.get("VOICESTUDIO_PROFILE", "")   # perfil clonado/diseñado de VoiceStudio (OmniVoice): usa /generate
+
+
+def llama_perfil(texto):
+    """Voz clonada: POST /generate (formulario) con el perfil. Devuelve los bytes de un wav. Tarda decenas de segundos por frase."""
+    sel = json.dumps({"family": "tts", "backend_id": "omnivoice", "model_id": "k2-fsa/OmniVoice"}).encode()
+    urllib.request.urlopen(urllib.request.Request(f"{URL}/engines/select", data=sel, headers={"content-type": "application/json"}, method="POST"), timeout=600).read()
+    lim = "----vs" + os.urandom(8).hex()
+    campos = {"text": texto, "profile_id": PERFIL, "engine": "omnivoice", "language": "Spanish" if LANG[:2] == "es" else LANG, "speed": "1"}
+    cuerpo = b"".join(f'--{lim}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in campos.items()) + f"--{lim}--\r\n".encode()
+    req = urllib.request.Request(f"{URL}/generate", data=cuerpo, headers={"content-type": f"multipart/form-data; boundary={lim}"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=900) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        sys.exit(f"VoiceStudio falló ({e.code}): {e.read().decode('utf-8', 'replace')[:200]}")
+
+
+_motor = []
 
 
 def llama(texto, voz):
     """Locuta con la API compatible con OpenAI de VoiceStudio. Devuelve los bytes del mp3."""
+    if PERFIL:
+        return llama_perfil(texto)
+    if re.fullmatch(r"[a-z]{2}_[a-z]+", voz or "") and not _motor:   # voz Kokoro: asegura el motor mlx-audio
+        sel = json.dumps({"family": "tts", "backend_id": "mlx-audio", "model_id": "mlx-community/Kokoro-82M-bf16"}).encode()
+        urllib.request.urlopen(urllib.request.Request(f"{URL}/engines/select", data=sel, headers={"content-type": "application/json"}, method="POST"), timeout=600).read()
+        _motor.append(1)
     cab = {"content-type": "application/json"}
     if KEY:
         cab["authorization"] = "Bearer " + KEY

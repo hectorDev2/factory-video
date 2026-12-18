@@ -118,10 +118,64 @@ export function listarAudios() {
   return fs.readdirSync(VOCES).filter((f) => f.endsWith(".mp3")).map((f) => { const id = f.slice(0, -4); return { ...ficha(id), id }; }).sort((a, b) => (b.creado ?? 0) - (a.creado ?? 0));
 }
 
+// ---------- voces clonadas en local (VoiceStudio + OmniVoice, sin cuenta de ElevenLabs) ----------
+const VS = "http://127.0.0.1:3900";
+export async function listarLocales() {
+  let perfiles = [];
+  try {
+    const r = await fetch(VS + "/profiles", { signal: AbortSignal.timeout(1500) });
+    perfiles = (await r.json()).filter((p) => p.id).map((p) => ({ id: "local:" + p.id, nombre: p.name, clonada: true, local: true, muestra: null }));
+  } catch { return []; }
+  const kokoro = (await listarKokoro()).map((k) => ({ id: "local:" + k.id, nombre: "Kokoro · " + k.nombre, clonada: true, local: true, muestra: null }));
+  return [...perfiles, ...kokoro];
+}
+// Voces Kokoro (motor mlx-audio) y KittenTTS: preestablecidas, las que VoiceStudio declara en /engines.
+const IDIOMA = { a: "inglés EE. UU.", b: "inglés UK", e: "español", f: "francés", h: "hindi", i: "italiano", j: "japonés", p: "portugués", z: "chino" };
+export const esKokoro = (v) => /^[a-z]{2}_[a-z]+$/.test(String(v));
+export async function listarKokoro() {
+  try {
+    const t = (await (await fetch(VS + "/engines", { signal: AbortSignal.timeout(2500) })).json()).tts;
+    const ids = t.backends.find((b) => b.id === "mlx-audio")?.preset_voices ?? [];
+    const nom = (id) => `${id.slice(3)[0].toUpperCase() + id.slice(4)} · ${id[1] === "f" ? "mujer" : "hombre"} · ${IDIOMA[id[0]] ?? id[0]}`;
+    return ids.map((id) => ({ id, nombre: nom(id), es: id[0] === "e" })).sort((a, b) => b.es - a.es || a.id.localeCompare(b.id));
+  } catch { return []; }
+}
+/** Dice `texto` con una voz Kokoro de VoiceStudio → bytes de un wav. */
+export async function sintetizarKokoro(voz, texto) {
+  const post = (ruta, init) => fetch(VS + ruta, { ...init, signal: AbortSignal.timeout(300000) }).catch(() => { throw mal("VoiceStudio no responde: ábrelo y vuelve a intentarlo.", 502); });
+  await post("/engines/select", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ family: "tts", backend_id: "mlx-audio", model_id: "mlx-community/Kokoro-82M-bf16" }) });
+  const r = await post("/v1/audio/speech", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: "tts-1", input: texto, voice: voz, language: voz[0] === "e" ? "es" : "en", response_format: "wav" }) });
+  if (!r.ok) throw mal(`VoiceStudio: ${(await r.text()).slice(0, 200)}`, 502);
+  return Buffer.from(await r.arrayBuffer());
+}
+/** Dice `texto` con un perfil de VoiceStudio (OmniVoice) → bytes de un wav. */
+export async function sintetizarLocal(perfil, texto) {
+  if (!/^[\w-]+$/.test(String(perfil))) throw mal("Voz no válida.");
+  const post = (ruta, init) => fetch(VS + ruta, { ...init, signal: AbortSignal.timeout(900000) }).catch(() => { throw mal("VoiceStudio no responde: ábrelo y vuelve a intentarlo.", 502); });
+  await post("/engines/select", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ family: "tts", backend_id: "omnivoice", model_id: "k2-fsa/OmniVoice" }) });
+  const f = new FormData(); f.set("text", texto); f.set("profile_id", perfil); f.set("engine", "omnivoice"); f.set("language", "Spanish"); f.set("speed", "1");
+  const r = await post("/generate", { method: "POST", body: f });
+  if (!r.ok) throw mal(`VoiceStudio: ${(await r.text()).slice(0, 200)}`, 502);
+  return Buffer.from(await r.arrayBuffer());
+}
+async function locutarLocal({ texto, voz, nombreVoz }) {
+  fs.mkdirSync(VOCES, { recursive: true });
+  const id = `voz-${Date.now().toString(36)}`, wav = path.join(VOCES, `${id}.wav`), file = path.join(VOCES, `${id}.mp3`);
+  fs.writeFileSync(wav, await (esKokoro(voz.slice(6)) ? sintetizarKokoro : sintetizarLocal)(voz.slice(6), texto));
+  const c = await ejecutar("ffmpeg", ["-y", "-v", "error", "-i", wav, "-ac", "1", "-ar", "44100", "-b:a", "192k", file], 120000);
+  fs.rmSync(wav, { force: true });
+  const { dur } = sonda(file);
+  if (!c.ok || !dur) { fs.rmSync(file, { force: true }); throw mal("VoiceStudio no devolvió un audio válido.", 502); }
+  const meta = { texto, voz, nombreVoz: String(nombreVoz ?? "").slice(0, 80), modelo: "OmniVoice (local)", duracion: dur, creado: Date.now() };
+  fs.writeFileSync(path.join(VOCES, `${id}.json`), JSON.stringify(meta, null, 1));
+  return { ...meta, id };
+}
+
 export async function locutar({ texto, voz, nombreVoz, modelo }) {
   texto = String(texto ?? "").trim();
   if (!texto) throw mal("Escribe o trae el texto que dirá la voz.");
   if (texto.length > MAX_TEXTO) throw mal(`El texto tiene ${texto.length} caracteres y el máximo es ${MAX_TEXTO}.`);
+  if (/^local:[\w-]+$/.test(String(voz ?? ""))) return locutarLocal({ texto, voz, nombreVoz });
   if (!/^[A-Za-z0-9]+$/.test(String(voz ?? ""))) throw mal("Elige una voz.");
   const model_id = MODELOS.some((m) => m.id === modelo) ? modelo : MODELOS[0].id;
   const r = await pedir(`/v1/text-to-speech/${voz}?output_format=mp3_44100_128`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: texto, model_id }), ms: 300000 });

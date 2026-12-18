@@ -506,7 +506,7 @@ export async function makeFilm({ root, req, update, deps }) {
     let vc = vozConfig();
     // La voz que eligió la persona al crear la película (con su muestra) manda sobre la de Ajustes.
     const [vp, vv] = String(req.voz ?? "").split(":");
-    if (["pockettts", "supertonic", "elevenlabs"].includes(vp) && /^[A-Za-z0-9_-]{1,40}$/.test(vv ?? "")) vc = { ...vc, proveedor: vp, voz: vv };
+    if (["pockettts", "supertonic", "elevenlabs", "voicestudio"].includes(vp) && /^[A-Za-z0-9_-]{1,40}$/.test(vv ?? "")) vc = { ...vc, proveedor: vp, voz: vv, perfil: vp === "voicestudio" ? vv : undefined };
     // ElevenLabs (tu cuenta): solo si hay clave; si no, Supertonic.
     if (vc.proveedor === "elevenlabs" && req.voice && !req.song) {
       const clon = await import("./clonar-voz.mjs");
@@ -547,7 +547,7 @@ export async function makeFilm({ root, req, update, deps }) {
       if (est.ok) {
         fs.mkdirSync(path.join(project, "voice"), { recursive: true });
         fs.copyFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "tools", "voicestudio_tts.py"), path.join(project, "voice", "voicestudio_tts.py"));
-        workPrompt += `\n\nVOZ: la narración se locuta con VoiceStudio (local), NO con edge-tts. Escribe voice/lines.tsv (clave, inicio, fin, rol, texto; separado por tabuladores) y ejecuta:\n  VOICESTUDIO_URL=${vc.url} VOICESTUDIO_VOICE=${vc.voz || "default"} VOICESTUDIO_LANG=${vc.idioma} ${lib}/.venv/bin/python voice/voicestudio_tts.py voice/lines.tsv --out voice\nDeja <clave>.wav y <clave>.json ([[inicio, duración, frase], ...]) como siempre. Si hay varios personajes, pasa --voices '{"rol":"<id de voz>"}' (ids en ${vc.url}/v1/audio/voices). Menciona en CREDITS que la voz es de VoiceStudio.`;
+        workPrompt += `\n\nVOZ: la narración se locuta con VoiceStudio (local), NO con edge-tts. Escribe voice/lines.tsv (clave, inicio, fin, rol, texto; separado por tabuladores) y ejecuta:\n  VOICESTUDIO_URL=${vc.url} ${vc.perfil ? `VOICESTUDIO_PROFILE=${vc.perfil} ` : ""}VOICESTUDIO_VOICE=${vc.voz || "default"} VOICESTUDIO_LANG=${vc.idioma} ${lib}/.venv/bin/python voice/voicestudio_tts.py voice/lines.tsv --out voice\nDeja <clave>.wav y <clave>.json ([[inicio, duración, frase], ...]) como siempre. Si hay varios personajes, pasa --voices '{"rol":"<id de voz>"}' (ids en ${vc.url}/v1/audio/voices). Menciona en CREDITS que la voz es de VoiceStudio.`;
       } else update?.({ activity: ["⚠ VoiceStudio no responde: se usa la voz de siempre (" + est.error + ")"] });
     }
     if (direction && req.approve && req.storyboard && !req.boardApproved && !req.fix) {
