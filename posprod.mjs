@@ -13,7 +13,14 @@ const AUDIOS = path.join(SALIDAS, "_audios");
 const AUDIO = /\.(mp3|m4a|wav|aac|flac|ogg)$/i;
 const KOKORO = ["em_santa", "em_alex", "ef_dora"];   // voces de VoiceStudio (la app tiene que estar abierta)
 export const VOCES = ["M1", "M2", "M3", "M4", "M5", "F1", "F2", "F3", "F4", "F5", ...KOKORO];
-const vozDe = (id) => ({ proveedor: KOKORO.includes(id) ? "voicestudio" : "supertonic", id });
+export const esKok = (v) => /^[a-z]{2}_[a-z]+$/.test(String(v));
+export const esClon = (v) => /^clon:[\w-]+$/.test(String(v));   // «clon:<perfil>»: una voz clonada en VoiceStudio (OmniVoice)
+const vozDe = (id) => ({ proveedor: KOKORO.includes(id) || esKok(id) || esClon(id) ? "voicestudio" : "supertonic", id });
+/** Perfiles clonados de VoiceStudio → [{ id: "clon:<perfil>", nombre }] (vacío si la app no está abierta). */
+async function kokoroVS() { try { return (await (await import("./clonar-voz.mjs")).listarKokoro()).map((k) => ({ id: k.id, nombre: k.nombre })); } catch { return []; } }
+async function clonesVS() {
+  try { const r = await fetch("http://127.0.0.1:3900/profiles", { signal: AbortSignal.timeout(1500) }); return (await r.json()).filter((p) => p.id).map((p) => ({ id: "clon:" + p.id, nombre: p.name })); } catch { return []; }
+}
 const fallo = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const leer = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
 const num = (v, def, min, max) => (Number.isFinite(Number(v)) && v !== "" && v !== null ? Math.min(max, Math.max(min, Number(v))) : def);
@@ -65,13 +72,13 @@ export function hojaDe(f, { video, salida, total, conAudio = true, musicaGenerad
     .filter((x) => x.text).sort((a, b) => a.at - b.at);
   const narracion = f.vozArchivo ? [] : filas.map((x, i) => ({ id: `n${i + 1}`, at: x.at, fin: Number(Math.max(x.at + 1, (filas[i + 1]?.at ?? total) - 0.4).toFixed(2)), text: x.text }));
   const hoja = {
-    video, salida, idioma: "es", voz: vozDe(VOCES.includes(f.voz) ? f.voz : "M3"), narracion,
+    video, salida, idioma: "es", voz: vozDe(VOCES.includes(f.voz) || esKok(f.voz) || esClon(f.voz) ? f.voz : "M3"), narracion,
     mezcla: { voz: num(f.niveles?.voz, 1.5, 0, 3), musica: num(f.niveles?.musica, 0.14, 0, 1), efectos: 0.17, original: conAudio ? num(f.niveles?.original, 0, 0, 2) : 0 },
   };
   if (f.vozArchivo) hoja.vozArchivo = f.vozArchivo;
   if (f.musica === "archivo" && f.musicaArchivo) hoja.musicaArchivo = f.musicaArchivo;
   else if (f.musica === "generada") hoja.musica = musicaGenerada ?? musicaPara(tramos(narracion, total), total);
-  if (f.subtitulos && narracion.length) hoja.subtitulos = { tam: 66, y: 0.7 };
+  if (f.subtitulos && narracion.length) hoja.subtitulos = f.subtitulos === "papel" ? { estilo: "papel", tam: 64, y: 0.8, ancho: 0.86 } : { tam: 66, y: 0.7 };
   const p = String(f.parpadeos ?? "").split(/[,;\s]+/).map(Number).filter((t) => t > 0 && t < total);
   if (p.length) hoja.parpadeos = p;
   return hoja;
@@ -96,6 +103,7 @@ function tramos(narracion, total) {
 }
 
 let trabajo = null;   // un montaje a la vez
+export const estadoMontaje = () => trabajo;
 
 export function montar(f) {
   if (trabajo?.estado === "en curso") throw fallo("ya hay un montaje en curso; espera a que termine", 409);
@@ -122,7 +130,7 @@ export function montar(f) {
 /** Una frase de prueba con la voz elegida → archivo .wav en output/_audios. */
 function muestra(voz, texto) {
   return new Promise((ok, ko) => {
-    if (!VOCES.includes(voz)) return ko(fallo("voz desconocida"));
+    if (!VOCES.includes(voz) && !esKok(voz) && !esClon(voz)) return ko(fallo("voz desconocida"));
     const p = spawn(process.execPath, [fileURLToPath(import.meta.url), "muestra", voz, String(texto || "Sonaron las doce. A esa hora, ninguna dama andaba sola.").slice(0, 200)], { cwd: ROOT });
     let out = "", err = "";
     p.stdout.on("data", (t) => (out += t)); p.stderr.on("data", (t) => (err += t));
@@ -132,7 +140,7 @@ function muestra(voz, texto) {
 
 export function rutasPosprod({ json, body, rawBody, streamFile, canciones }) {
   return {
-    "GET /api/post/list": (req, res) => json(res, { ...lista(), canciones: canciones?.listar() ?? [], audios: fs.existsSync(AUDIOS) ? fs.readdirSync(AUDIOS).filter((f) => AUDIO.test(f) && !f.startsWith("muestra-")).map((f) => path.join("output", "_audios", f)) : [] }),
+    "GET /api/post/list": async (req, res) => json(res, { ...lista(), clones: await clonesVS(), kokoro: (await kokoroVS()).filter((k) => !KOKORO.includes(k.id)), canciones: canciones?.listar() ?? [], audios: fs.existsSync(AUDIOS) ? fs.readdirSync(AUDIOS).filter((f) => AUDIO.test(f) && !f.startsWith("muestra-")).map((f) => path.join("output", "_audios", f)) : [] }),
     "GET /api/post/open": (req, res, q) => json(res, abrir({ hoja: q.get("hoja"), video: q.get("video") })),
     "POST /api/post/render": async (req, res) => {
       const f = await body(req);
@@ -174,10 +182,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       execFileSync(process.execPath, [path.join(ROOT, "flow-parpadeo.mjs"), salida, tmp, hoja.parpadeos.join(",")], { stdio: "inherit" });
       fs.renameSync(tmp, salida);
     }
+  } else if (orden === "calentar") {   // genera las voces por adelantado (quedan en caché) mientras se hace otra cosa
+    await audio.locutar(leer(a), () => {});
   } else if (orden === "muestra") {
     const [v] = await audio.locutar({ voz: vozDe(a), narracion: [{ id: "muestra", at: 0, fin: 60, text: b }] }, () => {});
     fs.mkdirSync(AUDIOS, { recursive: true });
-    const destino = path.join(AUDIOS, `muestra-${a}.wav`);
+    const destino = path.join(AUDIOS, `muestra-${a.replace(/\W+/g, "-")}.wav`);
     fs.copyFileSync(v.file, destino);
     console.log(`@muestra ${path.relative(ROOT, destino)}`);
   }

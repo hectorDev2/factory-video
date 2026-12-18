@@ -1098,6 +1098,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
       <section class="view" id="v-guion" hidden></section>
       <section class="view" id="v-clip" hidden></section>
       <section class="view" id="v-voz" hidden></section>
+      <section class="view" id="v-collage" hidden></section>
       <section class="view" id="v-drive" hidden></section>
       <section class="view" id="v-descargas" hidden></section>
       <section class="view" id="v-reverse" hidden></section>
@@ -2373,12 +2374,12 @@ async function upload(items, slotId) {
 // ===================== Navegación y estructura (diseño de Stitch) =====================
 const enc = encodeURIComponent;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const VIEWS = ["inicio", "hacer", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "clip", "voz", "drive", "descargas", "reverse", "post", "tiktok", "marketing", "musica", "ajustes", "estado"];
+const VIEWS = ["inicio", "hacer", "reel", "clientes", "cliente", "crear", "videos", "motion", "guion", "clip", "voz", "collage", "drive", "descargas", "reverse", "post", "tiktok", "marketing", "musica", "ajustes", "estado"];
 // Cada pantalla pertenece a una de las 6 entradas del menú; las demás se alcanzan por sus pestañas internas.
-const NAVMAP = { inicio: "inicio", hacer: "hacer", reel: "hacer", crear: "hacer", motion: "hacer", guion: "hacer", clip: "hacer", voz: "hacer", videos: "biblioteca", drive: "biblioteca", descargas: "biblioteca", reverse: "biblioteca", post: "biblioteca", musica: "biblioteca", marketing: "publicar", tiktok: "publicar", clientes: "clientes", cliente: "clientes", ajustes: "ajustes", estado: "estado" };
+const NAVMAP = { inicio: "inicio", hacer: "hacer", reel: "hacer", crear: "hacer", motion: "hacer", guion: "hacer", clip: "hacer", voz: "hacer", collage: "hacer", videos: "biblioteca", drive: "biblioteca", descargas: "biblioteca", reverse: "biblioteca", post: "biblioteca", musica: "biblioteca", marketing: "publicar", tiktok: "publicar", clientes: "clientes", cliente: "clientes", ajustes: "ajustes", estado: "estado" };
 const ALIAS = { biblioteca: "videos", publicar: "marketing" };   // lo que abre cada entrada del menú que no es una pantalla
 const SUBTABS = {
-  hacer: [["reel", "Subtitular un reel"], ["crear", "Video con música e imágenes"], ["motion", "Motion graphics"], ["guion", "Película por guion"], ["clip", "Videoclip con letra"], ["voz", "Clonar voz"]],
+  hacer: [["reel", "Subtitular un reel"], ["crear", "Video con música e imágenes"], ["motion", "Motion graphics"], ["guion", "Película por guion"], ["clip", "Videoclip con letra"], ["collage", "Explicativo collage"], ["voz", "Clonar voz"]],
   biblioteca: [["videos", "Videos"], ["drive", "Drive"], ["descargas", "Descargas"], ["musica", "Música"], ["reverse", "Reverse"], ["post", "Posproducción"]],
   publicar: [["marketing", "Marketing"], ["tiktok", "TikTok"]],
 };
@@ -2400,7 +2401,7 @@ function go(view, arg) {
   if (location.hash !== hash) history.replaceState(null, "", hash);
   $("#main").scrollTop = 0;
   watchSubTabs(view);
-  ({ estado: renderEstado, inicio: renderHome, hacer: renderHacer, tiktok: renderTikTokView, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, clip: renderClip, voz: renderVoz, drive: renderDrive, descargas: renderDescargas, reverse: renderReverse, post: renderPost, marketing: renderMarketing, musica: renderMusica, ajustes: renderAjustes })[view](arg);
+  ({ estado: renderEstado, inicio: renderHome, hacer: renderHacer, tiktok: renderTikTokView, reel: renderReel, clientes: renderClientsList, cliente: () => renderFicha(state.client), crear: enterWizard, videos: renderVideos, motion: renderMotion, guion: renderGuion, clip: renderClip, voz: renderVoz, collage: renderCollage, drive: renderDrive, descargas: renderDescargas, reverse: renderReverse, post: renderPost, marketing: renderMarketing, musica: renderMusica, ajustes: renderAjustes })[view](arg);
 }
 $$(".nav2 button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go); });
@@ -4544,7 +4545,7 @@ async function ppAbrir(q) {
       <video controls preload="metadata" src="${ppSrc(d.video)}" style="width:220px;border-radius:10px;background:#000"></video>
       <p class="hint" style="max-width:420px">Imagen base: ${esc(ppCorto(d.video))}<br>${d.total.toFixed(1)} s · ${d.ancho}×${d.alto} · ${d.conAudio ? "con sonido" : "sin sonido"}</p></section>
     <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>Narrador</h3></div>
-      <div class="row"><label class="field">Voz<select id="ppVoz">${pp.lista.voces.map((x) => `<option value="${x}"${x === d.voz ? " selected" : ""}>${x[1] === "m" || x[0] === "M" ? "Hombre" : "Mujer"} ${x[0] === "e" ? `Kokoro ${x.slice(3)} (VoiceStudio)` : x}</option>`).join("")}</select></label>
+      <div class="row"><label class="field">Voz<select id="ppVoz">${pp.lista.voces.map((x) => `<option value="${x}"${x === d.voz ? " selected" : ""}>${x[1] === "m" || x[0] === "M" ? "Hombre" : "Mujer"} ${x[0] === "e" ? `Kokoro ${x.slice(3)} (VoiceStudio)` : x}</option>`).join("")}${(pp.lista.clones ?? []).map((c) => `<option value="${c.id}"${c.id === d.voz ? " selected" : ""}>Voz clonada · ${esc(c.nombre)}</option>`).join("")}${(pp.lista.kokoro ?? []).length ? `<optgroup label="Más voces de VoiceStudio (Kokoro)">${pp.lista.kokoro.map((c) => `<option value="${c.id}"${c.id === d.voz ? " selected" : ""}>Kokoro · ${esc(c.nombre)}</option>`).join("")}</optgroup>` : ""}</select></label>
         <button class="btn" type="button" id="ppOir">▶ Oír esta voz</button><audio id="ppMuestra" controls hidden></audio></div>
       <div id="ppFrases" style="margin-top:10px"></div><button class="btn" type="button" id="ppMas">＋ Añadir frase</button>
       <div class="row" style="margin-top:12px"><label class="field">O usar tu propia grabación (reemplaza la voz y el texto)<select id="ppVozFile">${audios(d.vozArchivo, "No, usar la voz de arriba")}</select></label><label class="field">Subir audio<input type="file" id="ppUp" accept="audio/*" /></label></div></section>
@@ -4929,7 +4930,8 @@ async function renderVoz(videoPath) {
   try { [d] = await Promise.all([api("/api/voces"), loadVideos()]); } catch (e) { v.innerHTML = head + '<p class="hint"></p>'; v.lastElementChild.textContent = e.message; return; }
   state.elevenlabs = d.configurado;
   if (state.tab !== "voz") return;
-  if (!d.configurado || d.aviso) {
+  d.locales ??= [];
+  if ((!d.configurado || d.aviso) && !d.locales.length) {
     v.innerHTML = head + `<section class="card2"><div class="wz-card-h"><h3>Conecta tu cuenta de ElevenLabs</h3></div>
       <p class="hint" id="voWarn" style="margin:0 0 10px"></p>
       <p class="hint" style="margin:0 0 10px">Crea una clave en <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">elevenlabs.io → API keys</a> con acceso a voces (leer y escribir) y a texto a voz. Se guarda solo en este equipo.</p>
@@ -4943,13 +4945,14 @@ async function renderVoz(videoPath) {
     };
     return;
   }
-  const mias = d.voces.filter((x) => x.clonada), otras = d.voces.filter((x) => !x.clonada);
+  d.voces = [...d.locales, ...(d.voces ?? [])];
+  const loc = d.locales, mias = (d.voces ?? []).filter((x) => x.clonada && !x.local), otras = d.voces.filter((x) => !x.clonada);
   const ops = (l) => l.map((x) => `<option value="${esc(x.id)}">${esc(x.nombre)}</option>`).join("");
   // Primero los videos sin sonido: son los que esperan una voz.
   const vids = [...state.videos].sort((a, b) => a.audio - b.audio || b.mtime - a.mtime);
   v.innerHTML = head + `
     <section class="card2"><div class="wz-card-h"><h3>1 · La voz</h3><span class="hint" id="voAcc"></span><button class="linkbtn" id="voOut" type="button">Desconectar</button></div>
-      <div class="row" style="margin:0;align-items:end"><label class="field" style="flex:1;min-width:220px">Voz<select id="voVoz">${mias.length ? `<optgroup label="Tus voces clonadas">${ops(mias)}</optgroup>` : ""}${otras.length ? `<optgroup label="Otras voces de tu cuenta">${ops(otras)}</optgroup>` : ""}</select></label>
+      <div class="row" style="margin:0;align-items:end"><label class="field" style="flex:1;min-width:220px">Voz<select id="voVoz">${loc.length ? `<optgroup label="Clonadas en tu equipo (VoiceStudio)">${ops(loc)}</optgroup>` : ""}${mias.length ? `<optgroup label="Tus voces clonadas">${ops(mias)}</optgroup>` : ""}${otras.length ? `<optgroup label="Otras voces de tu cuenta">${ops(otras)}</optgroup>` : ""}</select></label>
         <button class="btn" id="voHear" type="button">▶ Escuchar muestra</button></div>
       <details style="margin-top:14px"${mias.length ? "" : " open"}><summary style="cursor:pointer">＋ Clonar una voz nueva</summary>
         <div class="row" style="margin:12px 0 0"><label class="field" style="flex:1;min-width:180px">Nombre<input id="voName" maxlength="80" placeholder="Ej.: Mi voz" /></label>
@@ -4968,13 +4971,14 @@ async function renderVoz(videoPath) {
       <div class="row" style="margin:12px 0 0;align-items:end"><label class="field">Modelo<select id="voModel">${d.modelos.map((m) => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join("")}</select></label>
         <button class="btn primary" id="voSay" type="button">🎙 Crear el audio</button></div></section>
     <section class="card2"><div class="wz-card-h"><h3>3 · Ponérsela a un video</h3></div><div id="voPut"></div></section>`;
-  $("#voAcc").textContent = d.cuenta ? `${d.cuenta.usados.toLocaleString("es")} de ${d.cuenta.limite.toLocaleString("es")} créditos usados${d.cuenta.puedeClonar ? "" : " · ⚠ tu plan no permite clonar voces"}` : "Cuenta conectada";
+  if (!d.configurado || d.aviso) { $("#voOut").hidden = true; $("#voClone").closest("details").innerHTML = '<summary style="cursor:pointer">＋ Clonar una voz nueva</summary><p class="hint" style="margin:10px 0 0">Las voces locales se crean en VoiceStudio (Voces → perfil clonado, con 10–20 s de audio) y aparecen aquí solas. Para clonar con ElevenLabs, conecta tu cuenta en Ajustes.</p>'; }
+  $("#voAcc").textContent = !d.configurado || d.aviso ? "Voces de tu equipo (OmniVoice) · tarda unos 40 s por frase" : d.cuenta ? `${d.cuenta.usados.toLocaleString("es")} de ${d.cuenta.limite.toLocaleString("es")} créditos usados${d.cuenta.puedeClonar ? "" : " · ⚠ tu plan no permite clonar voces"}` : "Cuenta conectada";
   $("#voOut").onclick = async () => { if (!confirm("¿Quitar la clave de ElevenLabs de este equipo?")) return; try { await api("/api/voces/cuenta", { apiKey: "" }); renderVoz(videoPath); } catch (e) { toast(e.message, true); } };
   const voz = () => d.voces.find((x) => x.id === $("#voVoz").value);
   $("#voHear").onclick = () => (voz()?.muestra ? vozPlay(voz().muestra) : toast("Esta voz aún no tiene muestra: crea un audio para oírla."));
   // Botón ocupado mientras dura la tarea; los errores salen como aviso.
   const busy = async (btn, label, fn) => { const old = btn.textContent; btn.disabled = true; btn.textContent = label; try { await fn(); } catch (e) { toast(e.message, true); } btn.disabled = false; btn.textContent = old; };
-  $("#voClone").onclick = (e) => {
+  if ($("#voClone")) $("#voClone").onclick = (e) => {
     const files = [...$("#voFiles").files];
     if (!$("#voName").value.trim()) return toast("Ponle un nombre a la voz.", true);
     if (!files.length) return toast("Añade al menos una grabación.", true);
@@ -5037,6 +5041,105 @@ async function renderVoz(videoPath) {
 // Un solo reproductor: al empezar otro audio, el anterior se calla. Sin dirección, solo para.
 function vozPlay(src) { vozPlay.el?.pause(); if (!src) return; vozPlay.el = new Audio(src); vozPlay.el.play().catch(() => toast("No se pudo reproducir", true)); }
 
+
+// ===================== Explicativo collage =====================
+// Tema → 6 escenas (la IA) → carteles en Flow + movimiento + voz (la fábrica). Tres pasos: El tema · Las escenas · Crear.
+const cg = { plan: null, paletas: {}, timer: 0 };
+async function renderCollage() {
+  const v = $("#v-collage");
+  let est; try { est = await api("/api/collage/estado"); } catch (e) { v.innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
+  cg.paletas = est.paletas;
+  v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Crear</span><h1>Explicativo collage</h1><p class="hint" style="margin:6px 0 0;max-width:680px">Un video vertical de <b>carteles de papel recortado</b> con titulares que entran letra a letra, cámara en movimiento, voz, música y subtítulos. Las imágenes salen de Flow (0 créditos) y la voz de tu equipo: sin suscripciones.</p></div></div>
+    <section class="card2"><div class="wz-card-h"><h3>1 · El tema</h3></div>
+      <label class="field">¿De qué trata el video? <span class="hint">(una idea, un tema o tu guion completo)</span>
+        <textarea id="cgTema" rows="7" style="width:100%;resize:vertical" placeholder="Ej.: Por qué en Lima casi no llueve: la corriente de Humboldt, el aire frío y los Andes.&#10;O pega aquí tu guion y la IA lo parte en 6 escenas de 8 segundos."></textarea></label>
+      <div class="row" style="margin-top:12px;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn primary big" id="cgPlan" type="button">✨ Preparar las escenas</button><span class="hint" id="cgPlanMsg">La IA arma 6 escenas con gancho, titulares y narración. Tarda menos de un minuto.</span></div>
+      <details style="margin-top:14px"><summary style="cursor:pointer">Conexión con Flow</summary>
+        <p class="hint" style="margin:10px 0">Los carteles se dibujan en Flow, en el Brave del piloto (con tu sesión de Google). Antes de empezar, comprueba que está listo; si no hay Brave abierto, la fábrica lo abre.</p>
+        <div class="row" style="margin:0;align-items:center;gap:10px"><button class="btn" id="cgFlow" type="button">Comprobar Flow</button><span class="hint" id="cgFlowMsg">Aún sin comprobar.</span></div></details></section>
+    <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>2 · Las escenas</h3></div><div id="cgEsc"><p class="hint" style="margin:0">Primero prepara las escenas en el paso 1.</p></div></section>
+    <section class="card2" style="margin-top:14px"><div class="wz-card-h"><h3>3 · Crear</h3></div><div id="cgRun"></div></section>`;
+  $("#cgTema").value = cg.tema ?? "";
+  $("#cgTema").oninput = () => (cg.tema = $("#cgTema").value);
+  $("#cgPlan").onclick = collagePlanear;
+  $("#cgFlow").onclick = async (e) => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = "Comprobando…"; $("#cgFlowMsg").textContent = "Abriendo y revisando Flow…";
+    try { const r = await api("/api/collage/flow"); $("#cgFlowMsg").textContent = r.ok ? "✓ Flow está listo (proyecto abierto en modo Imagen)." : "⚠ " + r.mensaje; } catch (er) { $("#cgFlowMsg").textContent = "⚠ " + er.message; }
+    b.disabled = false; b.textContent = "Comprobar Flow";
+  };
+  if (cg.plan) collageEscenas();
+  collageRun(est.job);
+}
+function collageIr(n) { $("#v-collage .stepper li[data-step='" + n + "']")?.click(); }
+async function collagePlanear() {
+  const b = $("#cgPlan"), tema = $("#cgTema").value.trim();
+  if (tema.length < 8) { toast("Escribe de qué trata el video o pega el guion.", true); $("#cgTema").focus(); return; }
+  b.disabled = true; b.textContent = "Armando las escenas…"; $("#cgPlanMsg").textContent = "La IA está escribiendo el gancho, los titulares y la narración…";
+  try { cg.plan = (await api("/api/collage/plan", { tema })).plan; cg.pal = cg.pal ?? "ocre"; await collageEscenas(); collageIr(2); toast("Escenas listas: revísalas y cámbialas si quieres"); }
+  catch (e) { $("#cgPlanMsg").textContent = "⚠ " + e.message; toast(e.message, true); }
+  b.disabled = false; b.textContent = "✨ Preparar las escenas";
+}
+async function collageEscenas() {
+  const box = $("#cgEsc"); if (!box || !cg.plan) return;
+  let lista = {}; try { lista = await api("/api/post/list"); } catch {}
+  const vz = (x, t) => `<option value="${esc(x)}"${x === (cg.voz ?? "em_santa") ? " selected" : ""}>${esc(t)}</option>`;
+  const kok = (lista.voces ?? []).filter((x) => /^e[mf]_/.test(x)), st = (lista.voces ?? []).filter((x) => /^[MF]\d$/.test(x));
+  const voces = `<optgroup label="Narradores en español (VoiceStudio)">${kok.map((x) => vz(x, `${x[1] === "m" ? "Hombre" : "Mujer"} · ${x.slice(3)}${x === "em_santa" ? " (recomendada)" : ""}`)).join("")}</optgroup>`
+    + ((lista.clones ?? []).length ? `<optgroup label="Tus voces clonadas (no comercial)">${lista.clones.map((c) => vz(c.id, c.nombre)).join("")}</optgroup>` : "")
+    + `<optgroup label="Supertonic (local, comercial)">${st.map((x) => vz(x, `${x[0] === "M" ? "Hombre" : "Mujer"} ${x}`)).join("")}</optgroup>`
+    + ((lista.kokoro ?? []).length ? `<optgroup label="Más voces de VoiceStudio">${lista.kokoro.map((c) => vz(c.id, c.nombre)).join("")}</optgroup>` : "");
+  const pals = Object.entries(cg.paletas).map(([k, p]) => `<button type="button" class="pillbtn${k === cg.pal ? " on" : ""}" data-pal="${k}" style="display:inline-flex;align-items:center;gap:8px"><span style="display:inline-flex">${p.fichas.map((c) => `<i style="width:14px;height:14px;background:${c};border-radius:50%;margin-right:-4px;border:1px solid rgba(0,0,0,.25)"></i>`).join("")}</span>${esc(p.nombre)}</button>`).join(" ");
+  box.innerHTML = `<p class="hint" style="margin:0 0 12px">Son <b>6 escenas de 8 s</b> (≈ 48 s + 2 s de cierre). El <b>titular</b> aparece en grande; la <b>narración</b> la dice la voz. Cambia lo que quieras.</p>
+    <div class="cg-esc">${cg.plan.escenas.map((e, i) => `<div class="card2" style="margin:0 0 10px;padding:12px" data-i="${i}">
+      <b style="font-size:15px;display:block;margin:0 0 6px">Escena ${i + 1}${i === 0 ? " · gancho" : i === cg.plan.escenas.length - 1 ? " · final" : ""}</b>
+      <div class="row" style="margin:0 0 8px;align-items:end;gap:10px;flex-wrap:wrap"><label class="field" style="flex:1;min-width:180px">Titular<input data-k="titular" maxlength="26" value="${esc(e.titular)}" /></label>
+        <label class="field" style="flex:1;min-width:150px">Etiqueta <span class="hint">(opcional)</span><input data-k="etiqueta" maxlength="24" value="${esc(e.etiqueta)}" /></label></div>
+      <label class="field">Narración<textarea data-k="narracion" rows="2" maxlength="220" style="width:100%;resize:vertical">${esc(e.narracion)}</textarea></label>
+      <details style="margin-top:6px"><summary style="cursor:pointer" class="hint">Cómo será el cartel (en inglés, para la IA de imágenes)</summary><textarea data-k="imagen" rows="3" maxlength="900" style="width:100%;resize:vertical;margin-top:6px">${esc(e.imagen)}</textarea></details></div>`).join("")}</div>
+    <div class="row" style="margin:6px 0 0"><label class="field" style="flex:1;min-width:240px">Frase de cierre (2 s)<input id="cgCierre" maxlength="60" value="${esc(cg.plan.cierre)}" /></label></div>
+    <span class="mk-lbl">Colores del collage</span><div class="row" style="margin:4px 0 12px;gap:8px;flex-wrap:wrap" id="cgPal">${pals}</div>
+    <div class="row" style="align-items:end;gap:10px;flex-wrap:wrap"><label class="field" style="flex:1;min-width:240px">Voz del narrador<select id="cgVoz">${voces}</select></label><button class="btn" id="cgOir" type="button">▶ Oír esta voz</button><audio id="cgAud" hidden></audio></div>
+    <label class="check"><input type="checkbox" id="cgMus" ${cg.mus === false ? "" : "checked"} /> Música de fondo (generada, baja mientras habla la voz)</label>
+    <label class="check"><input type="checkbox" id="cgSub" ${cg.sub === false ? "" : "checked"} /> Subtítulos grabados en el video</label>
+    <div class="row" style="margin-top:14px;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn primary big" id="cgCrear" type="button">🎬 Crear el video</button><span class="hint">Tarda de 10 a 15 minutos. Las imágenes de Flow cuestan 0 créditos.</span></div>`;
+  box.oninput = (e) => { const c = e.target.closest("[data-i]"), k = e.target.dataset.k; if (c && k) { const val = k === "titular" || k === "etiqueta" ? e.target.value.toUpperCase() : e.target.value; cg.plan.escenas[+c.dataset.i][k] = val; } if (e.target.id === "cgCierre") cg.plan.cierre = e.target.value.toUpperCase(); if (e.target.id === "cgMus") cg.mus = e.target.checked; if (e.target.id === "cgSub") cg.sub = e.target.checked; };
+  $("#cgVoz").onchange = () => (cg.voz = $("#cgVoz").value); cg.voz = $("#cgVoz").value;
+  $("#cgPal").onclick = (e) => { const b = e.target.closest("[data-pal]"); if (!b) return; cg.pal = b.dataset.pal; $$("#cgPal [data-pal]").forEach((x) => x.classList.toggle("on", x === b)); };
+  $("#cgOir").onclick = async (e) => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = "Generando… (las voces clonadas tardan ~40 s)";
+    try { const r = await api("/api/post/sample", { voz: $("#cgVoz").value, texto: cg.plan.escenas[0].narracion }); const a = $("#cgAud"); a.src = ppSrc(r.ruta); await a.play(); } catch (er) { toast(er.message, true); }
+    b.disabled = false; b.textContent = "▶ Oír esta voz";
+  };
+  $("#cgCrear").onclick = collageCrear;
+}
+async function collageCrear() {
+  const b = $("#cgCrear"); b.disabled = true; b.textContent = "Empezando…";
+  try {
+    await api("/api/collage/crear", { plan: cg.plan, voz: $("#cgVoz").value, paleta: cg.pal, musica: $("#cgMus").checked, subtitulos: $("#cgSub").checked });
+    collageIr(3); collageRun((await api("/api/collage/estado")).job);
+  } catch (e) { toast(e.message, true); }
+  b.disabled = false; b.textContent = "🎬 Crear el video";
+}
+const CG_PASOS = [["carteles", "Dibujar los carteles en Flow"], ["movimiento", "Animar: titulares, cámara y transiciones"], ["voz", "Voz, música y subtítulos"], ["cierre", "Cierre"]];
+function collageRun(job) {
+  const box = $("#cgRun"); if (!box || state.tab !== "collage") return;
+  clearTimeout(cg.timer);
+  if (!job) { box.innerHTML = '<p class="hint" style="margin:0">Cuando pulses «Crear el video» en el paso 2, aquí verás cómo avanza.</p>'; return; }
+  const orden = CG_PASOS.map((x) => x[0]), actual = orden.indexOf(job.paso);
+  const fila = ([id, txt], i) => { const hecho = job.estado === "listo" || i < actual, ahora = job.estado === "en curso" && i === actual; return `<li style="display:flex;gap:10px;align-items:center;padding:5px 0;color:${hecho ? "var(--dim)" : ahora ? "var(--ink)" : "var(--faint)"}"><span style="width:22px;text-align:center">${hecho ? "✓" : ahora ? "⏳" : "○"}</span><span>${esc(txt)}${id === "carteles" && (ahora || hecho) ? ` · ${job.carteles ?? 0}/${job.total ?? 6}` : ""}</span></li>`; };
+  const res = job.estado === "listo" ? `<div style="margin-top:14px"><video class="mo-vid" controls playsinline src="/api/output?path=${enc(job.salida)}&m=${job.fin}" style="max-width:300px"></video>
+      <p class="row" style="gap:8px;margin:10px 0 0;flex-wrap:wrap"><a class="btn primary" href="/api/output?path=${enc(job.salida)}" download>⬇ Descargar</a>${driveBtn(job.salida)}<button class="btn" type="button" data-go="videos">Ver en Biblioteca</button><button class="btn" type="button" id="cgOtro">＋ Hacer otro</button></p>
+      <p class="hint" style="margin:8px 0 0">Está en tu Biblioteca (carpeta <code>output/collage</code>). Revisa las cifras y los datos antes de publicar.</p></div>` : "";
+  box.innerHTML = `<p style="margin:0 0 10px"><b>${esc(job.titulo ?? "")}</b></p>
+    ${job.estado === "en curso" ? `<div class="progress"><div style="width:${job.pct ?? 0}%"></div></div><p class="hint" style="margin:8px 0">${esc(job.texto ?? "")} · ${job.pct ?? 0} %</p>` : ""}
+    <ul style="list-style:none;margin:6px 0 0;padding:0">${CG_PASOS.map(fila).join("")}</ul>
+    ${job.estado === "error" ? `<p style="margin:10px 0 0;color:var(--bad,#ff6b6b)">⚠ ${esc(job.error ?? "")}</p><p class="hint" style="margin:4px 0 0">${/Flow/.test(job.error ?? "") ? "Abre el paso 1 → «Conexión con Flow» → «Comprobar Flow» y vuelve a crear: los carteles ya dibujados no se repiten." : "Vuelve a pulsar «Crear el video» en el paso 2: lo que ya estaba hecho no se repite."}</p>` : ""}
+    ${job.estado === "en curso" ? `<p class="row" style="margin:12px 0 0;gap:10px;align-items:center"><button class="btn danger" id="cgStop" type="button">✕ Cancelar</button><span class="hint">Mientras se crea, no uses la pestaña de Flow del Brave del piloto.</span></p>` : ""}${res}`;
+  $("#cgStop")?.addEventListener("click", async () => { try { await api("/api/collage/cancelar", {}); toast("Cancelando…"); } catch (e) { toast(e.message, true); } });
+  $("#cgOtro")?.addEventListener("click", () => { cg.plan = null; cg.tema = ""; renderCollage(); });
+  if (job.estado === "en curso") cg.timer = setTimeout(async () => { try { collageRun((await api("/api/collage/estado")).job); } catch { collageRun(job); } }, 2500);
+}
+
 // ===================== Pestañas internas y centro «Crear» =====================
 // Las pantallas de un mismo grupo (Crear, Biblioteca, Publicar) comparten una barra de pestañas arriba, en vez de una entrada de menú cada una.
 function subTabsHtml(view) {
@@ -5063,6 +5166,7 @@ const PRODUCTOS = [
   ["motion", "✨", "Motion graphics", "Plantillas animadas con tus textos y cifras: intros, ofertas, frases, antes y después."],
   ["guion", "📖", "Película por guion", "Escribe un guion, elige uno de 99 estilos y la IA dirige, dibuja, narra y musicaliza."],
   ["clip", "🎶", "Videoclip con letra", "Una canción con escenarios animados y su letra dinámica encima, sincronizada con la voz."],
+  ["collage", "🗞", "Explicativo collage", "De un tema a un video de carteles de papel recortado: la IA arma las escenas, los dibuja en Flow, los anima y les pone voz. Sin suscripciones."],
   ["voz", "🎙", "Clonar voz", "Clona una voz con ElevenLabs, haz que diga un texto o una letra y pónsela a un video."],
 ];
 async function renderHacer() {
@@ -5663,7 +5767,7 @@ load().then(() => { route(); pollRuns(); });
     return f0(input, init).finally(fin);
   };
   // Procesos por pasos: las pantallas con tarjetas numeradas («1 · …», «2 · …») muestran un paso a la vez.
-  const STEP_VIEWS = ["guion", "clip", "voz"], stepNow = {};
+  const STEP_VIEWS = ["guion", "clip", "voz", "collage"], stepNow = {};
   const stepify = (view) => {
     const sec = document.getElementById("v-" + view); if (!sec || sec.hidden) return;
     const num = /^\s*\d+\s*[·.]\s*/;

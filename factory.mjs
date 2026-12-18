@@ -34,6 +34,7 @@ import { createTikTok } from "./tiktok.mjs";
 import { resumen as budgetSummary, DEFAULT_LIMITS } from "./presupuesto.mjs";
 import { vozConfig, vozEstado, vozSintetiza, urlSegura } from "./voz-tts.mjs";
 import * as clon from "./clonar-voz.mjs";
+import * as collage from "./collage.mjs";
 import { componer } from "./musica-eleven.mjs";
 import { estado, correrPruebas } from "./estado.mjs";
 import { syncStatus, syncAll, syncTodo, registrarPublicacion, importarTikTok } from "./insforge-sync.mjs";
@@ -667,7 +668,7 @@ function ui() {
       const file = path.join(RUNS, `${safeName(id)}.json`);
       if (!fs.existsSync(file)) notFound();
       const old = JSON.parse(fs.readFileSync(file, "utf8"));
-      if (/^(pockettts|supertonic|elevenlabs):[A-Za-z0-9_-]{1,40}$/.test(voz ?? "")) old.req.voz = voz;
+      if (/^(pockettts|supertonic|elevenlabs|voicestudio):[A-Za-z0-9_-]{1,40}$/.test(voz ?? "")) old.req.voz = voz;
       if (!(old.kind === "film" || (old.kind === "clip" && old.req?.engine === "lemo"))) return json(res, { error: "solo las películas y los videoclips con Lemo se continúan desde aquí" }, 400);
       if (["trabajando", "en cola"].includes(old.status) && old.pid && (() => { try { process.kill(old.pid, 0); return true; } catch { return false; } })()) return json(res, { error: "esa película sigue en marcha" }, 400);
       const g = { id: `${Date.now().toString(36)}-${old.req.name}`, kind: old.kind, status: "en cola", phase: "En cola", pct: Math.min(old.pct ?? 0, 60), activity: [], createdAt: Date.now(),
@@ -878,9 +879,16 @@ function ui() {
       } catch (e) { json(res, { error: e.message }, 502); }
     },
     // ----- Clonar voz (ElevenLabs): clonar, locutar un texto o letra y ponérselo a un video -----
+    // ----- Explicativo collage: tema → 6 carteles en Flow → movimiento → voz → video -----
+    "GET /api/collage/estado": (req, res) => json(res, { job: collage.estado(), paletas: Object.fromEntries(Object.entries(collage.PALETAS).map(([k, v]) => [k, { nombre: v.nombre, fichas: v.fichas }])) }),
+    "GET /api/collage/flow": async (req, res) => json(res, await collage.comprobarFlow()),
+    "POST /api/collage/plan": async (req, res) => { const b = await body(req); json(res, { plan: await collage.planear({ tema: b.tema }) }); },
+    "POST /api/collage/crear": async (req, res) => { const b = await body(req); json(res, collage.crear({ plan: b.plan, voz: String(b.voz ?? "em_santa"), paleta: b.paleta, musica: b.musica !== false, subtitulos: b.subtitulos !== false })); },
+    "POST /api/collage/cancelar": (req, res) => json(res, collage.cancelar()),
     "GET /api/voces": async (req, res) => {
       const out = { configurado: clon.configurado(), modelos: clon.MODELOS, maxTexto: clon.MAX_TEXTO, audios: clon.listarAudios(), voces: [], cuenta: null, aviso: null };
       if (out.configurado) try { [out.voces, out.cuenta] = await Promise.all([clon.listarVoces(), clon.cuenta()]); } catch (e) { out.aviso = e.message; }
+      out.locales = await clon.listarLocales();
       json(res, out);
     },
     "POST /api/voces/cuenta": async (req, res) => { await clon.conectar((await body(req)).apiKey); json(res, { ok: true }); },
@@ -1235,7 +1243,7 @@ function ui() {
       const g = {
         id: `${Date.now().toString(36)}-${name}`, kind: "film", status: "en cola", phase: "En cola", pct: 0, activity: [], createdAt: Date.now(),
         req: { client, name, style: style.slug, styleName: style.name, script, language: b.language === "en" ? "en" : "es", vertical: b.vertical !== false,
-               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, noSubs: !!b.noSubs, voice: b.song || b.mute ? false : b.voice !== false, approve: !b.song && b.approve !== false, storyboard: !b.song && b.approve !== false && b.storyboard !== false, voz: /^(pockettts|supertonic|elevenlabs):[A-Za-z0-9_-]{1,40}$/.test(b.voz ?? "") ? b.voz : undefined, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
+               seconds: Math.min(180, Math.max(8, Number(b.seconds) || 45)), song: !!b.song, mute: !!b.mute, noSubs: !!b.noSubs, voice: b.song || b.mute ? false : b.voice !== false, approve: !b.song && b.approve !== false, storyboard: !b.song && b.approve !== false && b.storyboard !== false, voz: /^(pockettts|supertonic|elevenlabs|voicestudio):[A-Za-z0-9_-]{1,40}$/.test(b.voz ?? "") ? b.voz : undefined, effort: b.effort === "high" ? "high" : "medium", brand: String(b.brand ?? "").slice(0, 80), model: specToString(parseSpec(b.model)) },
       };
       startRun(g);
       json(res, { id: g.id });

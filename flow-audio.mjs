@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { asegurarFrase, deletrear, esCorta } from "./voz-calidad.mjs";
+import { codecVideo } from "./encoder.mjs";
 import { fasterWords } from "./lyrics.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -34,6 +35,14 @@ export function narrar(hoja, log = console.log) {
   return filas.map((n) => { const file = path.join(dir, `${n.clave}.wav`), d = dur(file); return { id: n.id, file, at: n.at, dur: d, fin: n.fin, cabe: n.at + d <= n.fin + 0.05 }; });
 }
 
+/** Voz clonada: perfil de VoiceStudio con OmniVoice (POST /generate, formulario). Tarda decenas de segundos por frase. */
+async function generarClon(B, perfil, texto, idioma, speed) {
+  const f = new FormData();
+  f.set("text", texto); f.set("profile_id", perfil); f.set("engine", "omnivoice"); f.set("language", idioma === "es" ? "Spanish" : idioma); f.set("speed", String(speed));
+  let r; try { r = await fetch(B + "/generate", { method: "POST", body: f, signal: AbortSignal.timeout(900000) }); } catch { throw new Error("VoiceStudio no responde: abre la app y vuelve a montar."); }
+  if (!r.ok) throw new Error(`VoiceStudio (voz clonada): ${(await r.text()).slice(0, 200)}`);
+  return Buffer.from(await r.arrayBuffer());
+}
 /** Lo mismo con las voces Kokoro de VoiceStudio (app local, http://127.0.0.1:3900): voz.proveedor = "voicestudio". */
 export async function narrarVoiceStudio(hoja, log = console.log) {
   const B = "http://127.0.0.1:3900", dir = path.join(CACHE, "voz"); fs.mkdirSync(dir, { recursive: true });
@@ -44,19 +53,19 @@ export async function narrarVoiceStudio(hoja, log = console.log) {
     if (!r.ok) throw new Error(`VoiceStudio: ${(await r.text()).slice(0, 200)}`);
     return Buffer.from(await r.arrayBuffer());
   };
-  const voz = hoja.voz.id, idioma = hoja.idioma ?? "es", out = [];
+  const voz = hoja.voz.id, idioma = hoja.idioma ?? "es", out = [], clon = /^clon:/.test(voz);
   let elegido = false;
   const frases = hoja.narracion;
   for (const [i, n] of frases.entries()) {
     const file = path.join(dir, `vs-${hash([n.text, voz, idioma, n.fin - n.at, "v2"])}.wav`);
     const habla = (t) => deletrear(t);   // las siglas se dicen letra por letra
     if (!fs.existsSync(file)) {
-      if (!elegido) { await post("/engines/select", { family: "tts", backend_id: "mlx-audio", model_id: "mlx-community/Kokoro-82M-bf16" }); elegido = true; }
-      const decir = async (texto, speed, destino) => fs.writeFileSync(destino, await post("/v1/audio/speech", { model: "tts-1", input: habla(texto), voice: voz, language: idioma, response_format: "wav", speed }));
+      if (!elegido) { await post("/engines/select", clon ? { family: "tts", backend_id: "omnivoice", model_id: "k2-fsa/OmniVoice" } : { family: "tts", backend_id: "mlx-audio", model_id: "mlx-community/Kokoro-82M-bf16" }); elegido = true; }
+      const decir = clon ? async (texto, speed, destino) => fs.writeFileSync(destino, await generarClon(B, voz.slice(5), habla(texto), idioma, speed)) : async (texto, speed, destino) => fs.writeFileSync(destino, await post("/v1/audio/speech", { model: "tts-1", input: habla(texto), voice: voz, language: idioma, response_format: "wav", speed }));
       await decir(n.text, 1, file);
       const sobra = dur(file) / Math.max(0.5, n.fin - n.at);   // si no cabe, la dice algo más rápido (sin pasarse: más de ×1,12 se come letras)
       if (sobra > 1) await decir(n.text, Number(Math.min(1.12, sobra).toFixed(2)), file);
-      if (esCorta(n.text)) await asegurarFrase({ texto: habla(n.text), antes: frases[i - 1] && habla(frases[i - 1].text), despues: frases[i + 1] && habla(frases[i + 1].text), file, decir, tmp: file.replace(/\.wav$/, ".try"), log, oir: (f) => fasterWords({ file: f, language: idioma, model: "small" }) });
+      if (!clon && esCorta(n.text)) await asegurarFrase({ texto: habla(n.text), antes: frases[i - 1] && habla(frases[i - 1].text), despues: frases[i + 1] && habla(frases[i + 1].text), file, decir, tmp: file.replace(/\.wav$/, ".try"), log, oir: (f) => fasterWords({ file: f, language: idioma, model: "small" }) });
     }
     const d = dur(file);
     log(`${n.id}: ${d.toFixed(2)} s (hueco ${(n.fin - n.at).toFixed(2)})`);
@@ -78,12 +87,12 @@ function efecto(ear) {
 
 /** Subtítulos grabados en el video: cada frase se parte en líneas cortas repartidas según lo que dura la voz (Pillow dibuja el texto: este ffmpeg no trae drawtext). */
 export function subtitular(hoja, voces, salida, total, log = console.log) {
-  const cfg = { tam: 66, y: 0.70, ancho: 0.84, maxPalabras: 5, ...(hoja.subtitulos === true ? {} : hoja.subtitulos) };
+  const cfg = { tam: 66, y: 0.70, ancho: 0.84, maxPalabras: 5, estilo: "clasico", ...(hoja.subtitulos === true ? {} : hoja.subtitulos) };
   const dir = path.join(CACHE, "subs", hash(JSON.stringify([hoja.narracion, cfg]))); fs.mkdirSync(dir, { recursive: true });
   const trozos = [];
   for (const n of hoja.narracion) {
     const v = voces.find((x) => x.id === n.id); if (!v) continue;
-    const partes = n.text.split(/(?<=[.,;:!?…])\s+/).flatMap((p) => { const w = p.split(/\s+/); const k = Math.ceil(w.length / cfg.maxPalabras); return Array.from({ length: k }, (_, j) => w.slice(Math.floor((j * w.length) / k), Math.floor(((j + 1) * w.length) / k)).join(" ")); });
+    const partes = n.text.split(/(?<=[.,;:!?…])\s+/).flatMap((p) => { const w = p.split(/\s+/); const k = Math.ceil(w.length / (cfg.estilo === "papel" ? 9 : cfg.maxPalabras)); return Array.from({ length: k }, (_, j) => w.slice(Math.floor((j * w.length) / k), Math.floor(((j + 1) * w.length) / k)).join(" ")); });
     const pesos = partes.map((p) => p.length + 8), suma = pesos.reduce((a, b) => a + b, 0);
     let t = v.at; for (let j = 0; j < partes.length; j++) { const d = (v.dur * pesos[j]) / suma; trozos.push({ texto: partes[j], de: t, a: j === partes.length - 1 ? v.at + v.dur + 0.25 : t + d }); t += d; }
   }
@@ -101,6 +110,14 @@ for i, t in enumerate(d["trozos"]):
         else: actual = prueba
     lineas.append(actual)
     alto = d["tam"] * 1.25; y = int(1920 * d["y"] - alto * len(lineas) / 2)
+    if d.get("estilo") == "papel":   # tira de papel crema con letra oscura, como los carteles del collage
+        ws = [dr.textlength(l, font=fuente) for l in lineas]; pad = 26
+        x0 = (1080 - max(ws)) / 2 - pad; x1 = (1080 + max(ws)) / 2 + pad
+        dr.rectangle((x0 + 7, y - pad * 0.5 + 9, x1 + 7, y + alto * len(lineas) + pad * 0.3 + 9), fill=(0, 0, 0, 90))
+        dr.rectangle((x0, y - pad * 0.5, x1, y + alto * len(lineas) + pad * 0.3), fill=(244, 232, 205, 255))
+        for k, l in enumerate(lineas):
+            dr.text(((1080 - ws[k]) / 2, y + k * alto), l, font=fuente, fill=(32, 28, 22, 255))
+        im.save(f"{d['dir']}/s{i:02d}.png"); continue
     for l in lineas:
         w = dr.textlength(l, font=fuente)
         dr.text(((1080 - w) / 2, y), l, font=fuente, fill=(255, 255, 255, 255), stroke_width=7, stroke_fill=(0, 0, 0, 255))
@@ -113,7 +130,7 @@ for i, t in enumerate(d["trozos"]):
   trozos.forEach((_, i) => args.push("-i", path.join(dir, `s${String(i).padStart(2, "0")}.png`)));
   let prev = "0:v", g = [];
   trozos.forEach((t, i) => { g.push(`[${prev}][${i + 1}:v]overlay=0:0:enable='between(t,${t.de.toFixed(2)},${t.a.toFixed(2)})'[o${i}]`); prev = `o${i}`; });
-  args.push("-filter_complex", g.join(";"), "-map", `[${prev}]`, "-map", "0:a", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", tmp);
+  args.push("-filter_complex", g.join(";"), "-map", `[${prev}]`, "-map", "0:a", ...codecVideo("final"), "-c:a", "copy", "-movflags", "+faststart", tmp);
   run("ffmpeg", args); fs.renameSync(tmp, salida);
   log(`  subtítulos: ${trozos.length} líneas grabadas`);
 }
@@ -123,7 +140,7 @@ function uniforme(video) {
   const f = path.join(CACHE, `base-${hash(video + fs.statSync(video).mtimeMs)}.mp4`);
   if (!fs.existsSync(f)) {
     fs.mkdirSync(CACHE, { recursive: true });
-    run("ffmpeg", ["-v", "error", "-y", "-i", video, "-vf", "scale=out_range=tv,format=yuv420p", "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-c:a", "copy", `${f}.tmp.mp4`]);
+    run("ffmpeg", ["-v", "error", "-y", "-i", video, "-vf", "scale=out_range=tv,format=yuv420p", ...codecVideo("intermedio"), "-c:a", "copy", `${f}.tmp.mp4`]);
     fs.renameSync(`${f}.tmp.mp4`, f);
   }
   return f;
