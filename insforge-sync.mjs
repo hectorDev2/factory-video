@@ -13,9 +13,18 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT = path.join(ROOT, "output");
 const CONFIG = path.join(ROOT, "ai-config.json");
 
+const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
 export function syncStatus() {
   const linked = fs.existsSync(path.join(ROOT, ".insforge", "project.json"));
-  let enabled = true; try { enabled = JSON.parse(fs.readFileSync(CONFIG, "utf8")).sync?.enabled !== false; } catch {}
+  let enabled;
+  try {
+    const config = JSON.parse(fs.readFileSync(CONFIG, "utf8"));
+    const sync = config?.sync === undefined ? {} : config.sync;
+    enabled = isRecord(config) && isRecord(sync) && (sync.enabled === undefined || sync.enabled === true);
+  } catch (e) {
+    enabled = e.code === "ENOENT";
+  }
   let project = null; try { const j = JSON.parse(fs.readFileSync(path.join(ROOT, ".insforge", "project.json"), "utf8")); project = { name: j.project_name ?? j.name ?? null, id: j.project_id ?? j.id ?? null }; } catch {}
   return { linked, enabled, active: linked && enabled, project };
 }
@@ -138,7 +147,22 @@ export const syncTrabajos = (gs) => subir("trabajos", TRABAJOS_COLS, gs.map(trab
 const USO_COLS = [["t", "timestamptz"], ["provider"], ["tipo"], ["job"], ["model"], ["ms"], ["usd"], ["tokens"], ["ok"]];
 export async function syncUsoIA() {
   const last = readState().usoT ?? 0, file = path.join(ROOT, "ai-uso.jsonl");
-  let rows = []; try { rows = fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch {}
+  let log = "";
+  try { log = fs.readFileSync(file, "utf8"); } catch (e) {
+    if (e.code !== "ENOENT") return { ok: false, error: "No se pudo leer ai-uso.jsonl" };
+  }
+  const rows = [];
+  for (const [i, line] of log.split("\n").entries()) {
+    if (!line.trim()) continue;
+    let row;
+    try { row = JSON.parse(line); } catch {
+      return { ok: false, error: `JSON inválido en ai-uso.jsonl, línea ${i + 1}` };
+    }
+    if (!Number.isFinite(row?.t) || Number.isNaN(new Date(row.t).getTime())) {
+      return { ok: false, error: `Fecha inválida en ai-uso.jsonl, línea ${i + 1}` };
+    }
+    rows.push(row);
+  }
   const nuevas = rows.filter((x) => x.t > last).map((x) => ({ t: iso(x.t), provider: x.provider, tipo: x.tipo, job: path.basename(String(x.job ?? "")) || "-", model: x.model ?? null, ms: x.ms ?? null, usd: num(x.usd), tokens: num(x.tokens), ok: x.ok ?? null }));
   const r = await subir("uso_ia", USO_COLS, nuevas, ["t", "provider", "tipo", "job"], false);
   if (r.ok && nuevas.length) writeState({ ...readState(), usoT: Math.max(...rows.map((x) => x.t)) });

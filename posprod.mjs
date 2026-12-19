@@ -68,9 +68,23 @@ export function abrir({ hoja, video }) {
 
 /** Del formulario a la hoja que entiende flow-audio.mjs. */
 export function hojaDe(f, { video, salida, total, conAudio = true, musicaGenerada }) {
-  const filas = (f.frases ?? []).map((x) => ({ at: num(x.at, 0, 0, Math.max(0, total - 0.5)), text: String(x.text ?? "").replace(/\s+/g, " ").trim() }))
-    .filter((x) => x.text).sort((a, b) => a.at - b.at);
-  const narracion = f.vozArchivo ? [] : filas.map((x, i) => ({ id: `n${i + 1}`, at: x.at, fin: Number(Math.max(x.at + 1, (filas[i + 1]?.at ?? total) - 0.4).toFixed(2)), text: x.text }));
+  const filas = (f.vozArchivo ? [] : f.frases ?? []).map((x, i) => {
+    const text = String(x.text ?? "").replace(/\s+/g, " ").trim();
+    const at = typeof x.at === "string" && x.at.trim() ? Number(x.at) : x.at;
+    if (text && (!Number.isFinite(at) || at < 0 || at + 1 > total)) {
+      throw fallo(`La frase ${i + 1} debe empezar dentro del video y dejar al menos 1 segundo antes del final (${total} s).`);
+    }
+    return { at, text, fila: i + 1 };
+  }).filter((x) => x.text).sort((a, b) => a.at - b.at);
+  const narracion = filas.map(({ at, text, fila }, i) => {
+    const siguiente = filas[i + 1];
+    if (siguiente && at + 1 > siguiente.at) {
+      throw fallo(`Las frases ${fila} y ${siguiente.fila} se superponen. Separá los inicios al menos 1 segundo.`);
+    }
+    const limite = siguiente?.at ?? total;
+    const fin = Math.min(limite, Number(Math.max(at + 1, limite - 0.4).toFixed(2)));
+    return { id: `n${i + 1}`, at, fin, text };
+  });
   const hoja = {
     video, salida, idioma: "es", voz: vozDe(VOCES.includes(f.voz) || esKok(f.voz) || esClon(f.voz) ? f.voz : "M3"), narracion,
     mezcla: { voz: num(f.niveles?.voz, 1.5, 0, 3), musica: num(f.niveles?.musica, 0.14, 0, 1), efectos: 0.17, original: conAudio ? num(f.niveles?.original, 0, 0, 2) : 0 },
@@ -128,17 +142,18 @@ export function montar(f) {
 }
 
 /** Una frase de prueba con la voz elegida → archivo .wav en output/_audios. */
-function muestra(voz, texto) {
+function muestra(voz, texto, iniciar = spawn) {
   return new Promise((ok, ko) => {
     if (!VOCES.includes(voz) && !esKok(voz) && !esClon(voz)) return ko(fallo("voz desconocida"));
-    const p = spawn(process.execPath, [fileURLToPath(import.meta.url), "muestra", voz, String(texto || "Sonaron las doce. A esa hora, ninguna dama andaba sola.").slice(0, 200)], { cwd: ROOT });
+    const p = iniciar(process.execPath, [fileURLToPath(import.meta.url), "muestra", voz, String(texto || "Sonaron las doce. A esa hora, ninguna dama andaba sola.").slice(0, 200)], { cwd: ROOT });
     let out = "", err = "";
+    p.once("error", (e) => ko(fallo(`No pude iniciar la muestra: ${e.message}`, 500)));
     p.stdout.on("data", (t) => (out += t)); p.stderr.on("data", (t) => (err += t));
     p.on("close", (code) => { const f = out.match(/^@muestra (.+)$/m)?.[1]; code === 0 && f ? ok(f) : ko(fallo(err.trim().split("\n").pop() || "no pude generar la muestra", 500)); });
   });
 }
 
-export function rutasPosprod({ json, body, rawBody, streamFile, canciones }) {
+export function rutasPosprod({ json, body, rawBody, streamFile, canciones, iniciarMuestra }) {
   return {
     "GET /api/post/list": async (req, res) => json(res, { ...lista(), clones: await clonesVS(), kokoro: (await kokoroVS()).filter((k) => !KOKORO.includes(k.id)), canciones: canciones?.listar() ?? [], audios: fs.existsSync(AUDIOS) ? fs.readdirSync(AUDIOS).filter((f) => AUDIO.test(f) && !f.startsWith("muestra-")).map((f) => path.join("output", "_audios", f)) : [] }),
     "GET /api/post/open": (req, res, q) => json(res, abrir({ hoja: q.get("hoja"), video: q.get("video") })),
@@ -155,7 +170,7 @@ export function rutasPosprod({ json, body, rawBody, streamFile, canciones }) {
       json(res, montar(f));
     },
     "GET /api/post/status": (req, res) => json(res, { job: trabajo }),
-    "POST /api/post/sample": async (req, res) => { const b = await body(req); json(res, { ruta: await muestra(b.voz, b.texto) }); },
+    "POST /api/post/sample": async (req, res) => { const b = await body(req); json(res, { ruta: await muestra(b.voz, b.texto, iniciarMuestra) }); },
     "POST /api/post/upload": async (req, res, q) => {
       const nombre = path.basename(q.get("file") ?? "").replace(/[^\p{L}\p{N}._ -]/gu, "-");
       if (!AUDIO.test(nombre)) return json(res, { error: "solo audio: mp3, m4a, wav, aac, flac u ogg" }, 400);
