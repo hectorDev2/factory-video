@@ -396,6 +396,16 @@ Menú **Motion**. Usa el kit `motion-graphics-viegas/` (de Viegas Estudio; **no 
 
 Cada pieza se arma en `motion/<cliente>-<nombre>/` (fuera de git). Si no tienes Google Chrome, usa el navegador sin ventana que ya dejó HyperFrames.
 
+## ✂️ Explicativo collage
+
+De un tema o un guion sale un video vertical de unos 50 s con estilo de papel recortado: 6 escenas con titular animado, narración, música y subtítulos.
+
+1. **El tema:** la IA lo parte en 6 escenas (titular, narración y descripción de las imágenes).
+2. **Las escenas:** edita lo que quieras y elige colores y voz.
+3. **Crear:** Flow dibuja las imágenes (0 créditos) y el equipo anima, narra y monta el video en `output/collage/`.
+
+Cada escena tiene tres capas propias: el cartel de fondo, una segunda imagen que entra con la segunda frase y una figura recortada delante (`tools/recortar.py` le quita el fondo verde). Deja vacía la segunda imagen o la figura para no usarlas. Necesita el Brave del piloto con Flow en modo Imagen y Pillow (`python3`).
+
 ## 🎶 Videoclip con letra
 
 Menú **Videoclip**. Una canción de tu biblioteca + un fragmento = un video vertical con la letra encima.
@@ -617,7 +627,7 @@ El detalle de cada flujo, módulo por módulo:
 
 ```mermaid
 flowchart LR
-  UI["🖥️ Navegador<br/>ui/index.html<br/>una sola página"] <-->|"JSON"| API["⚙️ Servidor local<br/>factory.mjs<br/>puerto 4600"]
+  UI["🖥️ Navegador<br/>ui/ · HTML, CSS y JS<br/>una sola página"] <-->|"JSON"| API["⚙️ Servidor local<br/>factory.mjs<br/>puerto 4600"]
 
   API -->|"descargas"| YT["⬇️ yt-dlp"]
   API -->|"importar webs"| SITE["🌐 site.mjs<br/>Chrome sin ventana"]
@@ -667,8 +677,12 @@ Cada video terminado sube su **ficha** (nombre, tipo, cliente, canción y artist
 | Archivo | Responsabilidad |
 |---|---|
 | `factory.mjs` | Servidor, API, descargas, estado de herramientas y comandos de terminal |
+| `run-history.mjs` | Lee y resume el historial de ejecuciones de `runs/` |
+| `render-queue.mjs` | Ejecuta los renders de plantillas de uno en uno y registra su progreso |
 | `generate.mjs` | Video con IA: corta la música, plan de cortes, transiciones, brief, Claude, render |
 | `lyrics.mjs` | Reels y subtítulos: transcripción, traducción, modo dinámico, escena y render |
+| `collage.mjs` · `collage-motion.mjs` | Explicativo collage: plan, imágenes en Flow, movimiento por capas y montaje |
+| `tools/recortar.py` | Quita el fondo liso de las figuras del collage |
 | `clip.mjs` | Videoclip con letra: plan visual por mood, fondo animado (`clip/fondo.html`) y motor Lemo |
 | `clonar-voz.mjs` | Clonar voces con ElevenLabs, locutar un texto o letra y ponérselo a un video |
 | `musica-eleven.mjs` | Canciones originales con Eleven Music (instrumentales, con letra de la IA o con la tuya) |
@@ -690,8 +704,15 @@ Cada video terminado sube su **ficha** (nombre, tipo, cliente, canción y artist
 | `compose-ai.mjs` | Claude decide cómo debe sonar la música de un cliente |
 | `sfx.mjs` | Efectos de sonido por transición (Earshot, Openverse, biblioteca local) |
 | `site.mjs` | Importa una web: capturas, recorridos, colores, logo |
-| `ui/index.html` | Toda la interfaz |
+| `ui/index.html` | Estructura de la página y enlaces a estilos y scripts |
+| `ui/base.css` · `ui/ux-pro.css` | Estilos base y ajustes visuales |
+| `ui/app/*.js` · `ui/ux-pro.js` | Lógica por sección; el segundo script añade iconos y mejoras de accesibilidad |
+| `ui-assets.mjs` | Sirve la interfaz, ordena los scripts de la aplicación y detecta cambios para `/api/version` |
 | `templates/` | Plantillas HyperFrames para lotes por terminal |
+
+**Cambiar la interfaz.** No hace falta compilar. El servidor concatena los archivos de `ui/app/` en un único script clásico (`/ui/app.js`): comparten ámbito global. Para añadir `ui/app/ejemplo.js`, agrega `"ejemplo"` una sola vez en `appFiles` de `ui-assets.mjs`, después de sus dependencias y antes de `boot`. No añadas otra etiqueta `<script>` al HTML.
+
+**Pruebas.** Ejecuta `npm test`. Para comprobar además la interfaz con datos simulados, ejecuta `node tests/browser/ui-smoke.mjs` con Chromium de Playwright o indica la ruta del ejecutable en `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
 
 **Qué herramienta usa cada parte:**
 

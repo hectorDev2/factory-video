@@ -22,6 +22,7 @@ const paleta = M.paleta ?? ["#f4e8cd", "#e0a526", "#b9462d", "#1d3a52", "#2c7a7b
 const html = `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;background:#000;overflow:hidden}#st{position:relative;width:1080px;height:1920px;overflow:hidden;background:#222}
 .sc{position:absolute;inset:0;overflow:hidden}.sc img{position:absolute;left:0;top:0;width:1080px;height:1935px;transform-origin:0 0;will-change:transform}
+.sc img.b{box-shadow:-16px 0 0 #efe3c4,-28px 0 34px rgba(0,0,0,.45)}
 .tit{position:absolute;left:0;width:1080px;text-align:center;white-space:nowrap}.tit .l{display:inline-block;margin:0 10px 12px}
 .ch{display:inline-block;font-family:"Arial Black","Impact",sans-serif;font-weight:900;padding:2px 9px 0;margin:0 3px;box-shadow:3px 5px 0 rgba(0,0,0,.28),0 0 0 3px rgba(255,255,255,.85) inset;border-radius:3px;line-height:1.05}
 .eti{position:absolute;font-family:"Arial Black",sans-serif;font-weight:900;color:#2a2018;background:#efe3c4;padding:10px 26px;font-size:46px;box-shadow:4px 6px 0 rgba(0,0,0,.3);letter-spacing:1px}
@@ -29,7 +30,7 @@ html,body{margin:0;background:#000;overflow:hidden}#st{position:relative;width:1
 #gr{position:absolute;inset:-120px;background:url(NOISE) 0 0/256px 256px;mix-blend-mode:multiply;opacity:.16;pointer-events:none}
 #vg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.32) 100%);pointer-events:none}
 #wp{position:absolute;inset:0;pointer-events:none}
-.tit,.eti{z-index:5}.cap{z-index:2;position:absolute;inset:0;pointer-events:none;overflow:hidden}.cap>*{position:absolute;will-change:transform,opacity}
+.tit,.eti{z-index:5}.sc img.fig{top:auto;left:auto;width:auto;height:720px;object-fit:contain;object-position:bottom;position:absolute;z-index:3;max-width:620px;max-height:760px;filter:drop-shadow(14px 22px 14px rgba(0,0,0,.45));will-change:transform}.cap{z-index:2;position:absolute;inset:0;pointer-events:none;overflow:hidden}.cap>*{position:absolute;will-change:transform,opacity}
 .scr{box-shadow:3px 6px 8px rgba(0,0,0,.35)}.mk{overflow:visible}
 </style><div id="st"><div id="scs"></div><div id="gr"></div><div id="vg"></div><svg id="wp" viewBox="0 0 1080 1920"><defs><filter id="sh" x="-20%" y="-5%" width="140%" height="110%"><feDropShadow dx="-10" dy="0" stdDeviation="9" flood-opacity=".45"/></filter></defs><polygon id="wpp" fill="#efe3c4" filter="url(#sh)" points=""/></svg></div>
 <script>
@@ -43,6 +44,8 @@ const scs=document.getElementById("scs");
 M.escenas.forEach((e,i)=>{
  const d=document.createElement("div");d.className="sc";d.id="s"+i;d.style.display="none";
  const im=document.createElement("img");im.src=e.img;d.appendChild(im);
+ if(e.img2){const b=document.createElement("img");b.src=e.img2;b.className="b";d.appendChild(b)}
+ if(e.figura){const f=document.createElement("img");f.src=e.figura;f.className="fig";f.style[i%2?"left":"right"]="30px";f.style.bottom="430px";d.appendChild(f)}
  if(e.titulo){const t=document.createElement("div");t.className="tit";t.style.top=Math.round((e.tituloY??.07)*1920)+"px";
   const words=e.titulo.split(" ");const total=e.titulo.replace(/ /g,"").length;const fs=Math.max(70,Math.min(150,Math.floor(920/(Math.max(...words.map(w=>w.length))*0.78))));
   let k=0;words.forEach((w,wi)=>{const l=document.createElement("span");l.className="l";[...w].forEach(c=>{const s=document.createElement("span");s.className="ch";s.textContent=c;
@@ -79,6 +82,10 @@ window.draw=function(tr){
   const zz=z*(1+.0025*Math.sin(k*7.31)),W=1080*zz,H=1935*zz;
   const cx=Math.min(Math.max(x*W-540,0),W-1080)-sh[0]+2*Math.sin(k*12.9898),cy=Math.min(Math.max(y*H-960,0),H-1920)-sh[1]+2*Math.sin(k*78.233);
   el.firstChild.style.transform="translate("+(-cx).toFixed(1)+"px,"+(-cy).toFixed(1)+"px) scale("+zz.toFixed(4)+")";
+  const b=el.querySelector("img.b");if(b){const c=e.cambio??durs[i]/2,a=lt-c;b.style.display=a<0?"none":"block";
+   if(a>=0){const u=ss(a/.4),z2=1.03+.14*ss(a/(durs[i]-c));b.style.transform="translate("+((1-u)*1150-540*(z2-1)).toFixed(1)+"px,"+(-1000*(z2-1)).toFixed(1)+"px) rotate("+((1-u)*5).toFixed(2)+"deg) scale("+z2.toFixed(4)+")"}}
+  const f=el.querySelector(".fig");if(f){const u=(lt-1.2)/.45,fin=e.img2?(e.cambio??durs[i]/2):durs[i],s=ss((lt-fin+.25)/.3),lado=i%2?-1:1;
+   f.style.opacity=u<=0||s>=1?0:1;f.style.transform="translate("+(lado*s*800-(cx-(W-1080)/2)*.6).toFixed(1)+"px,"+((1-back(u))*700+Math.sin(k*.45)*9).toFixed(1)+"px) rotate("+(lado*(3+Math.sin(k*.3)*1.5)).toFixed(2)+"deg)"}
   el.querySelectorAll(".ch").forEach(c=>{const n=+c.dataset.k,at=(e.tituloAt??.3)+n*.05,u=(lt-at)/.32;
    if(u<=0){c.style.opacity=0;return}const s=.2+.8*back(u);c.style.opacity=1;
    c.style.transform="translateY("+(c.dataset.y*1+(1-Math.min(1,u))*40)+"px) rotate("+(+c.dataset.r+Math.sin(k*.9+n*1.7)*1.1)+"deg) scale("+s.toFixed(3)+")"});
