@@ -25,6 +25,8 @@ export const PALETAS = {
 const bloque = (pal) => `STYLE: Vox-style editorial paper-collage explainer poster: layered hand-cut paper cutouts with torn white edges, washi tape corners, soft real paper drop shadows, halftone dot patterns, newsprint scraps, slight print misregistration, aged paper grain. Palette: ${pal.texto}. Figures and objects are PRINTED illustrated paper cut-outs, not 3D, not CGI. No blood, no gore. Vertical 9:16.`;
 const HUECO = "Leave the top 22% of the poster as calm plain paper texture, completely empty, for a headline added later. No text, no letters, no numbers anywhere.";
 
+const FIGURA = (desc, pal) => `A single printed paper cut-out of ${desc}. Flat ILLUSTRATION (not a photograph), Vox-style editorial collage, halftone print texture, colors: ${pal.texto}, thick white torn paper edge all around. Only this one subject, whole and centered with wide margins, on a perfectly flat solid pure chroma green (#00FF00) background: no shadows, no scenery, no other objects, no text, no letters, no numbers.`;
+
 // ---------- funciones puras (con pruebas) ----------
 const limpia = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
@@ -36,11 +38,11 @@ export function normalizarPlan(p) {
     titulo: limpia(p.titulo, 80) || "Explicativo",
     cierre: limpia(p.cierre, 60).toUpperCase(),
     escenas: esc.map((e, i) => {
-      const narracion = limpia(e.narracion, 220), titular = limpia(e.titular, 26).toUpperCase(), imagen = limpia(e.imagen, 900);
+      const narracion = limpia(e.narracion, 220), titular = limpia(e.titular, 26).toUpperCase(), imagen = limpia(e.imagen, 900), imagen2 = limpia(e.imagen2, 900), recorte = limpia(e.recorte, 300);
       if (!narracion) throw fallo(`La escena ${i + 1} no tiene narración.`);
       if (!titular) throw fallo(`La escena ${i + 1} no tiene titular.`);
       if (!imagen) throw fallo(`La escena ${i + 1} no tiene descripción del cartel.`);
-      return { titular, etiqueta: limpia(e.etiqueta, 24).toUpperCase(), narracion, imagen };
+      return { titular, etiqueta: limpia(e.etiqueta, 24).toUpperCase(), narracion, imagen, imagen2, recorte };
     }),
   };
   return plan;
@@ -59,6 +61,12 @@ export function frasesDe(escenas, dur = DUR) {
     });
   });
   return out;
+}
+
+/** Segundo (dentro de la escena) en que entra la segunda imagen: con la segunda frase; si no la hay, a la mitad. */
+export function cambioDe(escena, dur = DUR) {
+  const at = frasesDe([escena], dur)[1]?.at;
+  return at ? Math.min(Math.max(at - 0.3, 2.5), dur - 2) : dur / 2;
 }
 
 const CAMARAS = [
@@ -96,10 +104,12 @@ Reglas:
 - "titular": 1 a 3 palabras en mayúsculas que aparecen en grande (máx. 24 letras). Concreto, no genérico.
 - "etiqueta": opcional, una frase corta (máx. 22 letras) o cadena vacía.
 - "imagen": descripción en INGLÉS del cartel de collage de papel de la escena (qué objetos, personajes, lugar, composición). Si hay personajes, descríbelos igual cada vez (edad, ropa, pelo). Sin sangre. NO pidas texto, letras ni números dentro de la imagen (el titular se pone después).
+- "imagen2": segundo cartel en INGLÉS de la MISMA escena, que entra a mitad de la narración: otro encuadre (primer plano de un detalle, o la consecuencia) que ilustre la segunda parte. Se dibuja por separado: repite la descripción completa de personajes y lugar. Mismas reglas que "imagen".
+- "recorte": en INGLÉS, UNA sola figura u objeto protagonista de la escena (sin fondo ni lugar), que irá suelto delante del cartel. Si es un personaje, repite su descripción completa.
 - Solo datos que puedas sostener; si dudas de una cifra, redáctala como aproximada ("unos", "casi").
 - "cierre": la idea que se lleva el espectador, como sentencia afirmativa de 2 s, mayúsculas, máx. 40 letras (no una pregunta).
 - "titulo": nombre corto del video.`;
-  const r = await askJson(prompt, { type: "object", required: ["titulo", "cierre", "escenas"], properties: { titulo: { type: "string" }, cierre: { type: "string" }, escenas: { type: "array", items: { type: "object", required: ["titular", "narracion", "imagen"], properties: { titular: { type: "string" }, etiqueta: { type: "string" }, narracion: { type: "string" }, imagen: { type: "string" } } } } } }, BRAIN);
+  const r = await askJson(prompt, { type: "object", required: ["titulo", "cierre", "escenas"], properties: { titulo: { type: "string" }, cierre: { type: "string" }, escenas: { type: "array", items: { type: "object", required: ["titular", "narracion", "imagen", "imagen2", "recorte"], properties: { titular: { type: "string" }, etiqueta: { type: "string" }, narracion: { type: "string" }, imagen: { type: "string" }, imagen2: { type: "string" }, recorte: { type: "string" } } } } } }, BRAIN);
   return normalizarPlan(r);
 }
 
@@ -159,7 +169,7 @@ export function crear({ plan, voz, paleta, musica, subtitulos }) {
   const dir = path.join(SALIDA, slug), sb = path.join(dir, "storyboard");
   fs.mkdirSync(sb, { recursive: true });
   fs.writeFileSync(path.join(dir, "plan.json"), JSON.stringify({ plan, voz, paleta, musica, subtitulos }, null, 1));
-  job = { estado: "en curso", slug, titulo: plan.titulo, paso: "flow", texto: "Conectando con Flow…", pct: 1, log: [], iniciado: Date.now(), carteles: 0, total: ESCENAS };
+  job = { estado: "en curso", slug, titulo: plan.titulo, paso: "flow", texto: "Conectando con Flow…", pct: 1, log: [], iniciado: Date.now(), carteles: 0, total: plan.escenas.reduce((n, e) => n + 1 + !!e.imagen2 + !!e.recorte, 0) };
   guardar();
   (async () => {
     const imagenes = [];
@@ -182,12 +192,13 @@ export function crear({ plan, voz, paleta, musica, subtitulos }) {
     paso("carteles", "Conectando con Flow…", 2);
     let con = await conectar();
     try {
-      for (let i = 0; i < ESCENAS; i++) {
-        vivo(); const prompt = `${bloque(pal)} ${plan.escenas[i].imagen} ${HUECO}`.replace(/\s+/g, " ");
-        const destino = path.join(sb, `full-0${i + 1}-${createHash("sha1").update(prompt).digest("hex").slice(0, 8)}.jpg`);   // el mismo cartel no se vuelve a dibujar
-        imagenes[i] = path.basename(destino);
+      const carteles = plan.escenas.flatMap((e, i) => [e.imagen, e.imagen2, e.recorte].map((desc, v) => ({ desc, i, v }))).filter((c) => c.desc);
+      for (const [n, { desc, i, v }] of carteles.entries()) {
+        vivo(); const prompt = (v === 2 ? FIGURA(desc, pal) : `${bloque(pal)} ${desc} ${HUECO}`).replace(/\s+/g, " ");
+        const destino = path.join(sb, `full-0${i + 1}${["", "b", "r"][v]}-${createHash("sha1").update(prompt).digest("hex").slice(0, 8)}.jpg`);   // el mismo cartel no se vuelve a dibujar
+        (imagenes[i] ??= [])[v] = path.basename(destino);
         for (let intento = 1; !fs.existsSync(destino); intento++) {
-          paso("carteles", `Dibujando el cartel ${i + 1} de ${ESCENAS}: «${plan.escenas[i].titular}»${intento > 1 ? ` (intento ${intento})` : ""}`, 4 + (i / ESCENAS) * 40);
+          paso("carteles", `Dibujando el cartel ${n + 1} de ${carteles.length}: «${plan.escenas[i].titular}»${intento > 1 ? ` (intento ${intento})` : ""}`, 4 + (n / carteles.length) * 40);
           try { await dibujar(con.p, prompt, destino); }
           catch (e) {   // la pestaña se cerró o Flow se colgó: se reconecta y se repite ese cartel (las imágenes de Flow no cuestan créditos)
             vivo(); if (intento >= 3) throw e;
@@ -195,12 +206,19 @@ export function crear({ plan, voz, paleta, musica, subtitulos }) {
             await con.b.close().catch(() => {}); await new Promise((r) => setTimeout(r, 4000)); con = await conectar();
           }
         }
-        job.carteles = i + 1; guardar();
+        job.carteles = n + 1; guardar();
       }
     } finally { await con.b.close().catch(() => {}); }
+    // las figuras sueltas pierden el fondo verde; si una no salió sobre fondo liso, esa escena va sin ella
+    for (const [i, [, , r]] of imagenes.entries()) {
+      if (!r) continue;
+      const png = r.replace(/\.jpg$/, ".png");
+      try { await correr("python3", [path.join(ROOT, "tools", "recortar.py"), path.join(sb, r), path.join(sb, png)]); imagenes[i][2] = png; }
+      catch { imagenes[i][2] = null; paso("carteles", `La figura de la escena ${i + 1} no salió sobre fondo liso: va sin ella.`); }
+    }
     // 2 · movimiento
     vivo(); paso("movimiento", "Animando los carteles: titulares, cámara y transiciones…", 46);
-    const motion = { paleta: pal.fichas, escenas: plan.escenas.map((e, i) => ({ img: imagenes[i], dur: DUR, camara: camaraDe(i), titulo: e.titular, tituloAt: 0.4, tituloY: 0.06, ...(e.etiqueta ? { etiqueta: e.etiqueta, etiquetaAt: 2.2, etiquetaX: 300, etiquetaY: 0.3 } : {}) })) };
+    const motion = { paleta: pal.fichas, escenas: plan.escenas.map((e, i) => ({ img: imagenes[i][0], ...(imagenes[i][1] ? { img2: imagenes[i][1], cambio: cambioDe(e) } : {}), ...(imagenes[i][2] ? { figura: imagenes[i][2] } : {}), dur: DUR, camara: camaraDe(i), titulo: e.titular, tituloAt: 0.4, tituloY: 0.06, ...(e.etiqueta ? { etiqueta: e.etiqueta, etiquetaAt: 2.2, etiquetaX: 300, etiquetaY: 0.3 } : {}) })) };
     fs.writeFileSync(path.join(sb, "motion.json"), JSON.stringify(motion, null, 1));
     const mudo = path.join(dir, `${slug}-motion.mp4`);
     await correr(process.execPath, ["collage-motion.mjs", path.join(sb, "motion.json"), mudo]);

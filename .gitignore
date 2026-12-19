@@ -24,6 +24,8 @@ editar-reels-claude/
 Kit de edición · Reels con Claude/
 /*.mp4
 .venv-voz/
+__pycache__/
+*.pyc
 ai-uso.jsonl
 estudios/
 .insforge/

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizarPlan, frasesDe, camaraDe, PALETAS } from "../collage.mjs";
+import { normalizarPlan, frasesDe, camaraDe, cambioDe, PALETAS } from "../collage.mjs";
 
 const esc = (n) => ({ titular: `titular ${n}`, etiqueta: "", narracion: `Frase número ${n}.`, imagen: "a paper collage poster" });
 const plan = () => ({ titulo: "Mi video", cierre: "fin", escenas: Array.from({ length: 6 }, (_, i) => esc(i + 1)) });
@@ -38,4 +38,15 @@ test("las frases entran a 0,4 s de cada escena y la pregunta final deja un silen
 test("cada escena tiene una cámara que se mueve y las paletas traen 5 colores", () => {
   for (let i = 0; i < 6; i++) { const c = camaraDe(i); assert.ok(c.length >= 2 && c[0][0] === 0 && c.at(-1)[0] === 8); }
   for (const p of Object.values(PALETAS)) assert.equal(p.fichas.length, 5);
+});
+
+test("la segunda imagen es opcional y entra con la segunda frase, sin salirse de la escena", () => {
+  const p = plan(); p.escenas[0].imagen2 = "a close-up";
+  const n = normalizarPlan(p);
+  assert.equal(n.escenas[0].imagen2, "a close-up");
+  assert.equal(n.escenas[1].imagen2, "");
+  assert.equal(cambioDe(n.escenas[1]), 4);
+  const dos = cambioDe({ narracion: "Una frase de seis palabras aquí. Y otra." });
+  assert.ok(dos > 2.5 && dos < 6, `${dos}`);
+  assert.equal(cambioDe({ narracion: `${"palabra ".repeat(20)}. Fin.` }), 6);
 });

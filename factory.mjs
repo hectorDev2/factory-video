@@ -10,6 +10,9 @@
 //   node factory.mjs fetch <url|búsqueda> [--hook N]  descarga con spotDL a music/ (solo experimental)
 //   node factory.mjs ui [--port 4600]             interfaz para elegir qué parte de cada canción usar
 
+import { uiRoutes } from "./ui-assets.mjs";
+import { createRunHistory } from "./run-history.mjs";
+import { createRenderQueue } from "./render-queue.mjs";
 import { rutasReverse } from "./reverse.mjs";
 import { rutasPosprod } from "./posprod.mjs";
 import { rutasDescripcion } from "./descripcion.mjs";
@@ -41,6 +44,7 @@ import { syncStatus, syncAll, syncTodo, registrarPublicacion, importarTikTok } f
 import { findBin, hasBin, NPX, NPX_ARGS, PYTHON, revealArgs } from "./bin.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const { renders, pumpRenders, startRun } = createRenderQueue({ root: ROOT });
 const TEMPLATES = path.join(ROOT, "templates");
 const OUTPUT = path.join(ROOT, "output");
 const HF_VERSION = "0.9.79"; // fijado para que cada plantilla renderice igual con el tiempo
@@ -198,6 +202,7 @@ function ui() {
       <div style="text-align:center;max-width:460px"><h2>${ok ? "✅ Listo" : "⚠️ No se pudo vincular"}</h2><p>${safe}</p><p><a style="color:#ff5e62" href="/">Volver a la factory</a></p></div>
       <script>try { window.opener && window.opener.postMessage("tiktok-linked", "*"); } catch {} ${ok ? "setTimeout(() => window.close(), 1500);" : ""}</script>`);
   };
+  const listarRuns = createRunHistory(RUNS, OUTPUT);
   const routes = {
     ...rutasReverse({ json, body, rawBody, streamFile, notFound }),
     ...rutasPosprod({ json, body, rawBody, streamFile, canciones: { archivo: findTrack, listar: () => (fs.existsSync(MUSIC) ? fs.readdirSync(MUSIC).filter((f) => AUDIO_EXT.includes(path.extname(f).toLowerCase())).map((f) => path.basename(f, path.extname(f))) : []).map((id) => ({ id, nombre: musicLibrary()[id]?.title ?? id })) } }),
@@ -212,8 +217,7 @@ function ui() {
     "POST /api/tiktok/schedule": async (req, res) => json(res, { item: tiktok.schedule(await body(req)) }),
     "POST /api/tiktok/remove": async (req, res) => json(res, tiktok.remove((await body(req)).id)),
     "POST /api/tiktok/retry": async (req, res) => json(res, tiktok.retry((await body(req)).id)),
-    "GET /": (req, res) => sendFile(res, path.join(ROOT, "ui", "index.html"), "text/html; charset=utf-8"),
-    "GET /api/version": (req, res) => json(res, { version: BOOT, ui: fs.statSync(path.join(ROOT, "ui", "index.html")).mtimeMs }),
+    ...uiRoutes({ version: BOOT }),
     "GET /api/state": (req, res) => json(res, {
       tracks: trackNames().map((id) => ({ id, duration: probeDuration(findTrack(id)), ...musicLibrary()[id] })),
       templates: templateNames().map((name) => ({ name, ...readTemplate(name), slots: templateSlots(name) })),
@@ -587,27 +591,8 @@ function ui() {
                   outputs: g.outputs ?? [], project: g.project, experimental: g.experimental, position, review: g.status === "por aprobar" ? g.review ?? "" : undefined, retryAt: g.retryAt ?? null });
     },
     // Últimas generaciones, para volver a ellas (ver, continuar o renderizar lo que haya).
-    "GET /api/runs": (req, res) => {
-      if (!fs.existsSync(RUNS)) { const fr = flowRun(); return json(res, { runs: fr ? [fr] : [] }); }
-      const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-      const all = fs.readdirSync(RUNS).filter((f) => f.endsWith(".json")).map((f) => { try { return JSON.parse(fs.readFileSync(path.join(RUNS, f), "utf8")); } catch { return null; } })
-        .filter((g) => g && g.req?.client && g.kind !== "rerender");
-      const runs = all.sort((a, b) => b.createdAt - a.createdAt).slice(0, 30).map((g) => {
-        // Solo cuenta como «en proceso» lo que de verdad está vivo: si su proceso murió, se marca como fallido;
-        // y se oculta lo fallido que ya no importa (descartado, video ya hecho después o el mismo video terminó).
-        let { status, error } = g;
-        if (["trabajando", "en cola"].includes(status)) {
-          if (g.pid && !alive(g.pid)) { status = "falló"; error = "El proceso se detuvo inesperadamente."; }
-          else if (!g.pid && Date.now() - g.createdAt > 120000) { status = "falló"; error = "El proceso nunca arrancó."; }
-        }
-        const out = path.join(OUTPUT, "ia", g.req.client, `${g.req.name}.mp4`);
-        const made = fs.existsSync(out) && fs.statSync(out).mtimeMs > g.createdAt;
-        const newer = all.some((x) => x.id !== g.id && x.req.client === g.req.client && x.req.name === g.req.name && x.createdAt > g.createdAt);
-        const stalled = status === "trabajando" && g.updatedAt && Date.now() - g.updatedAt > 15 * 60000;
-        return { id: g.id, kind: g.kind, status, phase: g.phase, pct: g.pct, error: error ?? g.error, limit: g.limit, createdAt: g.createdAt, name: g.req.name, finishedAt: g.finishedAt, updatedAt: g.updatedAt, startedAt: g.startedAt, pid: g.pid, alive: !!g.pid && alive(g.pid), last: (g.activity ?? []).at(-1) ?? null, cancelled: !!g.cancelled, canResume: g.kind === "film" || (g.kind === "clip" && g.req?.engine === "lemo"),
-                 client: g.req.client, format: g.req.format, outputs: g.outputs ?? [], project: g.project, stage: g.stage ?? null, experimental: g.experimental, stalled, retryAt: g.retryAt ?? null,
-                 hidden: !!g.dismissed || (status === "falló" && (made || newer)) };
-      }).filter((g) => !g.hidden).slice(0, 12);
+    "GET /api/runs": async (req, res) => {
+      const runs = await listarRuns();
       const fr = flowRun(); if (fr) runs.unshift(fr);
       json(res, { runs });
     },
@@ -1714,45 +1699,6 @@ function listVideos() {
   }).sort((a, b) => (a.kind === "ia" ? 0 : 1) - (b.kind === "ia" ? 0 : 1) || b.mtime - a.mtime);
 }
 
-// Una cola: los renders van de uno en uno (cada uno ya usa varios procesos de Chrome).
-const renders = { seq: 0, queue: [], jobs: new Map(), running: false };
-
-function pumpRenders() {
-  if (renders.running || !renders.queue.length) return;
-  const r = renders.jobs.get(renders.queue[0]);
-  renders.running = true;
-
-  r.status = "preparando";
-  const args = [fileURLToPath(import.meta.url), "render", path.join("jobs", `${r.job}.json`), "--quality", r.quality];
-  if (r.only) args.push("--only", r.only);
-  const child = spawn(process.execPath, args, { cwd: ROOT });
-  const onData = (d) => {
-    r.log += d;
-    if (r.log.length > 200000) r.log = r.log.slice(-100000);
-    for (const line of String(d).split("\n")) {
-      const m = line.match(/^@hf-progress (\{.*\})/);
-      if (m) try { const p = JSON.parse(m[1]); r.pct = p.pct ?? r.pct; r.status = { capture: "capturando", encode: "codificando", assemble: "montando" }[p.code] ?? "renderizando"; } catch {}
-      if (line.includes("Batch rendering")) r.status = "renderizando";
-    }
-  };
-  child.stdout.on("data", onData);
-  child.stderr.on("data", onData);
-  child.on("close", (code) => {
-    const tpl = JSON.parse(fs.readFileSync(path.join(ROOT, "jobs", `${r.job}.json`), "utf8")).template;
-    const outDir = path.join(OUTPUT, tpl, r.job);
-    const manifest = path.join(outDir, "manifest.json");
-    const rows = fs.existsSync(manifest) ? JSON.parse(fs.readFileSync(manifest, "utf8")).rows ?? [] : [];
-    r.outputs = rows.filter((x) => x.output && fs.existsSync(x.output)).map((x) => path.relative(OUTPUT, x.output));
-    r.experimental = fs.existsSync(path.join(outDir, "EXPERIMENTAL.txt"));
-    r.status = code === 0 ? "listo" : "falló";
-    if (code === 0) r.pct = 100;
-    else r.error = r.log.split("\n").filter((l) => /✗|error|Error|inválid|no existe|falta/i.test(l) && !l.startsWith("@hf")).slice(-3).join("\n") || "el render falló";
-    renders.queue.shift();
-    renders.running = false;
-    pumpRenders();
-  });
-}
-
 // Beats de la canción completa con `hyperframes beats`, cacheados junto a la forma de onda.
 async function trackBeats(id) {
   const src = findTrack(id) ?? notFound();
@@ -2051,14 +1997,6 @@ function autoResume() {
     Object.assign(g, { retried: true, dismissed: true }); fs.writeFileSync(file, JSON.stringify(g, null, 1));
     startRun(n);
   }
-}
-
-function startRun(g) {
-  const runFile = path.join(RUNS, `${g.id}.json`);
-  fs.mkdirSync(RUNS, { recursive: true });
-  fs.writeFileSync(runFile, JSON.stringify(g, null, 1));
-  const log = fs.openSync(runFile.replace(/\.json$/, ".log"), "a");
-  spawn(process.execPath, [path.join(ROOT, "generate.mjs"), runFile], { cwd: ROOT, detached: true, windowsHide: true, stdio: ["ignore", log, log] }).unref();
 }
 
 function projectPath(rel) {
