@@ -6,10 +6,11 @@ const ppCorto = (r) => r.replace(/^output[\/\\]/, "").replace(/\.audio\.json$/, 
 
 async function renderPost(arg, filtro = "") {
   const v = $("#v-post");
+  pp.sel = pp.d = null;
   v.innerHTML = `<div class="page-h"><div><span class="eyebrow">Biblioteca</span><h1>Posproducción</h1><p class="hint" style="margin:6px 0 0;max-width:660px">Elige cualquier video de tu biblioteca y cambia su narrador, añade subtítulos, cambia la música o quítale el audio. Cada vez se crea un video nuevo; el original no se toca.</p></div></div>
     <section class="card2"><div class="wz-card-h"><h3><span class="stepn">1</span> Elige el video</h3><span class="grow"></span><input id="ppQ" type="search" placeholder="Buscar por nombre…" aria-label="Buscar video" style="max-width:240px" /></div>
       <div class="pp-grid" id="ppGrid" role="listbox" aria-label="Videos de la biblioteca"></div></section>
-    <div id="ppForm"></div><div id="ppJob"></div>`;
+    <div id="ppCarga" role="status"></div><div id="ppForm"></div><div id="ppJob"></div>`;
   const busqueda = $("#ppQ");
   busqueda.value = filtro;
   const [lista, lib] = await Promise.all([api("/api/post/list").catch(() => null), state.videos?.length ? { videos: state.videos } : api("/api/videos").catch(() => ({ videos: [] }))]);
@@ -32,21 +33,55 @@ async function renderPost(arg, filtro = "") {
       b.classList.toggle("on", pp.sel === x.path); b.setAttribute("aria-selected", pp.sel === x.path);
       b.innerHTML = `<img loading="lazy" alt=""><span class="pp-n"></span><small>${conHoja.has("output/" + x.path.replace(/\.mp4$/, "")) ? "con su narración guardada" : x.audio ? "con sonido" : "sin sonido"} · ${Math.round(x.duration || 0)} s</small>`;
       $("img", b).src = posterUrl(x); $(".pp-n", b).textContent = x.name;
-      b.onclick = () => { pp.sel = x.path; $$(".pp-card", g).forEach((c) => { c.classList.toggle("on", c === b); c.setAttribute("aria-selected", c === b); }); ppAbrir({ video: "output/" + x.path }).then(() => $("#ppForm").scrollIntoView({ behavior: "smooth", block: "start" })); };
+      b.onclick = () => ppAbrir({ video: "output/" + x.path }, true);
       g.append(b);
     });
     if (!vs.length) g.innerHTML = '<p class="hint">No hay videos con ese nombre.</p>';
   };
   $("#ppQ").oninput = pintar; pintar();
-  if (disponible && typeof arg === "string" && arg) { pp.sel = arg; pintar(); ppAbrir({ video: "output/" + arg }); }
+  if (disponible && typeof arg === "string" && arg) ppAbrir({ video: "output/" + arg });
   ppPoll();
 }
 
-async function ppAbrir(q) {
+function ppSeleccionar(ruta) {
+  pp.sel = ruta;
+  $$("#ppGrid .pp-card").forEach(c => {
+    const activa = c.dataset.p === ruta;
+    c.classList.toggle("on", activa);
+    c.setAttribute("aria-selected", activa);
+  });
+}
+
+async function ppAbrir(q, desplazar = false) {
   const form = $("#ppForm");
   if (!pp.lista) return;
-  let d; try { d = await api(`/api/post/open?${new URLSearchParams(q)}`); } catch (e) { return toast(e.message, true); }
-  if (!form.isConnected) return;
+  // El formulario se reutiliza; solo la última apertura puede reemplazarlo.
+  const solicitud = pp.apertura = Symbol();
+  const vigente = () => form.isConnected && pp.apertura === solicitud;
+  const montar = $("#ppGo");
+  ppSeleccionar(q.video ? ppCorto(q.video) : null);
+  form.inert = true;
+  if (montar) montar.disabled = true;
+  $("#ppCarga").textContent = "Abriendo video…";
+  let d;
+  try {
+    d = await api(`/api/post/open?${new URLSearchParams(q)}`);
+  } catch (e) {
+    if (vigente()) {
+      ppSeleccionar(form.dataset.video ?? null);
+      if (state.tab === "post") toast(e.message, true);
+    }
+    return;
+  } finally {
+    if (vigente()) {
+      form.inert = false;
+      if (montar) montar.disabled = false;
+      $("#ppCarga").textContent = "";
+    }
+  }
+  if (!vigente()) return;
+  form.dataset.video = ppCorto(q.video ?? d.video);
+  ppSeleccionar(form.dataset.video);
   pp.d = d;
   const audios = (sel, vacio) => `<option value="">${vacio}</option>` + pp.lista.audios.map((a) => `<option value="${esc(a)}"${a === sel ? " selected" : ""}>${esc(ppCorto(a).replace("_audios/", ""))}</option>`).join("");
   const rango = (id, etiqueta, val, max) => `<label class="slider-row" style="display:flex;align-items:center;gap:10px;margin-top:8px;max-width:520px"><span style="width:170px">${etiqueta}</span><input type="range" id="${id}" min="0" max="${max}" step="0.01" value="${val}" /><output>${val}</output></label>`;
@@ -105,6 +140,7 @@ async function ppAbrir(q) {
     if (!pp.lista.audios.includes(r.ruta)) { pp.lista.audios.push(r.ruta); for (const id of ["#ppVozFile", "#ppMusFile"]) $(id).add(new Option(ppCorto(r.ruta).replace("_audios/", ""), r.ruta)); }
     toast("Audio subido: elígelo como narración o como música");
   };
+  if (desplazar && state.tab === "post") form.scrollIntoView({ behavior: "smooth", block: "start" });
   $("#ppGo").onclick = async () => {
     const form = {
       hoja: d.hoja, video: d.video, voz: $("#ppVoz").value, vozArchivo: $("#ppVozFile").value,

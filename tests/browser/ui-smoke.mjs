@@ -138,10 +138,15 @@ async function checkOpenRace(page) {
   const second = page.locator('#ppGrid [data-p="otro.mp4"]'), player = page.locator("#ppForm video");
   await first.click();
   await player.waitFor();
+  await page.locator("#ppBlink").fill("2, 4");
   await page.route(open, r => r.fulfill({ json: { error: "Apertura fallida" } }), { times: 1 });
   await second.click();
   await page.getByText("Apertura fallida", { exact: false }).waitFor();
-  if (await page.locator("#ppGo:enabled").count()) errors.push("Otro falló pero Demo sigue montable");
+  assert.equal(await first.getAttribute("aria-selected"), "true");
+  assert.equal(await second.getAttribute("aria-selected"), "false");
+  assert.match(await player.getAttribute("src"), /demo\.mp4/);
+  assert.equal(await page.locator("#ppBlink").inputValue(), "2, 4");
+  assert.ok(await page.locator("#ppGo").isEnabled());
   if (dir) await page.screenshot({ path: join(dir, "open-error.png") });
 
   let hold;
@@ -149,6 +154,7 @@ async function checkOpenRace(page) {
   await page.route(open, r => hold(r), { times: 1 });
   await first.click();
   const slow = await delayed;
+  assert.ok(await page.locator("#ppGo").isDisabled());
   const data = fixtures["/api/post/open"];
   await page.route(open, r => r.fulfill({ json: { ...data, video: "output/otro.mp4" } }), { times: 1 });
   await second.click();
